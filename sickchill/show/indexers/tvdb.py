@@ -2,8 +2,6 @@ import datetime
 import re
 import traceback
 
-import requests
-
 from sickchill import logger, settings
 from sickchill.helper.scdatetime import format_preset_datetime
 from sickchill.tv import TVEpisode

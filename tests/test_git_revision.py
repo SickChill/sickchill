@@ -52,12 +52,11 @@ class TestGetGitRevision(unittest.TestCase):
         """No .git file/dir → do not spawn git (pip install / bare tree)."""
         with mock.patch.object(init_helpers, "git_folder") as gf:
             gf.exists.return_value = False
-            with mock.patch.object(init_helpers, "_git_output") as git_out:
-                with mock.patch.object(init_helpers, "_revision_file") as rev_file:
-                    rev_file.is_file.return_value = False
-                    with mock.patch.object(init_helpers, "_revision_from_direct_url", return_value=None):
-                        self.assertEqual(init_helpers.get_git_revision(), ("", ""))
-                        git_out.assert_not_called()
+            with mock.patch.object(init_helpers, "_git_output") as git_out, mock.patch.object(init_helpers, "_revision_file") as rev_file:
+                rev_file.is_file.return_value = False
+                with mock.patch.object(init_helpers, "_revision_from_direct_url", return_value=None):
+                    self.assertEqual(init_helpers.get_git_revision(), ("", ""))
+                    git_out.assert_not_called()
 
     def test_worktree_git_file_still_looked_up(self):
         """Worktrees use a .git *file*; exists() is enough (not is_dir())."""
@@ -75,15 +74,14 @@ class TestGetGitRevision(unittest.TestCase):
 
     def test_from_revision_file_when_no_git(self):
         sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None):
-            with mock.patch.object(init_helpers, "_revision_file") as rev_file:
-                rev_file.is_file.return_value = True
-                with mock.patch.object(
-                    init_helpers,
-                    "_parse_revision_file",
-                    return_value=("SHA-tag", sha),
-                ):
-                    branch, got_sha = init_helpers.get_git_revision()
+        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None), mock.patch.object(init_helpers, "_revision_file") as rev_file:
+            rev_file.is_file.return_value = True
+            with mock.patch.object(
+                init_helpers,
+                "_parse_revision_file",
+                return_value=("SHA-tag", sha),
+            ):
+                branch, got_sha = init_helpers.get_git_revision()
         self.assertEqual(branch, "SHA-tag")
         self.assertEqual(got_sha, sha)
 
@@ -119,29 +117,26 @@ class TestGetGitRevision(unittest.TestCase):
         sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         os.environ["SICKCHILL_SHA"] = sha
         os.environ["SICKCHILL_BRANCH"] = "feature/x"
-        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None):
-            with mock.patch.object(init_helpers, "_revision_file") as rev_file:
-                rev_file.is_file.return_value = False
-                with mock.patch.object(init_helpers, "_revision_from_direct_url", return_value=None):
-                    branch, got_sha = init_helpers.get_git_revision()
+        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None), mock.patch.object(init_helpers, "_revision_file") as rev_file:
+            rev_file.is_file.return_value = False
+            with mock.patch.object(init_helpers, "_revision_from_direct_url", return_value=None):
+                branch, got_sha = init_helpers.get_git_revision()
         self.assertEqual(branch, "feature/x")
         self.assertEqual(got_sha, sha)
 
     def test_env_unknown_treated_as_empty(self):
         os.environ["GIT_SHA"] = "unknown"
         os.environ["GIT_BRANCH"] = "unknown"
-        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None):
-            with mock.patch.object(init_helpers, "_revision_file") as rev_file:
-                rev_file.is_file.return_value = False
-                with mock.patch.object(init_helpers, "_revision_from_direct_url", return_value=None):
-                    self.assertEqual(init_helpers.get_git_revision(), ("", ""))
+        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None), mock.patch.object(init_helpers, "_revision_file") as rev_file:
+            rev_file.is_file.return_value = False
+            with mock.patch.object(init_helpers, "_revision_from_direct_url", return_value=None):
+                self.assertEqual(init_helpers.get_git_revision(), ("", ""))
 
     def test_all_missing_returns_empty(self):
-        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None):
-            with mock.patch.object(init_helpers, "_revision_file") as rev_file:
-                rev_file.is_file.return_value = False
-                with mock.patch.object(init_helpers, "_revision_from_direct_url", return_value=None):
-                    self.assertEqual(init_helpers.get_git_revision(), ("", ""))
+        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None), mock.patch.object(init_helpers, "_revision_file") as rev_file:
+            rev_file.is_file.return_value = False
+            with mock.patch.object(init_helpers, "_revision_from_direct_url", return_value=None):
+                self.assertEqual(init_helpers.get_git_revision(), ("", ""))
 
     def test_from_direct_url_pip_git_install(self):
         """pip install git+https://…@develop → PEP 610 direct_url.json."""
@@ -156,11 +151,10 @@ class TestGetGitRevision(unittest.TestCase):
         }
         dist = mock.Mock()
         dist.read_text.return_value = __import__("json").dumps(payload)
-        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None):
-            with mock.patch.object(init_helpers, "_revision_file") as rev_file:
-                rev_file.is_file.return_value = False
-                with mock.patch.object(init_helpers, "get_distribution", return_value=dist):
-                    branch, got_sha = init_helpers.get_git_revision()
+        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None), mock.patch.object(init_helpers, "_revision_file") as rev_file:
+            rev_file.is_file.return_value = False
+            with mock.patch.object(init_helpers, "get_distribution", return_value=dist):
+                branch, got_sha = init_helpers.get_git_revision()
         self.assertEqual(branch, "develop")
         self.assertEqual(got_sha, sha)
         dist.read_text.assert_called_with("direct_url.json")
@@ -181,11 +175,10 @@ class TestGetGitRevision(unittest.TestCase):
         )
         dist = mock.Mock()
         dist.read_text.return_value = __import__("json").dumps(payload)
-        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None):
-            with mock.patch.object(init_helpers, "_revision_file") as rev_file:
-                rev_file.is_file.return_value = False
-                with mock.patch.object(init_helpers, "get_distribution", return_value=dist):
-                    branch, got_sha = init_helpers.get_git_revision()
+        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None), mock.patch.object(init_helpers, "_revision_file") as rev_file:
+            rev_file.is_file.return_value = False
+            with mock.patch.object(init_helpers, "get_distribution", return_value=dist):
+                branch, got_sha = init_helpers.get_git_revision()
         self.assertEqual(branch, "")
         self.assertEqual(got_sha, sha)
 
@@ -193,11 +186,10 @@ class TestGetGitRevision(unittest.TestCase):
         """Editable local installs have dir_info only — fall through."""
         dist = mock.Mock()
         dist.read_text.return_value = '{"dir_info": {"editable": true}, "url": "file:///tmp/sickchill"}'
-        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None):
-            with mock.patch.object(init_helpers, "_revision_file") as rev_file:
-                rev_file.is_file.return_value = False
-                with mock.patch.object(init_helpers, "get_distribution", return_value=dist):
-                    self.assertEqual(init_helpers.get_git_revision(), ("", ""))
+        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None), mock.patch.object(init_helpers, "_revision_file") as rev_file:
+            rev_file.is_file.return_value = False
+            with mock.patch.object(init_helpers, "get_distribution", return_value=dist):
+                self.assertEqual(init_helpers.get_git_revision(), ("", ""))
 
     def test_direct_url_json_array_falls_through_to_env(self):
         """Top-level JSON array is valid JSON but not PEP 610 — do not crash; use env."""
@@ -206,11 +198,10 @@ class TestGetGitRevision(unittest.TestCase):
         os.environ["SICKCHILL_BRANCH"] = "develop"
         dist = mock.Mock()
         dist.read_text.return_value = '[{"url": "https://example.com"}]'
-        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None):
-            with mock.patch.object(init_helpers, "_revision_file") as rev_file:
-                rev_file.is_file.return_value = False
-                with mock.patch.object(init_helpers, "get_distribution", return_value=dist):
-                    self.assertEqual(init_helpers.get_git_revision(), ("develop", sha))
+        with mock.patch.object(init_helpers, "_revision_from_git", return_value=None), mock.patch.object(init_helpers, "_revision_file") as rev_file:
+            rev_file.is_file.return_value = False
+            with mock.patch.object(init_helpers, "get_distribution", return_value=dist):
+                self.assertEqual(init_helpers.get_git_revision(), ("develop", sha))
         # Helper itself returns None for non-object JSON
         _clear_revision_cache()
         with mock.patch.object(init_helpers, "get_distribution", return_value=dist):

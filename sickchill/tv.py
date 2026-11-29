@@ -56,12 +56,12 @@ from sickchill.helper.exceptions import (
     ShowDirectoryNotFoundException,
     ShowNotFoundException,
 )
-from sickchill.helper.network_timezones import sc_now, sc_timezone, sc_today
+from sickchill.helper.network_timezones import sc_now, sc_today
 from sickchill.process import postProcessor
 from sickchill.process.name_parser.parser import InvalidNameException, InvalidShowException, NameParser
 from sickchill.show import subtitles
 from sickchill.show.blackandwhitelist import BlackAndWhiteList
-from sickchill.show.indexers.imdb_api import Imdb, ImdbFacade
+from sickchill.show.indexers.imdb_api import Imdb, ImdbFacade, imdb_country_fields
 from sickchill.show.Show import Show
 
 try:
@@ -1241,12 +1241,10 @@ class TVShow(object):
                     logger.info(f"{self.indexerid}: IMDb id {self.imdb_id} redirects to {new_imdb_id}")
                     self.imdb_id = new_imdb_id
 
-                # country_codes from auxiliary origins (pipe-separated ISO alpha-2)
-                country_codes_raw = getattr(title, "country_codes", "") or ""
-                if isinstance(country_codes_raw, (list, tuple)):
-                    country_codes_str = "|".join(str(c) for c in country_codes_raw if c)
-                else:
-                    country_codes_str = str(country_codes_raw or "")
+                countries, country_codes = imdb_country_fields(
+                    getattr(title, "countries", None) or self.imdb_info.get("countries"),
+                    getattr(title, "country_codes", None) or self.imdb_info.get("country_codes"),
+                )
 
                 self.imdb_info.update(
                     {
@@ -1257,8 +1255,8 @@ class TVShow(object):
                         "akas": self.imdb_info.get("akas", ""),
                         "runtimes": getattr(title, "runtime", self.runtime),
                         "genres": "|".join(getattr(title, "genres", []) or []),
-                        "countries": "",  # legacy column, no longer populated
-                        "country_codes": country_codes_str or self.imdb_info.get("country_codes", ""),
+                        "countries": countries,
+                        "country_codes": country_codes,
                         "certificates": getattr(title, "certification", "") or "",
                         "rating": str(getattr(title, "rating", 0.0)),
                         "votes": str(getattr(title, "rating_count", 0)),
@@ -1588,11 +1586,9 @@ class TVShow(object):
 
         # Save IMDb info to database
         if self.imdb_id and self.imdb_info:
-            # Defensive normalization for countries (handles any existing tuple/list in memory)
-            countries_val = self.imdb_info.get("countries") or ""
-            if isinstance(countries_val, (list, tuple)):
-                countries_val = "|".join(str(c) for c in countries_val if c)
-
+            countries, country_codes = imdb_country_fields(self.imdb_info.get("countries"), self.imdb_info.get("country_codes"))
+            self.imdb_info["countries"] = countries
+            self.imdb_info["country_codes"] = country_codes
             imdb_data = {
                 "imdb_id": self.imdb_id or "",
                 "title": self.imdb_info.get("title") or self.name or "",
@@ -1600,8 +1596,8 @@ class TVShow(object):
                 "akas": self.imdb_info.get("akas") or "",
                 "runtimes": self.imdb_info.get("runtimes") or self.runtime or "",
                 "genres": self.imdb_info.get("genres") or "",
-                "countries": "",  # legacy column, cleared
-                "country_codes": self.imdb_info.get("country_codes") or "",
+                "countries": countries,
+                "country_codes": country_codes,
                 "certificates": self.imdb_info.get("certificates") or self.imdb_info.get("certification") or "",
                 "rating": str(self.imdb_info.get("rating") or 0.0),
                 "votes": str(self.imdb_info.get("votes") or 0),

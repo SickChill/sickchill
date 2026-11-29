@@ -330,8 +330,7 @@ def change_postprocessor_frequency(freq):
     """
     settings.AUTOPOSTPROCESSOR_FREQUENCY = try_int(freq, settings.DEFAULT_AUTOPOSTPROCESSOR_FREQUENCY)
 
-    if settings.AUTOPOSTPROCESSOR_FREQUENCY < settings.MIN_AUTOPOSTPROCESSOR_FREQUENCY:
-        settings.AUTOPOSTPROCESSOR_FREQUENCY = settings.MIN_AUTOPOSTPROCESSOR_FREQUENCY
+    settings.AUTOPOSTPROCESSOR_FREQUENCY = max(settings.AUTOPOSTPROCESSOR_FREQUENCY, settings.MIN_AUTOPOSTPROCESSOR_FREQUENCY)
 
     settings.autoPostProcessorScheduler.cycleTime = datetime.timedelta(minutes=settings.AUTOPOSTPROCESSOR_FREQUENCY)
     return True
@@ -345,8 +344,7 @@ def change_daily_search_frequency(freq):
     """
     settings.DAILYSEARCH_FREQUENCY = try_int(freq, settings.DEFAULT_DAILYSEARCH_FREQUENCY)
 
-    if settings.DAILYSEARCH_FREQUENCY < settings.MIN_DAILYSEARCH_FREQUENCY:
-        settings.DAILYSEARCH_FREQUENCY = settings.MIN_DAILYSEARCH_FREQUENCY
+    settings.DAILYSEARCH_FREQUENCY = max(settings.DAILYSEARCH_FREQUENCY, settings.MIN_DAILYSEARCH_FREQUENCY)
 
     settings.dailySearchScheduler.cycleTime = datetime.timedelta(minutes=settings.DAILYSEARCH_FREQUENCY)
     return True
@@ -361,8 +359,7 @@ def change_backlog_frequency(freq):
     settings.BACKLOG_FREQUENCY = try_int(freq, settings.DEFAULT_BACKLOG_FREQUENCY)
 
     settings.MIN_BACKLOG_FREQUENCY = settings.get_backlog_cycle_time()
-    if settings.BACKLOG_FREQUENCY < settings.MIN_BACKLOG_FREQUENCY:
-        settings.BACKLOG_FREQUENCY = settings.MIN_BACKLOG_FREQUENCY
+    settings.BACKLOG_FREQUENCY = max(settings.BACKLOG_FREQUENCY, settings.MIN_BACKLOG_FREQUENCY)
 
     settings.backlogSearchScheduler.cycleTime = datetime.timedelta(minutes=settings.BACKLOG_FREQUENCY)
     return True
@@ -376,8 +373,7 @@ def change_update_frequency(freq):
     """
     settings.UPDATE_FREQUENCY = try_int(freq, settings.DEFAULT_UPDATE_FREQUENCY)
 
-    if settings.UPDATE_FREQUENCY < settings.MIN_UPDATE_FREQUENCY:
-        settings.UPDATE_FREQUENCY = settings.MIN_UPDATE_FREQUENCY
+    settings.UPDATE_FREQUENCY = max(settings.UPDATE_FREQUENCY, settings.MIN_UPDATE_FREQUENCY)
 
     settings.versionCheckScheduler.cycleTime = datetime.timedelta(hours=settings.UPDATE_FREQUENCY)
     return True

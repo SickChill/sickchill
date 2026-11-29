@@ -1,4 +1,3 @@
-from datetime import date
 from typing import TYPE_CHECKING, Union
 
 from sickchill import settings

@@ -248,9 +248,8 @@ class TVDBv4ClientTests(unittest.TestCase):
         mock_response.content = b""
         mock_response.headers = {}
 
-        with patch.object(self.client._session, "request", return_value=mock_response):
-            with self.assertRaises(TVDBv4NotModified):
-                self.client.series_extended(1, if_modified_since="Wed, 01 Jan 2020 00:00:00 GMT")
+        with patch.object(self.client._session, "request", return_value=mock_response), self.assertRaises(TVDBv4NotModified):
+            self.client.series_extended(1, if_modified_since="Wed, 01 Jan 2020 00:00:00 GMT")
 
     def test_401_retries_once(self):
         unauthorized = MagicMock()
@@ -269,22 +268,24 @@ class TVDBv4ClientTests(unittest.TestCase):
         self.client._token = "stale"
         self.client._token_time = 10**12
 
-        with patch.object(self.client._session, "request", side_effect=[unauthorized, ok]) as request:
-            with patch.object(self.client, "_login", wraps=self.client._login) as login:
-                # Prevent real network login; set a fresh token when called
-                def fake_login():
-                    self.client._token = "fresh"
-                    self.client._token_time = 10**12
+        with (
+            patch.object(self.client._session, "request", side_effect=[unauthorized, ok]) as request,
+            patch.object(self.client, "_login", wraps=self.client._login) as login,
+        ):
+            # Prevent real network login; set a fresh token when called
+            def fake_login():
+                self.client._token = "fresh"
+                self.client._token_time = 10**12
 
-                login.side_effect = fake_login
-                result = self.client.series(1)
-                self.assertEqual(result["id"], 1)
-                self.assertEqual(request.call_count, 2)
-                login.assert_called()
-                first_headers = request.call_args_list[0].kwargs.get("headers") or {}
-                second_headers = request.call_args_list[1].kwargs.get("headers") or {}
-                self.assertEqual(first_headers.get("Authorization"), "Bearer stale")
-                self.assertEqual(second_headers.get("Authorization"), "Bearer fresh")
+            login.side_effect = fake_login
+            result = self.client.series(1)
+            self.assertEqual(result["id"], 1)
+            self.assertEqual(request.call_count, 2)
+            login.assert_called()
+            first_headers = request.call_args_list[0].kwargs.get("headers") or {}
+            second_headers = request.call_args_list[1].kwargs.get("headers") or {}
+            self.assertEqual(first_headers.get("Authorization"), "Bearer stale")
+            self.assertEqual(second_headers.get("Authorization"), "Bearer fresh")
 
     def test_login_requires_apikey(self):
         client = TVDBv4Client("")
@@ -341,12 +342,14 @@ class TVDBv4ClientTests(unittest.TestCase):
         ok.headers = {}
         ok.json.return_value = {"status": "success", "data": {"id": 7}}
 
-        with patch.object(self.client._session, "request", side_effect=[rate_limited, ok]) as request:
-            with patch("sickchill.show.indexers.tvdb_v4_client.time.sleep") as sleep:
-                result = self.client.series(7)
-                self.assertEqual(result["id"], 7)
-                self.assertEqual(request.call_count, 2)
-                sleep.assert_called_with(1.0)
+        with (
+            patch.object(self.client._session, "request", side_effect=[rate_limited, ok]) as request,
+            patch("sickchill.show.indexers.tvdb_v4_client.time.sleep") as sleep,
+        ):
+            result = self.client.series(7)
+            self.assertEqual(result["id"], 7)
+            self.assertEqual(request.call_count, 2)
+            sleep.assert_called_with(1.0)
 
     def test_retry_after_http_date(self):
         from datetime import datetime, timedelta, timezone

@@ -38,7 +38,7 @@
                         <div class="row">
                             <div class="col-md-12">
                                 Version:
-                                <a href="${anon_url('https://github.com/SickChill/SickChill/releases/tag/%s' % sc_version)}">
+                                <a href="${anon_url('https://github.com/SickChill/SickChill/releases/tag/%s' % sc_version)}" rel="noreferrer" target="_blank">
                                     ${sc_version}
                                 </a>
                             </div>
@@ -49,7 +49,7 @@
                             <div class="col-md-12">
                                 ${_('Revision')}:
                                 % if sc_branch and sc_branch != 'HEAD':
-                                    <a href="${anon_url('https://github.com/SickChill/sickchill/tree/%s' % quote(sc_branch, safe=''))}">${sc_branch}</a>@
+                                    <a href="${anon_url('https://github.com/SickChill/sickchill/tree/%s' % quote(sc_branch, safe=''))}" rel="noreferrer" target="_blank">${sc_branch}</a>@
                                 % elif sc_branch:
                                     ${sc_branch}@
                                 % endif

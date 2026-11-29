@@ -146,9 +146,9 @@ class TestProcessMoveThenMassAction(unittest.TestCase):
                 patch("sickchill.process.postProcessor.settings.CREATE_MISSING_SHOW_DIRS", False),
                 patch("sickchill.process.postProcessor.settings.USE_SUBTITLES", False),
                 patch("sickchill.process.postProcessor.settings.MOVE_ASSOCIATED_FILES", False),
+                self.assertRaises(EpisodePostProcessingFailedException),
             ):
-                with self.assertRaises(EpisodePostProcessingFailedException):
-                    pp.process()
+                pp.process()
 
             self.assertEqual(call_order, ["move", "mass_action"])
             self.assertTrue(any("Files were left as-is" in str(c) for c in pp._log.call_args_list))
@@ -239,9 +239,9 @@ class TestProcessMoveThenMassAction(unittest.TestCase):
                 patch("sickchill.process.postProcessor.settings.CREATE_MISSING_SHOW_DIRS", False),
                 patch("sickchill.process.postProcessor.settings.USE_SUBTITLES", False),
                 patch("sickchill.process.postProcessor.settings.MOVE_ASSOCIATED_FILES", False),
+                self.assertRaises(EpisodePostProcessingFailedException),
             ):
-                with self.assertRaises(EpisodePostProcessingFailedException):
-                    pp.process()
+                pp.process()
 
             ep.cleanup_download_properties.assert_not_called()
             self.assertEqual(captured["release_name"], "Show.S01E01.PROPER")
@@ -323,9 +323,9 @@ class TestProcessMoveThenMassAction(unittest.TestCase):
                 patch("sickchill.process.postProcessor.settings.CREATE_MISSING_SHOW_DIRS", False),
                 patch("sickchill.process.postProcessor.settings.USE_SUBTITLES", False),
                 patch("sickchill.process.postProcessor.settings.MOVE_ASSOCIATED_FILES", False),
+                self.assertRaises(EpisodePostProcessingFailedException),
             ):
-                with self.assertRaises(EpisodePostProcessingFailedException):
-                    pp.process()
+                pp.process()
 
             ep.cleanup_download_properties.assert_not_called()
             ep.get_sql.assert_not_called()
@@ -396,9 +396,9 @@ class TestProcessMoveThenMassAction(unittest.TestCase):
                 patch("sickchill.process.postProcessor.settings.CREATE_MISSING_SHOW_DIRS", False),
                 patch("sickchill.process.postProcessor.settings.USE_SUBTITLES", False),
                 patch("sickchill.process.postProcessor.settings.MOVE_ASSOCIATED_FILES", False),
+                self.assertRaises(EpisodePostProcessingFailedException),
             ):
-                with self.assertRaises(EpisodePostProcessingFailedException):
-                    pp.process()
+                pp.process()
 
             ep1.cleanup_download_properties.assert_not_called()
             ep2.cleanup_download_properties.assert_not_called()

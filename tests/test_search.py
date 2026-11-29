@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import sickchill.providers
-from sickchill import common as common, settings
+from sickchill import common, settings
 from sickchill.providers.GenericProvider import GenericProvider
 from sickchill.search.dailysearcher import DailySearcher
 from sickchill.search.search import (

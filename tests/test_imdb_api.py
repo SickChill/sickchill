@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from sickchill.show.indexers.imdb_api import Imdb, ImdbFacade, _creds_need_refresh, _creds_path
+from sickchill.show.indexers.imdb_api import Imdb, ImdbFacade, _creds_need_refresh, _creds_path, imdb_country_fields
 from sickchill.show.recommendations.imdb import imdbPopular
 
 
@@ -23,6 +23,7 @@ class ImdbTitleMappingTests(unittest.TestCase):
             "runningTimes": [{"timeMinutes": 57}],
             "genres": ["Drama", "Adventure"],
             "certificate": {"certificate": "TV-MA"},
+            "origins": ["US", "GB"],
         }
         title = ImdbFacade(client=client).get_title("tt0944947")
         self.assertEqual(title.imdb_id, "tt0944947")
@@ -33,6 +34,21 @@ class ImdbTitleMappingTests(unittest.TestCase):
         self.assertEqual(title.certification, "TV-MA")
         self.assertEqual(title.rating, 9.2)
         self.assertEqual(title.rating_count, 2100000)
+        self.assertEqual(title.countries, "United States|United Kingdom")
+        self.assertEqual(title.country_codes, "us|gb")
+
+    def test_country_fields_keep_names_and_lowercase_codes(self):
+        self.assertEqual(imdb_country_fields(country_codes=["US", "GB"]), ("United States|United Kingdom", "us|gb"))
+        self.assertEqual(imdb_country_fields(country_codes="US|GB"), ("United States|United Kingdom", "us|gb"))
+        self.assertEqual(
+            imdb_country_fields("United States|United Kingdom", ""),
+            ("United States|United Kingdom", "us|gb"),
+        )
+        self.assertEqual(imdb_country_fields("", ""), ("", ""))
+        self.assertEqual(
+            imdb_country_fields("United States|United Kingdom", "us|gb"),
+            ("United States|United Kingdom", "us|gb"),
+        )
 
     def test_empty_title_payload_returns_none(self):
         client = MagicMock()

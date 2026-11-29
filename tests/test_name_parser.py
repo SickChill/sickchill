@@ -4,11 +4,9 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
-from sickchill import common, settings, tv
-from sickchill.helper import scheduler
+from sickchill import common, tv
 from sickchill.process.name_parser import parser
 from sickchill.process.postProcessor import guessit_findit
-from sickchill.show import show_queue
 from tests import conftest
 
 DEBUG = os.getenv("DEBUG")
@@ -680,9 +678,11 @@ class SceneMultiEpContiguousTests(unittest.TestCase):
             return season, 1 + 3 * (episode - 1)
 
         name = "Puffin.Rock.S01E01-E03.Puffin.Practice.&.The.Shiny.Shell.&.Beach.Rescue.1080p.WEB.DL.h265"
-        with patch("sickchill.show.scene_numbering.get_indexer_numbering", side_effect=scene_to_indexer):
-            with patch("sickchill.helper.helpers.get_show", return_value=show):
-                result = parser.NameParser(show_object=show, naming_pattern=False).parse(name, cache_result=False)
+        with (
+            patch("sickchill.show.scene_numbering.get_indexer_numbering", side_effect=scene_to_indexer),
+            patch("sickchill.helper.helpers.get_show", return_value=show),
+        ):
+            result = parser.NameParser(show_object=show, naming_pattern=False).parse(name, cache_result=False)
 
         self.assertEqual(result.season_number, 1)
         self.assertEqual(result.episode_numbers, [1, 2, 3])
@@ -713,9 +713,11 @@ class QualityGuessTests(unittest.TestCase):
 class GuessitFinditTests(unittest.TestCase):
     def test_standard_webdl_skips_regex(self):
         show = _guess_show("Show Name")
-        with patch("sickchill.process.postProcessor.helpers.get_show", return_value=show):
-            with patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")):
-                result = guessit_findit("Show.Name.S01E02.1080p.WEB-DL.mkv")
+        with (
+            patch("sickchill.process.postProcessor.helpers.get_show", return_value=show),
+            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
+        ):
+            result = guessit_findit("Show.Name.S01E02.1080p.WEB-DL.mkv")
 
         self.assertEqual(result.which_regex, ["guessit"])
         self.assertEqual(result.series_name, "Show Name")
@@ -729,10 +731,12 @@ class GuessitFinditTests(unittest.TestCase):
         from sickchill.process.postProcessor import PostProcessor
 
         show = _guess_show("Show Name")
-        with patch("sickchill.process.postProcessor.helpers.get_show", return_value=show):
-            with patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")):
-                proper = guessit_findit("Show.Name.S01E02.PROPER.1080p.WEB-DL.mkv")
-                repack = guessit_findit("Show.Name.S01E02.REPACK.720p.HDTV.x264.mkv")
+        with (
+            patch("sickchill.process.postProcessor.helpers.get_show", return_value=show),
+            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
+        ):
+            proper = guessit_findit("Show.Name.S01E02.PROPER.1080p.WEB-DL.mkv")
+            repack = guessit_findit("Show.Name.S01E02.REPACK.720p.HDTV.x264.mkv")
 
         for result in (proper, repack):
             self.assertEqual(result.which_regex, ["guessit"])
@@ -745,9 +749,11 @@ class GuessitFinditTests(unittest.TestCase):
 
     def test_bare_season_uses_regex(self):
         show = _guess_show("Show Name")
-        with patch("sickchill.process.postProcessor.helpers.get_show", return_value=show):
-            with patch("sickchill.process.name_parser.parser.helpers.get_show", return_value=show):
-                result = guessit_findit("Show.Name.S02.Source.Quality.Etc-Group")
+        with (
+            patch("sickchill.process.postProcessor.helpers.get_show", return_value=show),
+            patch("sickchill.process.name_parser.parser.helpers.get_show", return_value=show),
+        ):
+            result = guessit_findit("Show.Name.S02.Source.Quality.Etc-Group")
 
         self.assertNotIn("guessit", result.which_regex)
         self.assertIn("season_only", result.which_regex)
@@ -767,9 +773,11 @@ class GuessitFinditTests(unittest.TestCase):
                 return dig_2015
             return None
 
-        with patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show):
-            with patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")):
-                result = guessit_findit("Dig.2026.S01E01.REPACK.1080p.WEB.H264-GROUP.mkv")
+        with (
+            patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show),
+            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
+        ):
+            result = guessit_findit("Dig.2026.S01E01.REPACK.1080p.WEB.H264-GROUP.mkv")
 
         self.assertIs(result.show, dig_2026)
         self.assertEqual(result.season_number, 1)
@@ -783,9 +791,11 @@ class GuessitFinditTests(unittest.TestCase):
             seen.append(name)
             return dig if name == "Dig" else None
 
-        with patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show):
-            with patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")):
-                result = guessit_findit("Dig.S01E01.1080p.WEB.H264-GROUP.mkv")
+        with (
+            patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show),
+            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
+        ):
+            result = guessit_findit("Dig.S01E01.1080p.WEB.H264-GROUP.mkv")
 
         self.assertEqual(seen, ["Dig"])
         self.assertIs(result.show, dig)
@@ -796,27 +806,31 @@ class GuessitFinditTests(unittest.TestCase):
         def get_show(name, try_indexers=False):
             return dig if name == "Dig" else None
 
-        with patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show):
-            with patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")):
-                result = guessit_findit("Dig.1999.S01E01.1080p.WEB.H264-GROUP.mkv")
+        with (
+            patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show),
+            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
+        ):
+            result = guessit_findit("Dig.1999.S01E01.1080p.WEB.H264-GROUP.mkv")
 
         self.assertIs(result.show, dig)
         self.assertEqual(result.series_name, "Dig")
 
     def test_anime_absolute_uses_regex(self):
         show = _guess_show("Show Name", anime=True)
-        with patch("sickchill.process.postProcessor.helpers.get_show", return_value=show):
-            with patch("sickchill.process.name_parser.parser.helpers.get_show", return_value=show):
-                with patch("sickchill.process.name_parser.parser.helpers._check_against_names", return_value=True):
-                    with patch(
-                        "sickchill.process.name_parser.parser.scene_exceptions.get_scene_exception_by_name",
-                        return_value=(show.indexerid, None),
-                    ):
-                        with patch(
-                            "sickchill.process.name_parser.parser.helpers.get_all_episodes_from_absolute_number",
-                            return_value=(1, [123]),
-                        ):
-                            result = guessit_findit("[SC]_Show_Name_123.mkv")
+        with (
+            patch("sickchill.process.postProcessor.helpers.get_show", return_value=show),
+            patch("sickchill.process.name_parser.parser.helpers.get_show", return_value=show),
+            patch("sickchill.process.name_parser.parser.helpers._check_against_names", return_value=True),
+            patch(
+                "sickchill.process.name_parser.parser.scene_exceptions.get_scene_exception_by_name",
+                return_value=(show.indexerid, None),
+            ),
+            patch(
+                "sickchill.process.name_parser.parser.helpers.get_all_episodes_from_absolute_number",
+                return_value=(1, [123]),
+            ),
+        ):
+            result = guessit_findit("[SC]_Show_Name_123.mkv")
 
         self.assertNotIn("guessit", result.which_regex)
         self.assertTrue(any("anime" in regex_name for regex_name in result.which_regex))
@@ -854,29 +868,35 @@ class SceneExceptionStartupTests(unittest.TestCase):
         from sickchill.show.naming import TVShow as SampleShow
 
         show = SampleShow()
-        with patch("sickchill.helper.helpers.settings.show_list", []):
-            with patch("sickchill.show.scene_exceptions.get_scene_exceptions", side_effect=AssertionError("scene_exceptions")):
-                self.assertFalse(helpers._check_against_names("other name", show))
+        with (
+            patch("sickchill.helper.helpers.settings.show_list", []),
+            patch("sickchill.show.scene_exceptions.get_scene_exceptions", side_effect=AssertionError("scene_exceptions")),
+        ):
+            self.assertFalse(helpers._check_against_names("other name", show))
 
     def test_unmatched_name_uses_scene_exceptions_after_shows_load(self):
         from sickchill.helper import helpers
         from sickchill.show.naming import TVShow as SampleShow
 
         show = SampleShow()
-        with patch("sickchill.helper.helpers.settings.show_list", [show]):
-            with patch("sickchill.show.scene_exceptions.get_scene_exceptions", return_value=["Alternate Title"]) as query:
-                self.assertTrue(helpers._check_against_names(helpers.full_sanitizeSceneName("Alternate Title"), show))
-                query.assert_called_once_with(show.indexerid, season=-1)
+        with (
+            patch("sickchill.helper.helpers.settings.show_list", [show]),
+            patch("sickchill.show.scene_exceptions.get_scene_exceptions", return_value=["Alternate Title"]) as query,
+        ):
+            self.assertTrue(helpers._check_against_names(helpers.full_sanitizeSceneName("Alternate Title"), show))
+            query.assert_called_once_with(show.indexerid, season=-1)
 
     def test_other_season_does_not_match_show_name_alone(self):
         from sickchill.helper import helpers
         from sickchill.show.naming import TVShow as SampleShow
 
         show = SampleShow()
-        with patch("sickchill.helper.helpers.settings.show_list", [show]):
-            with patch("sickchill.show.scene_exceptions.get_scene_exceptions", return_value=[]) as query:
-                self.assertFalse(helpers._check_against_names(helpers.full_sanitizeSceneName(show.name), show, season=2))
-                query.assert_called_once_with(show.indexerid, season=2)
+        with (
+            patch("sickchill.helper.helpers.settings.show_list", [show]),
+            patch("sickchill.show.scene_exceptions.get_scene_exceptions", return_value=[]) as query,
+        ):
+            self.assertFalse(helpers._check_against_names(helpers.full_sanitizeSceneName(show.name), show, season=2))
+            query.assert_called_once_with(show.indexerid, season=2)
 
     def test_anime_naming_sample_parse_does_not_query_scene_exceptions(self):
         from sickchill.show.naming import TVShow as SampleShow
@@ -884,9 +904,11 @@ class SceneExceptionStartupTests(unittest.TestCase):
         show = SampleShow()
         show.anime = 1
         name = "Show.Name.003.HDTV.XviD-SICKCHILL"
-        with patch("sickchill.helper.helpers.settings.show_list", []):
-            with patch("sickchill.show.scene_exceptions.get_scene_exceptions", side_effect=AssertionError("scene_exceptions")):
-                result = parser.NameParser(name, show_object=show, naming_pattern=True).parse(name)
+        with (
+            patch("sickchill.helper.helpers.settings.show_list", []),
+            patch("sickchill.show.scene_exceptions.get_scene_exceptions", side_effect=AssertionError("scene_exceptions")),
+        ):
+            result = parser.NameParser(name, show_object=show, naming_pattern=True).parse(name)
 
         self.assertEqual(result.show, show)
         self.assertEqual(result.series_name, "Show Name")

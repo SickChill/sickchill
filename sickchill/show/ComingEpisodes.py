@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import timedelta
 from operator import itemgetter
 from typing import ClassVar
 

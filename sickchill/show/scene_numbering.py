@@ -3,8 +3,6 @@
 # @author: Dermot Buckley <dermot@buckley.ie>
 # @copyright: Dermot Buckley
 #
-import datetime
-import time
 import traceback
 
 import sickchill

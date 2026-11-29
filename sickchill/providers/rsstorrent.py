@@ -158,9 +158,8 @@ class TorrentRssProvider(TorrentProvider):
         dumpName = os.path.join(settings.CACHE_DIR, "custom_torrent.html")
 
         try:
-            fileOut = open(dumpName, "wb")
-            fileOut.write(data)
-            fileOut.close()
+            with open(dumpName, "wb") as fileOut:
+                fileOut.write(data)
             helpers.chmodAsParent(dumpName)
         except IOError as error:
             logger.exception(f"Unable to save the file: {error}")

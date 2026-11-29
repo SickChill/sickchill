@@ -5,8 +5,8 @@ Test snatching
 import unittest
 
 import sickchill.helper.helpers
-from sickchill import common as common, settings
-from sickchill.search import search as search
+from sickchill import common, settings
+from sickchill.search import search
 from sickchill.tv import TVEpisode, TVShow
 from tests import conftest
 

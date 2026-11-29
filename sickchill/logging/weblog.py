@@ -1,4 +1,3 @@
-import datetime
 import logging
 import sys
 from logging import ERROR, WARNING

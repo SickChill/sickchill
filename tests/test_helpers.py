@@ -58,7 +58,6 @@ Private Methods:
 """
 
 import os
-import ssl
 import unittest
 from pathlib import Path
 from shutil import rmtree
@@ -379,9 +378,9 @@ class HelpersEncryptionTests(unittest.TestCase):
         Test that create_https_certificates successfully generates a certificate and private key.
         """
         try:
-            import cryptography
-            from cryptography import x509
-            from cryptography.hazmat.primitives import serialization
+            import importlib
+
+            importlib.import_module("cryptography")
         except ModuleNotFoundError:
             self.skipTest("cryptography is not installed")
         except ImportError as error:

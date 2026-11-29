@@ -410,9 +410,8 @@ class GenericMetadata(object):
 
             logger.debug("Writing show nfo file to " + nfo_file_path)
 
-            nfo_file = open(nfo_file_path, "wb")
-            data.write(nfo_file, encoding="UTF-8", xml_declaration=True)
-            nfo_file.close()
+            with open(nfo_file_path, "wb") as nfo_file:
+                data.write(nfo_file, encoding="UTF-8", xml_declaration=True)
             helpers.chmodAsParent(nfo_file_path)
         except IOError as error:
             logger.error(f"Unable to write file to {nfo_file_path} - are you sure the folder is writable? {error}")
@@ -457,9 +456,8 @@ class GenericMetadata(object):
                 helpers.chmodAsParent(nfo_file_dir)
 
             logger.debug("Writing episode nfo file to " + nfo_file_path)
-            nfo_file = open(nfo_file_path, "wb")
-            data.write(nfo_file, encoding="UTF-8", xml_declaration=True)
-            nfo_file.close()
+            with open(nfo_file_path, "wb") as nfo_file:
+                data.write(nfo_file, encoding="UTF-8", xml_declaration=True)
             helpers.chmodAsParent(nfo_file_path)
         except IOError as error:
             logger.error(f"Unable to write file to {nfo_file_path} - are you sure the folder is writable? {error}")
@@ -702,9 +700,8 @@ class GenericMetadata(object):
                 os.makedirs(image_dir)
                 helpers.chmodAsParent(image_dir)
 
-            outFile = open(image_path, "wb")
-            outFile.write(image_data)
-            outFile.close()
+            with open(image_path, "wb") as outFile:
+                outFile.write(image_data)
             helpers.chmodAsParent(image_path)
         except IOError as error:
             logger.error(f"Unable to write file to {image_path} - are you sure the folder is writable? {error}")

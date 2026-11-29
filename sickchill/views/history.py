@@ -45,14 +45,14 @@ class History(WebRoot):
 
                 compact.append(history)
             else:
-                index = [
+                index = next(
                     i
                     for i, item in enumerate(compact)
                     if item["show_id"] == row["show_id"]
                     and item["season"] == row["season"]
                     and item["episode"] == row["episode"]
                     and item["quality"] == row["quality"]
-                ][0]
+                )
                 history = compact[index]
                 history["actions"].append(action)
                 history["actions"].sort(key=lambda x: x["time"], reverse=True)

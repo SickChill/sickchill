@@ -73,5 +73,9 @@
   },
   "stylelint": {
     "extends": "stylelint-config-idiomatic-order"
+  },
+  "resolutions": {
+    "lodash": "4.18.1",
+    "underscore.string": "3.3.6"
   }
 }

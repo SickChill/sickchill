@@ -105,9 +105,11 @@ class PPMultiEpFailureMessageTests(unittest.TestCase):
         process_path = os.path.join(os.path.sep, "tmp")
         video_path = os.path.join(process_path, video_name)
 
-        with patch("sickchill.process.processTV.postProcessor.PostProcessor", return_value=processor):
-            with patch("sickchill.process.processTV.already_processed", return_value=False):
-                processTV.process_media(process_path, [video_name], None, "move", False, False, result)
+        with (
+            patch("sickchill.process.processTV.postProcessor.PostProcessor", return_value=processor),
+            patch("sickchill.process.processTV.already_processed", return_value=False),
+        ):
+            processTV.process_media(process_path, [video_name], None, "move", False, False, result)
 
         self.assertFalse(result.result)
         self.assertIn(processor.failure_reason, result.output)

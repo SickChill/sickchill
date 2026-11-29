@@ -185,8 +185,7 @@ class GenericQueue(object):
         if not self._connectivity_paused:
             self._min_priority_before_connectivity = self.min_priority
             self._connectivity_paused = True
-        if self.min_priority < QueuePriorities.CONNECTIVITY:
-            self.min_priority = QueuePriorities.CONNECTIVITY
+        self.min_priority = max(self.min_priority, QueuePriorities.CONNECTIVITY)
 
     def resume_after_connectivity(self, *, propagate=True):
         if self._current_item_blocks_probe():

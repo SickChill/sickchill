@@ -45,24 +45,21 @@ class TestKodiClient(unittest.TestCase):
         mock_response = MagicMock()
         mock_response.json.return_value = ["pong"]
         mock_response.raise_for_status = MagicMock()
-        with patch.object(client._session, "post", return_value=mock_response):
-            with self.assertRaises(KodiRPCError):
-                client.ping()
+        with patch.object(client._session, "post", return_value=mock_response), self.assertRaises(KodiRPCError):
+            client.ping()
 
     def test_jsonrpc_error_becomes_kodi_rpc_error(self):
         client = KodiClient("192.168.1.9")
         mock_response = MagicMock()
         mock_response.json.return_value = {"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": "Method not found"}}
         mock_response.raise_for_status = MagicMock()
-        with patch.object(client._session, "post", return_value=mock_response):
-            with self.assertRaises(KodiRPCError):
-                client.ping()
+        with patch.object(client._session, "post", return_value=mock_response), self.assertRaises(KodiRPCError):
+            client.ping()
 
     def test_timeout_becomes_kodi_rpc_error(self):
         client = KodiClient("192.168.1.9")
-        with patch.object(client._session, "post", side_effect=requests.Timeout("timed out")):
-            with self.assertRaises(KodiRPCError):
-                client.ping()
+        with patch.object(client._session, "post", side_effect=requests.Timeout("timed out")), self.assertRaises(KodiRPCError):
+            client.ping()
 
 
 class TestKodiNotifierSetup(unittest.TestCase):
