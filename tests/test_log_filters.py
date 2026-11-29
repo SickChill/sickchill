@@ -159,6 +159,21 @@ class LogCensorTests(unittest.TestCase):
         self.assertIn(logger.CENSOR_PLACEHOLDER, payload)
         self.assertIn("auth.login", payload)
 
+    def test_query_censor_masks_fanart_client_key(self):
+        formatted = _format_censored("https://example.test/tv/1?api_key=projsecret123456&client_key=personalsecret456")
+        self.assertNotIn("projsecret123456", formatted)
+        self.assertNotIn("personalsecret456", formatted)
+        self.assertIn("api_key=**********", formatted)
+        self.assertIn("client_key=**********", formatted)
+
+        dashed = _format_censored("https://example.test/tv/1?client-key=personalsecret456")
+        self.assertNotIn("personalsecret456", dashed)
+        self.assertIn("client-key=**********", dashed)
+
+        form = logger.redact_post_body("client_key=personalsecret456&ok=1")
+        self.assertNotIn("personalsecret456", form)
+        self.assertIn("ok=1", form)
+
     def test_register_replaces_previous_value(self):
         logger.register_censored(("t", "password"), "old-secret-value")
         logger.register_censored(("t", "password"), "new-secret-value")

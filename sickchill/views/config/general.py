@@ -7,6 +7,7 @@ from sickchill import logger, settings
 from sickchill.common import Quality
 from sickchill.helper import config, filters, helpers, try_int, ui
 from sickchill.init_helpers import setup_gettext
+from sickchill.providers.metadata.fanart_api import update_fanart_client_key
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
 from sickchill.views.routes import Route
@@ -157,6 +158,8 @@ class ConfigGeneral(Config):
                         indexer.clear_episode_cache()
             except Exception as error:
                 logger.debug(f"Could not reset TVDB client after credential change: {error}")
+
+        update_fanart_client_key(self.get_body_argument("fanart_client_key", default="") or "")
 
         # Trakt account credentials (Indexer / Data) — notify toggles stay on Notifications
         # Trakt VIP API app required; known-revoked stock Client IDs are rejected.

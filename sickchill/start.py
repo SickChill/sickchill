@@ -219,6 +219,12 @@ def initialize(console_logging: bool = True, debug: bool = False, dbdebug: bool 
         logger.register_censored(("General", "tvdb_v4_apikey"), settings.TVDB_V4_APIKEY)
         logger.register_censored(("General", "tvdb_v4_pin"), settings.TVDB_V4_PIN)
 
+        # Name does not contain "password", so decrypt the SCENC envelope explicitly (same as the TVDB PIN).
+        raw_fanart_client = check_setting_str(settings.CFG, "General", "fanart_client_key", "", censor_log=True)
+        settings.FANART_CLIENT_KEY = helpers.decrypt_config_value(raw_fanart_client) or ""
+        logger.register_censored(("General", "fanart_client_key"), settings.FANART_CLIENT_KEY)
+        logger.register_censored(("General", "fanart_api_key"), settings.FANART_API_KEY)
+
         settings.TRASH_REMOVE_SHOW = check_setting_bool(settings.CFG, "General", "trash_remove_show")
         settings.TRASH_ROTATE_LOGS = check_setting_bool(settings.CFG, "General", "trash_rotate_logs")
 
@@ -1007,6 +1013,7 @@ def save_config():
                 "anon_redirect": settings.ANON_REDIRECT or "disabled",
                 "tvdb_v4_apikey": settings.TVDB_V4_APIKEY,
                 "tvdb_v4_pin": helpers.encrypt_config_value(settings.TVDB_V4_PIN or ""),
+                "fanart_client_key": helpers.encrypt_config_value(settings.FANART_CLIENT_KEY or ""),
                 "api_key": settings.API_KEY,
                 "debug": int(settings.DEBUG),
                 "dbdebug": int(settings.DBDEBUG),

@@ -3,16 +3,14 @@ import re
 from typing import Union
 from xml.etree import ElementTree
 
-import fanart
-import requests
 import tmdbsimple
-from fanart.core import Request as fanartRequest
 
 import sickchill
 from sickchill import logger, settings
 from sickchill.helper import helpers
 from sickchill.helper.common import remove_extension, replace_extension, try_int
 from sickchill.providers.metadata import helpers as metadata_helpers
+from sickchill.providers.metadata.fanart_api import lookup_show_images
 
 
 class GenericMetadata(object):
@@ -835,55 +833,9 @@ class GenericMetadata(object):
 
     @staticmethod
     def _retrieve_show_image_urls_from_fanart(show, img_type, thumb=False, season=None, multiple=False):
-        types = {
-            "poster": fanart.TYPE.TV.POSTER,
-            "banner": fanart.TYPE.TV.BANNER,
-            "poster_thumb": fanart.TYPE.TV.POSTER,
-            "banner_thumb": fanart.TYPE.TV.BANNER,
-            "fanart": fanart.TYPE.TV.BACKGROUND,
-            "season_poster": fanart.TYPE.TV.SEASONPOSTER,
-            "season_banner": fanart.TYPE.TV.SEASONBANNER,
-        }
-
-        try:
-            if img_type in types:
-                request = fanartRequest(
-                    apikey=settings.FANART_API_KEY,
-                    id=show.indexerid,
-                    ws=fanart.WS.TV,
-                    type=types[img_type],
-                    sort=fanart.SORT.POPULAR,
-                    limit=(fanart.LIMIT.ONE, fanart.LIMIT.ALL)[season is None],
-                )
-
-            # Library Request.response() has no timeout; do the GET ourselves.
-            resp = requests.get(str(request), timeout=30)
-            resp.raise_for_status()
-            rjson = resp.json()
-            if not isinstance(rjson, dict):
-                raise Exception(resp.text)
-            if "error message" in rjson:
-                raise Exception(rjson.get("status"), rjson["error message"])
-
-            results = rjson[types[img_type]]
-            if season is not None:
-                results = [x for x in results if try_int(x["season"], default_value=None) == season]
-
-            def _to_preview_url(url):
-                return re.sub("/fanart/", "/preview/", url)
-
-            if multiple:
-                urls = [result["url"] for result in results]
-                if thumb:
-                    urls = [_to_preview_url(url) for url in urls]
-                return urls
-            else:
-                url = results[0]["url"]
-                if thumb:
-                    url = _to_preview_url(url)
-                return url
-        except Exception as error:
-            logger.debug(f"Fanart.tv image lookup failed for {show.name}: {error}")
+        found = lookup_show_images(show, img_type, thumb=thumb, season=season, multiple=multiple)
+        if found:
+            return found
 
         logger.info("Could not find any " + img_type + " images on Fanart.tv for " + show.name)
         return [] if multiple else ""
