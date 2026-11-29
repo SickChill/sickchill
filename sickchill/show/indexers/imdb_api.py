@@ -248,7 +248,7 @@ class Imdb:
         return self._get_resource("/chart/tvmeter")
 
 
-def _origin_tokens(value) -> list[str]:
+def _origin_tokens(value, *, split_commas: bool = True) -> list[str]:
     if value is None:
         return []
     if isinstance(value, (list, tuple)):
@@ -256,7 +256,10 @@ def _origin_tokens(value) -> list[str]:
     text = str(value).strip()
     if not text:
         return []
-    return [part.strip() for part in re.split(r"[|,/]+", text) if part.strip()]
+    # Country names such as "Congo, The Democratic Republic Of The" contain commas.
+    # Codes are still split on commas. Names are split on pipes only.
+    pattern = r"[|,/]+" if split_commas else r"\|+"
+    return [part.strip() for part in re.split(pattern, text) if part.strip()]
 
 
 def _is_country_code(token: str) -> bool:
@@ -277,7 +280,7 @@ def imdb_country_fields(countries=None, country_codes=None) -> tuple[str, str]:
         if code not in codes:
             codes.append(code)
 
-    for token in _origin_tokens(country_codes) + _origin_tokens(countries):
+    for token in _origin_tokens(country_codes) + _origin_tokens(countries, split_commas=False):
         if _is_country_code(token):
             add_code(token)
             continue

@@ -49,6 +49,13 @@ class ImdbTitleMappingTests(unittest.TestCase):
             imdb_country_fields("United States|United Kingdom", "us|gb"),
             ("United States|United Kingdom", "us|gb"),
         )
+        self.assertEqual(imdb_country_fields(country_codes="US,GB"), ("United States|United Kingdom", "us|gb"))
+
+    def test_babelfish_cd_country_round_trip_adds_no_extra_country(self):
+        names, codes = imdb_country_fields(country_codes="CD")
+        self.assertEqual(codes, "cd")
+        self.assertIn(",", names)
+        self.assertEqual(imdb_country_fields(names, codes), (names, "cd"))
 
     def test_empty_title_payload_returns_none(self):
         client = MagicMock()

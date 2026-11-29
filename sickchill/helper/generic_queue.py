@@ -182,19 +182,22 @@ class GenericQueue(object):
         return self._connectivity_probe_in_flight() or self._queued_connectivity_check()
 
     def pause_for_connectivity(self):
-        if not self._connectivity_paused:
-            self._min_priority_before_connectivity = self.min_priority
-            self._connectivity_paused = True
-        self.min_priority = max(self.min_priority, QueuePriorities.CONNECTIVITY)
+        with self.lock:
+            if not self._connectivity_paused:
+                self._min_priority_before_connectivity = self.min_priority
+                self._connectivity_paused = True
+            # Same lock as resume, so this floor cannot land after recovery restored min_priority.
+            self.min_priority = max(self.min_priority, QueuePriorities.CONNECTIVITY)
 
     def resume_after_connectivity(self, *, propagate=True):
         if self._current_item_blocks_probe():
             self._connectivity_probed_item = self.currentItem
-        if self._connectivity_paused:
-            self.min_priority = self._min_priority_before_connectivity
-            self._connectivity_paused = False
-        self._connectivity_warned = False
-        self._connectivity_attempt = 0
+        with self.lock:
+            if self._connectivity_paused:
+                self.min_priority = self._min_priority_before_connectivity
+                self._connectivity_paused = False
+            self._connectivity_warned = False
+            self._connectivity_attempt = 0
         if propagate:
             from sickchill.search.connectivity import iter_network_queues
 
