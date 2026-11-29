@@ -39,7 +39,7 @@
     "grunt-contrib-cssmin": "^5.0.0",
     "grunt-contrib-uglify": "^5.2.2",
     "grunt-exec": "^3.0.0",
-    "jquery": "^3.7.1",
+    "jquery": "^4.1.0",
     "jsdom": "^31.0.1",
     "load-grunt-tasks": "^5.1.0",
     "mini-css-extract-plugin": "^2.8.0",
