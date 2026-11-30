@@ -196,6 +196,21 @@ class FanartApiTests(unittest.TestCase):
         self.assertNotIn(_CLIENT_KEY, logged)
         self.assertNotIn("webservice.fanart.tv", logged)
 
+    def test_log_limit_does_not_keep_a_split_key(self):
+        # 32 characters: longer than the 31 left after 168 characters and a space, and within 64.
+        key = "abcdef0123456789abcdef0123456789"
+        settings.FANART_API_KEY = key
+        response = _Response(status_code=500, text=("p" * 168) + " " + key)
+        with (
+            patch("sickchill.providers.metadata.fanart_api.requests.get", return_value=response),
+            patch("sickchill.providers.metadata.fanart_api.logger.debug") as debug,
+        ):
+            self.assertEqual(lookup_show_images(_show(), "poster"), "")
+        logged = " ".join(str(call) for call in debug.call_args_list)
+        leaked = key[:31] in logged
+        self.assertIn("HTTP 500", logged)
+        self.assertFalse(leaked, "truncated fanart error text still contained the start of the key")
+
     def test_wrapper_logs_missing_artwork_without_lookup_failed(self):
         with (
             patch("sickchill.providers.metadata.fanart_api.requests.get", return_value=_Response(payload={})),
