@@ -65,6 +65,7 @@ _SENSITIVE_KEYS = frozenset(
         "user",
         "api_key",
         "apikey",
+        "client_key",
         "jackett_apikey",
         "hash",
         "digest",
@@ -291,7 +292,13 @@ class DispatchFormatter(logging.Formatter, object):
             msg = _replace_secret(msg, item)
 
         # Needed because Newznab apikey isn't stored as key=value in a section.
-        msg = re.sub(r"([&?]r|[&?]apikey|[&?]jackett_apikey|[&?]api_key)(?:=|%3D)[^&]*([&\w]?)", r"\1=**********\2", msg, flags=re.IGNORECASE)
+        # Do not consume the following "&". Otherwise the next credential in the same URL is left visible.
+        msg = re.sub(
+            r"([&?](?:r|apikey|jackett_apikey|api_key|client_key|client-key))(?:=|%3D)[^&]*",
+            r"\1=**********",
+            msg,
+            flags=re.IGNORECASE,
+        )
 
         record.msg = msg
         record.args = ()

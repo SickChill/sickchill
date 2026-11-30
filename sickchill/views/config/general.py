@@ -7,6 +7,7 @@ from sickchill import logger, settings
 from sickchill.common import Quality
 from sickchill.helper import config, filters, helpers, try_int, ui
 from sickchill.init_helpers import setup_gettext
+from sickchill.providers.metadata.fanart_api import register_posted_fanart_client_key, update_fanart_client_key
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
 from sickchill.views.routes import Route
@@ -52,6 +53,9 @@ class ConfigGeneral(Config):
         ui.notifications.message(_("Saved Defaults"), _('Your "add show" defaults have been set to your current selections.'))
 
     def saveGeneral(self):
+        # Before log_size and the other fields. A parse error logs the raw POST body.
+        register_posted_fanart_client_key(self.get_body_argument("fanart_client_key", default="") or "")
+
         gui_language = self.get_body_argument("gui_language", default=None)
         encryption_version = self.get_body_argument("encryption_version", default=None)
         indexer_default = self.get_body_argument("indexer_default", default=None)
@@ -157,6 +161,8 @@ class ConfigGeneral(Config):
                         indexer.clear_episode_cache()
             except Exception as error:
                 logger.debug(f"Could not reset TVDB client after credential change: {error}")
+
+        update_fanart_client_key(self.get_body_argument("fanart_client_key", default="") or "")
 
         # Trakt account credentials (Indexer / Data) — notify toggles stay on Notifications
         # Trakt VIP API app required; known-revoked stock Client IDs are rejected.

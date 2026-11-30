@@ -1302,6 +1302,38 @@
             <div class="row">
                 <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
                     <div class="component-group-desc">
+                        <h3><a href="${anon_url('https://fanart.tv/')}" rel="noreferrer" target="_blank">Fanart.tv</a></h3>
+                        <p>${_('Artwork from fanart.tv. SickChill sends its project key on every lookup. A personal API key is sent in addition and shortens the delay on new images.')}</p>
+                    </div>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                    <fieldset class="component-group-list">
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">${_('Personal API key')}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input type="password" name="fanart_client_key" id="fanart_client_key" value="${(settings.FANART_CLIENT_KEY or '')|hide}" class="form-control input-sm input350" autocapitalize="off" autocomplete="new-password" />
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label for="fanart_client_key">${_('Optional. From your fanart.tv account. Leave blank to use the SickChill project key only.')}</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+            </div>
+
+            <div class="config-group-divider"></div>
+
+            <div class="row">
+                <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                    <div class="component-group-desc">
                         <h3><a href="${anon_url('https://trakt.tv/oauth/applications')}" rel="noreferrer" target="_blank">Trakt</a></h3>
                         <p><strong>${_('Trakt VIP required.')}</strong> ${_('Creating an API application (Client ID / Secret) and connecting community apps requires a Trakt VIP account. Free Trakt accounts cannot use this integration.')}</p>
                         <p>${_('Paste your VIP API app credentials below, then Authorize with Trakt (device code). Legacy PIN remains available. Enable notifications and sync under Config → Notifications.')}</p>
