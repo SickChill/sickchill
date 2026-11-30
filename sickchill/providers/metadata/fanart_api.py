@@ -1,6 +1,7 @@
 """Documented fanart.tv v3.2 lookups for one TV show at a time."""
 
 import re
+import threading
 import time
 
 import requests
@@ -11,6 +12,7 @@ from sickchill.helper.common import try_int
 FANART_TV_URL = "https://webservice.fanart.tv/v3.2/tv/{tvdb_id}"
 _CACHE_TTL_SECONDS = 600
 _cache: dict[tuple[int, str], tuple[float, dict]] = {}
+_cache_lock = threading.Lock()
 
 _TYPE_KEYS = {
     "poster": "tvposter",
@@ -24,7 +26,8 @@ _TYPE_KEYS = {
 
 
 def clear_cache() -> None:
-    _cache.clear()
+    with _cache_lock:
+        _cache.clear()
 
 
 def _client_key() -> str:
@@ -39,11 +42,13 @@ def _headers(client_key: str) -> dict[str, str]:
 
 
 def _safe_text(text: str, client_key: str) -> str:
-    cleaned = " ".join((text or "").split())[:200]
+    # Mask before the 200-character cut. A key is at most 64 characters, so a cut
+    # after 168 characters and a space can leave 31 characters of it.
+    cleaned = text or ""
     for secret in (settings.FANART_API_KEY or "", client_key):
         if secret and len(secret) >= 3:
             cleaned = cleaned.replace(secret, "**********")
-    return cleaned
+    return " ".join(cleaned.split())[:200]
 
 
 def _cache_id(tvdb_id: int, client_key: str) -> tuple[int, str]:
@@ -51,9 +56,10 @@ def _cache_id(tvdb_id: int, client_key: str) -> tuple[int, str]:
 
 
 def _drop_expired(now: float) -> None:
-    expired = [key for key, (stored_at, _payload) in _cache.items() if now - stored_at >= _CACHE_TTL_SECONDS]
-    for key in expired:
-        del _cache[key]
+    with _cache_lock:
+        expired = [key for key, (stored_at, _payload) in _cache.items() if now - stored_at >= _CACHE_TTL_SECONDS]
+        for key in expired:
+            del _cache[key]
 
 
 def _tvdb_id(show) -> int | None:
@@ -71,9 +77,10 @@ def _fetch(tvdb_id: int, show_name: str) -> dict | None:
     client_key = _client_key()
     cache_id = _cache_id(tvdb_id, client_key)
     now = time.monotonic()
-    cached = _cache.get(cache_id)
-    if cached and now - cached[0] < _CACHE_TTL_SECONDS:
-        return cached[1]
+    with _cache_lock:
+        cached = _cache.get(cache_id)
+        if cached and now - cached[0] < _CACHE_TTL_SECONDS:
+            return cached[1]
 
     url = FANART_TV_URL.format(tvdb_id=tvdb_id)
     try:
@@ -96,7 +103,8 @@ def _fetch(tvdb_id: int, show_name: str) -> dict | None:
         logger.debug(f"Fanart.tv image lookup failed for {show_name}: response was not a JSON object")
         return None
 
-    _cache[cache_id] = (now, payload)
+    with _cache_lock:
+        _cache[cache_id] = (now, payload)
     _drop_expired(now)
     return payload
 
