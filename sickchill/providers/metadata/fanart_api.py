@@ -31,24 +31,29 @@ def _client_key() -> str:
     return (getattr(settings, "FANART_CLIENT_KEY", None) or "").strip()
 
 
-def _headers() -> dict[str, str]:
+def _headers(client_key: str) -> dict[str, str]:
     headers = {"api-key": settings.FANART_API_KEY}
-    client_key = _client_key()
     if client_key:
         headers["client-key"] = client_key
     return headers
 
 
-def _safe_text(text: str) -> str:
+def _safe_text(text: str, client_key: str) -> str:
     cleaned = " ".join((text or "").split())[:200]
-    for secret in (settings.FANART_API_KEY or "", _client_key()):
+    for secret in (settings.FANART_API_KEY or "", client_key):
         if secret and len(secret) >= 3:
             cleaned = cleaned.replace(secret, "**********")
     return cleaned
 
 
-def _cache_id(tvdb_id: int) -> tuple[int, str]:
-    return tvdb_id, _client_key()
+def _cache_id(tvdb_id: int, client_key: str) -> tuple[int, str]:
+    return tvdb_id, client_key
+
+
+def _drop_expired(now: float) -> None:
+    expired = [key for key, (stored_at, _payload) in _cache.items() if now - stored_at >= _CACHE_TTL_SECONDS]
+    for key in expired:
+        del _cache[key]
 
 
 def _tvdb_id(show) -> int | None:
@@ -63,20 +68,22 @@ def _tvdb_id(show) -> int | None:
 
 
 def _fetch(tvdb_id: int, show_name: str) -> dict | None:
+    client_key = _client_key()
+    cache_id = _cache_id(tvdb_id, client_key)
     now = time.monotonic()
-    cached = _cache.get(_cache_id(tvdb_id))
+    cached = _cache.get(cache_id)
     if cached and now - cached[0] < _CACHE_TTL_SECONDS:
         return cached[1]
 
     url = FANART_TV_URL.format(tvdb_id=tvdb_id)
     try:
-        response = requests.get(url, headers=_headers(), timeout=30)
+        response = requests.get(url, headers=_headers(client_key), timeout=30)
     except requests.RequestException as error:
         logger.debug(f"Fanart.tv image lookup failed for {show_name}: {error.__class__.__name__}")
         return None
 
     if response.status_code != 200:
-        logger.debug(f"Fanart.tv image lookup failed for {show_name}: HTTP {response.status_code} {_safe_text(response.text)}")
+        logger.debug(f"Fanart.tv image lookup failed for {show_name}: HTTP {response.status_code} {_safe_text(response.text, client_key)}")
         return None
 
     try:
@@ -89,7 +96,8 @@ def _fetch(tvdb_id: int, show_name: str) -> dict | None:
         logger.debug(f"Fanart.tv image lookup failed for {show_name}: response was not a JSON object")
         return None
 
-    _cache[_cache_id(tvdb_id)] = (now, payload)
+    _cache[cache_id] = (now, payload)
+    _drop_expired(now)
     return payload
 
 
@@ -132,6 +140,17 @@ def lookup_show_images(show, img_type, thumb=False, season=None, multiple=False)
     if multiple:
         return urls
     return urls[0]
+
+
+def register_posted_fanart_client_key(posted) -> None:
+    """Mask a typed personal key before the rest of the config form is parsed.
+
+    ``hidden_value`` and blanks are ignored so the key already in use stays censored.
+    """
+    text = (posted or "").strip()
+    if not text or text == "hidden_value":
+        return
+    logger.register_censored(("General", "fanart_client_key_posted"), text)
 
 
 def update_fanart_client_key(posted) -> None:

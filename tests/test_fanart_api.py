@@ -4,7 +4,13 @@ from unittest.mock import patch
 
 from sickchill import logger, settings
 from sickchill.helper import helpers
-from sickchill.providers.metadata.fanart_api import clear_cache, lookup_show_images, update_fanart_client_key
+from sickchill.providers.metadata import fanart_api
+from sickchill.providers.metadata.fanart_api import (
+    clear_cache,
+    lookup_show_images,
+    register_posted_fanart_client_key,
+    update_fanart_client_key,
+)
 from sickchill.providers.metadata.generic import GenericMetadata
 from sickchill.show.indexers.handler import ShowIndexer
 
@@ -47,6 +53,7 @@ class FanartApiTests(unittest.TestCase):
         self._api_key = settings.FANART_API_KEY
         self._client_key = settings.FANART_CLIENT_KEY
         self._censor = logger.censored_items.get(("General", "fanart_client_key"))
+        self._posted_censor = logger.censored_items.get(("General", "fanart_client_key_posted"))
         self._encryption_version = settings.ENCRYPTION_VERSION
         self._encryption_secret = settings.ENCRYPTION_SECRET
         settings.FANART_API_KEY = _PROJECT_KEY
@@ -62,6 +69,10 @@ class FanartApiTests(unittest.TestCase):
             logger.censored_items.pop(("General", "fanart_client_key"), None)
         else:
             logger.censored_items[("General", "fanart_client_key")] = self._censor
+        if self._posted_censor is None:
+            logger.censored_items.pop(("General", "fanart_client_key_posted"), None)
+        else:
+            logger.censored_items[("General", "fanart_client_key_posted")] = self._posted_censor
         clear_cache()
 
     def test_poster_banner_thumb_and_multiple(self):
@@ -136,6 +147,39 @@ class FanartApiTests(unittest.TestCase):
         self.assertEqual(get.call_args_list[1].kwargs["headers"]["client-key"], _CLIENT_KEY)
         self.assertEqual(get.call_args_list[1].kwargs["headers"]["api-key"], _PROJECT_KEY)
 
+    def test_one_client_key_snapshot_is_used_for_the_request_and_the_cache(self):
+        settings.FANART_CLIENT_KEY = _CLIENT_KEY
+        changed = "changed-client-key-value"
+
+        def flip_key(*_args, **_kwargs):
+            settings.FANART_CLIENT_KEY = changed
+            return _Response(payload=_artwork())
+
+        with patch("sickchill.providers.metadata.fanart_api.requests.get", side_effect=flip_key) as get:
+            self.assertEqual(lookup_show_images(_show(), "poster"), _POSTER)
+            self.assertEqual(lookup_show_images(_show(), "poster"), _POSTER)
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(get.call_args_list[0].kwargs["headers"]["client-key"], _CLIENT_KEY)
+        self.assertEqual(get.call_args_list[1].kwargs["headers"]["client-key"], changed)
+        self.assertIn((121361, _CLIENT_KEY), fanart_api._cache)
+        self.assertIn((121361, changed), fanart_api._cache)
+
+    def test_successful_store_drops_entries_that_reached_the_ttl(self):
+        clock = {"now": 1000.0}
+        with (
+            patch("sickchill.providers.metadata.fanart_api.time.monotonic", lambda: clock["now"]),
+            patch("sickchill.providers.metadata.fanart_api.requests.get", return_value=_Response(payload=_artwork())),
+        ):
+            lookup_show_images(_show(indexerid=121361), "poster")
+            clock["now"] = 1000.0 + 599
+            lookup_show_images(_show(indexerid=465102), "poster")
+            self.assertIn((121361, ""), fanart_api._cache)
+            clock["now"] = 1000.0 + 600
+            lookup_show_images(_show(indexerid=463308), "poster")
+        self.assertNotIn((121361, ""), fanart_api._cache)
+        self.assertIn((465102, ""), fanart_api._cache)
+        self.assertIn((463308, ""), fanart_api._cache)
+
     def test_http_error_returns_empty_and_does_not_log_keys(self):
         settings.FANART_CLIENT_KEY = _CLIENT_KEY
         response = _Response(status_code=401, text='{"error":"missing api_key or client_key parameter"}')
@@ -162,6 +206,17 @@ class FanartApiTests(unittest.TestCase):
         self.assertEqual(result, "")
         self.assertTrue(any("Could not find any poster images on Fanart.tv" in str(call) for call in info.call_args_list))
         self.assertFalse(any("lookup failed" in str(call) for call in debug.call_args_list))
+
+    def test_posted_key_is_censored_without_dropping_the_current_key(self):
+        settings.FANART_CLIENT_KEY = _CLIENT_KEY
+        logger.register_censored(("General", "fanart_client_key"), _CLIENT_KEY)
+        register_posted_fanart_client_key("hidden_value")
+        register_posted_fanart_client_key("  ")
+        self.assertEqual(logger.censored_items[("General", "fanart_client_key")], _CLIENT_KEY)
+        self.assertNotIn(("General", "fanart_client_key_posted"), logger.censored_items)
+        register_posted_fanart_client_key("brand-new-client-key-value")
+        self.assertEqual(logger.censored_items[("General", "fanart_client_key")], _CLIENT_KEY)
+        self.assertEqual(logger.censored_items[("General", "fanart_client_key_posted")], "brand-new-client-key-value")
 
     def test_posted_hidden_value_keeps_key_and_empty_clears_it(self):
         update_fanart_client_key(_CLIENT_KEY)
