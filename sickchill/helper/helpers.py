@@ -922,7 +922,7 @@ def get_lan_ip():
 
     # noinspection PyBroadException
     try:
-        return [ip for ip in socket.gethostbyname_ex(socket.gethostname())[2] if not ip.startswith("127.")][0]
+        return next(ip for ip in socket.gethostbyname_ex(socket.gethostname())[2] if not ip.startswith("127."))
     except Exception:
         return socket.gethostname()
 
@@ -1246,11 +1246,8 @@ def extractZip(archive, targetDir):
                 continue
 
             # copy file (taken from zipfile's extract)
-            source = zip_file.open(member)
-            target = open(os.path.join(targetDir, filename), "wb")
-            shutil.copyfileobj(source, target)
-            source.close()
-            target.close()
+            with zip_file.open(member) as source, open(os.path.join(targetDir, filename), "wb") as target:
+                shutil.copyfileobj(source, target)
         zip_file.close()
         return True
     except Exception as error:
@@ -1844,8 +1841,8 @@ def is_file_locked(checkfile, write_check=False):
     if not os.path.exists(checkfile):
         return True
     try:
-        f = open(checkfile, "rb")
-        f.close()
+        with open(checkfile, "rb"):
+            pass
     except IOError:
         return True
 

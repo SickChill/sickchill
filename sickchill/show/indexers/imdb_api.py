@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, quote, urlencode, urljoin, urlparse
 
 import appdirs
 import requests
+from babelfish import Country, CountryReverseError
 from text_unidecode import unidecode
 
 HOST = "api.imdbws.com"
@@ -247,6 +248,59 @@ class Imdb:
         return self._get_resource("/chart/tvmeter")
 
 
+def _origin_tokens(value, *, split_commas: bool = True) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return [str(item).strip() for item in value if str(item).strip()]
+    text = str(value).strip()
+    if not text:
+        return []
+    # Country names such as "Congo, The Democratic Republic Of The" contain commas.
+    # Codes are still split on commas. Names are split on pipes only.
+    pattern = r"[|,/]+" if split_commas else r"\|+"
+    return [part.strip() for part in re.split(pattern, text) if part.strip()]
+
+
+def _is_country_code(token: str) -> bool:
+    return len(token) == 2 and token.isalpha()
+
+
+def imdb_country_fields(countries=None, country_codes=None) -> tuple[str, str]:
+    """Pipe-separated country names and lowercase ISO alpha-2 codes.
+
+    IMDb auxiliary ``origins`` are alpha-2 codes. ``country_codes`` is what
+    displayShow uses for ``flag-xx`` sprites. ``countries`` holds the names.
+    """
+    codes: list[str] = []
+    names: list[str] = []
+
+    def add_code(token: str) -> None:
+        code = token.lower()
+        if code not in codes:
+            codes.append(code)
+
+    for token in _origin_tokens(country_codes) + _origin_tokens(countries, split_commas=False):
+        if _is_country_code(token):
+            add_code(token)
+            continue
+        if token not in names:
+            names.append(token)
+        try:
+            add_code(Country.fromname(token).alpha2)
+        except (CountryReverseError, ValueError):
+            pass
+
+    if not names and codes:
+        for code in codes:
+            try:
+                names.append(Country(code.upper()).name.title())
+            except ValueError:
+                names.append(code.upper())
+
+    return "|".join(names), "|".join(codes)
+
+
 class ImdbFacade:
     """Title details used by show IMDb refresh (title, year, rating, genres, runtime)."""
 
@@ -286,14 +340,7 @@ class ImdbFacade:
             rating_count = int(ratings.get("ratingCount") or 0)
         except (TypeError, ValueError):
             rating_count = 0
-        try:
-            origins = aux.get("origins") or ()
-            if isinstance(origins, (list, tuple)):
-                country_codes = "|".join(str(c).strip() for c in origins if c)
-            else:
-                country_codes = str(origins or "").strip()
-        except (TypeError, ValueError):
-            country_codes = ""
+        countries, country_codes = imdb_country_fields(country_codes=aux.get("origins"))
 
         return SimpleNamespace(
             imdb_id=imdb_id,
@@ -301,6 +348,7 @@ class ImdbFacade:
             year=base.get("year"),
             runtime=runtime,
             genres=genres,
+            countries=countries,
             country_codes=country_codes,
             certification=certification or "",
             rating=rating,

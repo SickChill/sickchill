@@ -89,21 +89,22 @@ class TestListPropersSQL(conftest.SickChillTestDBCase):
 class TestProperSearchDate(unittest.TestCase):
     def test_defaults_to_two_day_floor_when_never_run(self):
         finder = ProperFinder()
-        with mock.patch.object(finder, "_get_last_proper_search", return_value=datetime.date.min):
-            with mock.patch("sickchill.search.properFinder.sc_now") as now_mock:
-                fixed = datetime.datetime(2026, 9, 4, 15, 0, 0, tzinfo=sc_timezone)
-                now_mock.return_value = fixed
-                got = finder._proper_search_date()
+        with (
+            mock.patch.object(finder, "_get_last_proper_search", return_value=datetime.date.min),
+            mock.patch("sickchill.search.properFinder.sc_now") as now_mock,
+        ):
+            fixed = datetime.datetime(2026, 9, 4, 15, 0, 0, tzinfo=sc_timezone)
+            now_mock.return_value = fixed
+            got = finder._proper_search_date()
         self.assertEqual(got, fixed - datetime.timedelta(days=2))
 
     def test_uses_last_proper_search_minus_overlap(self):
         finder = ProperFinder()
         last = datetime.date(2026, 9, 3)
-        with mock.patch.object(finder, "_get_last_proper_search", return_value=last):
-            with mock.patch("sickchill.search.properFinder.sc_now") as now_mock:
-                fixed = datetime.datetime(2026, 9, 4, 15, 0, 0, tzinfo=sc_timezone)
-                now_mock.return_value = fixed
-                got = finder._proper_search_date()
+        with mock.patch.object(finder, "_get_last_proper_search", return_value=last), mock.patch("sickchill.search.properFinder.sc_now") as now_mock:
+            fixed = datetime.datetime(2026, 9, 4, 15, 0, 0, tzinfo=sc_timezone)
+            now_mock.return_value = fixed
+            got = finder._proper_search_date()
         expected = datetime.datetime.combine(last, datetime.time(), tzinfo=sc_timezone) - datetime.timedelta(hours=6)
         self.assertEqual(got, expected)
 
@@ -129,26 +130,26 @@ class TestProcessCachedPropers(unittest.TestCase):
         finder = ProperFinder()
         providers = [mock.Mock()]
         selected = [mock.Mock()]
-        with mock.patch.object(settings, "DOWNLOAD_PROPERS", True):
-            with mock.patch.object(finder, "_get_propers", return_value=selected) as get:
-                with mock.patch.object(finder, "_download_propers") as download:
-                    finder.process_cached_propers(providers)
+        with (
+            mock.patch.object(settings, "DOWNLOAD_PROPERS", True),
+            mock.patch.object(finder, "_get_propers", return_value=selected) as get,
+            mock.patch.object(finder, "_download_propers") as download,
+        ):
+            finder.process_cached_propers(providers)
         get.assert_called_once_with(providers=providers, cache_only=True)
         download.assert_called_once_with(selected)
 
     def test_skips_when_download_propers_disabled(self):
         finder = ProperFinder()
-        with mock.patch.object(settings, "DOWNLOAD_PROPERS", False):
-            with mock.patch.object(finder, "_get_propers") as get:
-                finder.process_cached_propers([mock.Mock()])
+        with mock.patch.object(settings, "DOWNLOAD_PROPERS", False), mock.patch.object(finder, "_get_propers") as get:
+            finder.process_cached_propers([mock.Mock()])
         get.assert_not_called()
 
     def test_skips_when_proper_search_already_active(self):
         finder = ProperFinder()
         finder.amActive = True
-        with mock.patch.object(settings, "DOWNLOAD_PROPERS", True):
-            with mock.patch.object(finder, "_get_propers") as get:
-                finder.process_cached_propers([mock.Mock()])
+        with mock.patch.object(settings, "DOWNLOAD_PROPERS", True), mock.patch.object(finder, "_get_propers") as get:
+            finder.process_cached_propers([mock.Mock()])
         get.assert_not_called()
 
     def test_cache_only_uses_generic_find_propers_not_live_search(self):
@@ -159,9 +160,11 @@ class TestProcessCachedPropers(unittest.TestCase):
         cached_proper = mock.Mock()
         cached_proper.name = "Show.S01E01.PROPER.720p.HDTV"
 
-        with mock.patch("sickchill.providers.GenericProvider.GenericProvider.find_propers", return_value=[cached_proper]) as cached:
-            with mock.patch.object(finder, "_proper_search_date", return_value=sc_now()):
-                finder._get_propers(providers=[provider], cache_only=True)
+        with (
+            mock.patch("sickchill.providers.GenericProvider.GenericProvider.find_propers", return_value=[cached_proper]) as cached,
+            mock.patch.object(finder, "_proper_search_date", return_value=sc_now()),
+        ):
+            finder._get_propers(providers=[provider], cache_only=True)
 
         cached.assert_called_once()
         provider.find_propers.assert_not_called()
@@ -615,11 +618,13 @@ class TestProperFinderFingerprint(unittest.TestCase):
             (1, 8): "President.Curtis.S01E08.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA",
         }
 
-        with mock.patch.object(finder, "_latest_history_resources", return_value=latest):
-            with mock.patch("sickchill.search.properFinder.snatch_episode") as snatch:
-                with mock.patch("sickchill.search.properFinder.time.sleep"):
-                    with mock.patch("sickchill.search.properFinder.cpu_presets", {None: 0}):
-                        finder._download_propers([proper])
+        with (
+            mock.patch.object(finder, "_latest_history_resources", return_value=latest),
+            mock.patch("sickchill.search.properFinder.snatch_episode") as snatch,
+            mock.patch("sickchill.search.properFinder.time.sleep"),
+            mock.patch("sickchill.search.properFinder.cpu_presets", {None: 0}),
+        ):
+            finder._download_propers([proper])
 
         provider.get_result.assert_called_once()
         episodes = provider.get_result.call_args[0][0]
@@ -950,11 +955,13 @@ class TestProperQueueAndInterval(unittest.TestCase):
         previous = settings.DOWNLOAD_PROPERS_WINDOW_DAYS
         try:
             settings.DOWNLOAD_PROPERS_WINDOW_DAYS = 5
-            with mock.patch.object(finder, "_get_last_proper_search", return_value=datetime.date.min):
-                with mock.patch("sickchill.search.properFinder.sc_now") as now_mock:
-                    fixed = datetime.datetime(2026, 9, 4, 15, 0, 0, tzinfo=sc_timezone)
-                    now_mock.return_value = fixed
-                    got = finder._proper_search_date()
+            with (
+                mock.patch.object(finder, "_get_last_proper_search", return_value=datetime.date.min),
+                mock.patch("sickchill.search.properFinder.sc_now") as now_mock,
+            ):
+                fixed = datetime.datetime(2026, 9, 4, 15, 0, 0, tzinfo=sc_timezone)
+                now_mock.return_value = fixed
+                got = finder._proper_search_date()
             self.assertEqual(got, fixed - datetime.timedelta(days=5))
         finally:
             settings.DOWNLOAD_PROPERS_WINDOW_DAYS = previous

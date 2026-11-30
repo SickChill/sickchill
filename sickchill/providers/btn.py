@@ -83,8 +83,7 @@ class Provider(TorrentProvider):
 
             if "results" in data and int(data["results"]) >= results_per_page:
                 pages_needed = math.ceil(int(data["results"]) / results_per_page)
-                if pages_needed > max_pages:
-                    pages_needed = max_pages
+                pages_needed = min(pages_needed, max_pages)
 
                 # +1 because range(1,4) = 1, 2, 3
                 for page in range(1, pages_needed + 1):

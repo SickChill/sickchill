@@ -517,10 +517,10 @@ class CommonTests(unittest.TestCase):
         assert convert_size("-1 GB", -1) == 0
 
         # can also use `or` for a default value
-        assert convert_size(None) or 100 == 100
-        assert convert_size(None) or 1.61803 == 1.61803  # default doesn't have to be integer
-        assert convert_size(None) or "100" == "100"  # default doesn't have to be numeric either
-        assert convert_size("-1 GB") or -1 == -1  # can use `or` to provide a default when size evaluates to 0
+        assert (convert_size(None) or 100) == 100
+        assert (convert_size(None) or 1.61803) == 1.61803  # default doesn't have to be integer
+        assert (convert_size(None) or "100") == "100"  # default doesn't have to be numeric either
+        assert (convert_size("-1 GB") or -1) == -1  # can use `or` to provide a default when size evaluates to 0
 
         # default units can be kwarg'd
         assert convert_size("1", default_units="GB") == convert_size("1 GB")

@@ -1,7 +1,6 @@
 import ast
 import base64
 import binascii
-import datetime
 import json
 import os
 import time
@@ -38,7 +37,7 @@ from sickchill.common import (
 from sickchill.helper import config, filters, helpers, try_int, ui
 from sickchill.helper.common import episode_num, pretty_file_size
 from sickchill.helper.exceptions import CantUpdateShowException, NoNFOException, ShowDirectoryNotFoundException
-from sickchill.helper.network_timezones import sc_now, sc_timezone, sc_today
+from sickchill.helper.network_timezones import sc_today
 from sickchill.providers import result_classes
 from sickchill.providers.GenericProvider import GenericProvider
 from sickchill.providers.metadata.generic import GenericMetadata
@@ -271,8 +270,7 @@ class Home(WebRoot):
         max_download_count = 1000
         for cur_result in sql_result:
             show_stat[cur_result["showid"]] = cur_result
-            if cur_result["ep_total"] > max_download_count:
-                max_download_count = cur_result["ep_total"]
+            max_download_count = max(max_download_count, cur_result["ep_total"])
 
         max_download_count *= 100
 
@@ -583,7 +581,7 @@ class Home(WebRoot):
         result = notifiers.nmj_notifier.notify_settings(unquote_plus(host))
         if result:
             return '{{"message": _("Got settings from {host}"), "database": "{database}", "mount": "{mount}"}}'.format(
-                **{"host": host, "database": settings.NMJ_DATABASE, "mount": settings.NMJ_MOUNT}
+                host=host, database=settings.NMJ_DATABASE, mount=settings.NMJ_MOUNT
             )
 
         # noinspection PyPep8
@@ -603,11 +601,11 @@ class Home(WebRoot):
         instance = self.get_body_argument("instance")
         result = notifiers.nmjv2_notifier.notify_settings(unquote_plus(host), dbloc, instance)
         if result:
-            return '{{"message": _("NMJ Database found at: {host}"), "database": "{database}"}}'.format(**{"host": host, "database": settings.NMJv2_DATABASE})
+            return '{{"message": _("NMJ Database found at: {host}"), "database": "{database}"}}'.format(host=host, database=settings.NMJv2_DATABASE)
 
         # noinspection PyPep8
         return '{{"message": _("Unable to find NMJ Database at location: {dbloc}. Is the right location selected and PCH running?"), "database": ""}}'.format(
-            **{"dbloc": dbloc}
+            dbloc=dbloc
         )
 
     def getTraktToken(self):

@@ -80,7 +80,7 @@ class ProviderPluginTests(unittest.TestCase):
         self.assertEqual(cfg["General"].get("provider_order"), "abnormal")
 
         section = read_provider_section(cfg, "abnormal")
-        self.assertTrue(section.get("enabled") in (True, "True", "true", 1, "1"))
+        self.assertIn(section.get("enabled"), (True, "True", "true", 1, "1"))
         self.assertEqual(section.get("username"), "user1")
         self.assertEqual(section.get("password"), "secret")
         self.assertEqual(str(section.get("minseed")), "2")
@@ -140,7 +140,7 @@ class ProviderPluginTests(unittest.TestCase):
         self.assertEqual(section.get("name"), "My Custom")
         self.assertEqual(section.get("url"), "https://nzb.example/")
         self.assertEqual(section.get("key"), "abc123")
-        self.assertTrue(section.get("enabled") in (True, "True", "true", 1, "1"))
+        self.assertIn(section.get("enabled"), (True, "True", "true", 1, "1"))
 
     def test_migrate_unquoted_newznab_blob_from_disk(self):
         """ConfigObj list_values splits unquoted category commas; coerce must rejoin before parse."""
@@ -286,7 +286,7 @@ class ProviderPluginTests(unittest.TestCase):
         self.assertNotIn("ABNORMAL", cfg)
         self.assertIn("PROVIDERS", cfg)
         self.assertIn("abnormal", cfg["PROVIDERS"])
-        self.assertTrue(cfg["PROVIDERS"]["abnormal"].get("enabled") in (True, "True", "true", 1, "1"))
+        self.assertIn(cfg["PROVIDERS"]["abnormal"].get("enabled"), (True, "True", "true", 1, "1"))
         self.assertEqual(cfg["PROVIDERS"]["abnormal"].get("username"), "u")
         self.assertIn("General", cfg)
 
@@ -528,7 +528,7 @@ class ProviderPluginTests(unittest.TestCase):
         self.assertEqual(section.get("username"), "keep_me")
         self.assertEqual(section.get("password"), "keep_pw")
         self.assertEqual(str(section.get("minseed")), "9")
-        self.assertTrue(section.get("enabled") in (False, "False", "false", 0, "0"))
+        self.assertIn(section.get("enabled"), (False, "False", "false", 0, "0"))
 
     def test_write_keeps_unloaded_builtin_provider_sections(self):
         """Startup save must not delete disabled built-in [PROVIDERS] entries not in memory."""
@@ -581,7 +581,7 @@ class ProviderPluginTests(unittest.TestCase):
         self.assertEqual(section.get("username"), "keep_me")
         self.assertEqual(section.get("password"), "keep_pw")
         self.assertEqual(str(section.get("minseed")), "9")
-        self.assertTrue(section.get("enabled") in (True, "True", "true", 1, "1"))
+        self.assertIn(section.get("enabled"), (True, "True", "true", 1, "1"))
 
     def test_apply_one_provider_from_cfg_marks_loaded(self):
         cfg = ConfigObj()

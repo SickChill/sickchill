@@ -3,7 +3,7 @@ from typing import ClassVar
 
 import pytest
 
-from sickchill import common, settings
+from sickchill import common
 
 
 class QualityStringTests(unittest.TestCase):

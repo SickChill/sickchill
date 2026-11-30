@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -56,9 +55,8 @@ class TestShowQueueTBA(unittest.TestCase):
         show.indexerid = 1
         from sickchill.helper.exceptions import CantUpdateShowException
 
-        with patch.object(sq, "is_being_updated", return_value=True):
-            with self.assertRaises(CantUpdateShowException):
-                sq.download_tba_names(show)
+        with patch.object(sq, "is_being_updated", return_value=True), self.assertRaises(CantUpdateShowException):
+            sq.download_tba_names(show)
 
     def test_download_tba_names_promotes_queued_update(self):
         sq = show_queue.ShowQueue()

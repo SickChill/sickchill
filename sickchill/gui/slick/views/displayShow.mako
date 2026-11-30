@@ -137,9 +137,11 @@
                                 % if not show.imdb_id:
                                     <span>(${show.startyear}) - ${show.runtime} ${_('minutes')} - </span>
                                 % else:
-                                    % if 'country_codes' in show.imdb_info:
+                                    % if show.imdb_info.get('country_codes'):
                                         % for country in show.imdb_info['country_codes'].split('|'):
-                                            <img src="${static_url('images/blank.png')}" class="country-flag flag-${country}" width="16" height="11" style="margin-left: 3px; vertical-align:middle;" />
+                                            % if country.strip():
+                                                <img src="${static_url('images/blank.png')}" class="country-flag flag-${country.strip().lower()}" width="16" height="11" style="margin-left: 3px; vertical-align:middle;" />
+                                            % endif
                                         % endfor
                                     % endif
                                     <span>

@@ -136,7 +136,7 @@ class ClientPluginTests(unittest.TestCase):
         self.assertEqual(transmission.get("host"), "http://localhost:9091")
         self.assertEqual(transmission.get("username"), "user")
         self.assertEqual(transmission.get("rpcurl"), "transmission")
-        self.assertTrue(transmission.get("high_bandwidth") in (True, "True", "true", 1, "1"))
+        self.assertIn(transmission.get("high_bandwidth"), (True, "True", "true", 1, "1"))
 
         rtorrent = read_client_section(cfg, "rtorrent")
         self.assertEqual(rtorrent.get("host"), "http://localhost:9091")

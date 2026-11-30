@@ -49,8 +49,7 @@ class Response:
         m = 0
         for line in self.datalines:
             for k, v in line.items():
-                if len(k) > m:
-                    m = len(k)
+                m = max(m, len(k))
 
         for line in self.datalines:
             tmp += "  Line:\n"

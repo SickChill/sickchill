@@ -45,28 +45,31 @@ class TestNewestDirMtime(unittest.TestCase):
 class TestNeedsDiskRefresh(unittest.TestCase):
     def test_interval_minus_one_never(self):
         show = _show()
-        with patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0):
-            with patch.object(show_dir_mtime, "get_cached_row", return_value=None):
-                needs, reason = show_dir_mtime.needs_disk_refresh(show, -1)
+        with patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0), patch.object(show_dir_mtime, "get_cached_row", return_value=None):
+            needs, reason = show_dir_mtime.needs_disk_refresh(show, -1)
         self.assertFalse(needs)
         self.assertIn("disabled", reason)
 
     def test_no_cache_row_seeds_refresh(self):
         show = _show()
-        with patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0):
-            with patch("os.path.isdir", return_value=True):
-                with patch.object(show_dir_mtime, "get_cached_row", return_value=None):
-                    needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
+        with (
+            patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0),
+            patch("os.path.isdir", return_value=True),
+            patch.object(show_dir_mtime, "get_cached_row", return_value=None),
+        ):
+            needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
         self.assertTrue(needs)
         self.assertIn("seed", reason)
 
     def test_mtime_changed(self):
         show = _show()
         row = {"indexer_id": 1, "location": "/shows/Test", "mtime": 100.0, "last_disk_refresh": int(time.time())}
-        with patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=200.0):
-            with patch("os.path.isdir", return_value=True):
-                with patch.object(show_dir_mtime, "get_cached_row", return_value=row):
-                    needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
+        with (
+            patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=200.0),
+            patch("os.path.isdir", return_value=True),
+            patch.object(show_dir_mtime, "get_cached_row", return_value=row),
+        ):
+            needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
         self.assertTrue(needs)
         self.assertIn("mtime changed", reason)
 
@@ -74,10 +77,12 @@ class TestNeedsDiskRefresh(unittest.TestCase):
         show = _show()
         show._location = "/shows/New"
         row = {"indexer_id": 1, "location": "/shows/Old", "mtime": 100.0, "last_disk_refresh": int(time.time())}
-        with patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0):
-            with patch("os.path.isdir", return_value=True):
-                with patch.object(show_dir_mtime, "get_cached_row", return_value=row):
-                    needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
+        with (
+            patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0),
+            patch("os.path.isdir", return_value=True),
+            patch.object(show_dir_mtime, "get_cached_row", return_value=row),
+        ):
+            needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
         self.assertTrue(needs)
         self.assertIn("location changed", reason)
 
@@ -89,10 +94,12 @@ class TestNeedsDiskRefresh(unittest.TestCase):
             "mtime": 100.0,
             "last_disk_refresh": int(time.time()) - 86400,  # 1 day ago
         }
-        with patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0):
-            with patch("os.path.isdir", return_value=True):
-                with patch.object(show_dir_mtime, "get_cached_row", return_value=row):
-                    needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
+        with (
+            patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0),
+            patch("os.path.isdir", return_value=True),
+            patch.object(show_dir_mtime, "get_cached_row", return_value=row),
+        ):
+            needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
         self.assertFalse(needs)
         self.assertIn("mtime unchanged", reason)
 
@@ -104,10 +111,12 @@ class TestNeedsDiskRefresh(unittest.TestCase):
             "mtime": 100.0,
             "last_disk_refresh": int(time.time()) - (8 * 86400),
         }
-        with patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0):
-            with patch("os.path.isdir", return_value=True):
-                with patch.object(show_dir_mtime, "get_cached_row", return_value=row):
-                    needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
+        with (
+            patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0),
+            patch("os.path.isdir", return_value=True),
+            patch.object(show_dir_mtime, "get_cached_row", return_value=row),
+        ):
+            needs, reason = show_dir_mtime.needs_disk_refresh(show, 7)
         self.assertTrue(needs)
         self.assertIn("days ago", reason)
 
@@ -119,10 +128,12 @@ class TestNeedsDiskRefresh(unittest.TestCase):
             "mtime": 100.0,
             "last_disk_refresh": int(time.time()) - (30 * 86400),
         }
-        with patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0):
-            with patch("os.path.isdir", return_value=True):
-                with patch.object(show_dir_mtime, "get_cached_row", return_value=row):
-                    needs, reason = show_dir_mtime.needs_disk_refresh(show, 0)
+        with (
+            patch.object(show_dir_mtime, "get_show_dir_mtime", return_value=100.0),
+            patch("os.path.isdir", return_value=True),
+            patch.object(show_dir_mtime, "get_cached_row", return_value=row),
+        ):
+            needs, reason = show_dir_mtime.needs_disk_refresh(show, 0)
         self.assertFalse(needs)
         self.assertIn("mtime-only", reason)
 

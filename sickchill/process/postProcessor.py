@@ -176,10 +176,10 @@ class PostProcessor(object):
 
         # subfolders are only checked in show folder, so names will always be exactly alike
         if subfolders:
-            file_list = list(str(found) for found in dirname.rglob(glob.escape(f"{path_file.stem}") + "*"))
+            file_list = [str(found) for found in dirname.rglob(glob.escape(f"{path_file.stem}") + "*")]
         # this is called when PP, so we need to do the filename check case-insensitive
         else:
-            file_list = list(str(found) for found in dirname.glob(glob.escape(f"{path_file.stem}") + "*"))
+            file_list = [str(found) for found in dirname.glob(glob.escape(f"{path_file.stem}") + "*")]
 
         for associated_file_path in file_list:
             # Exclude the video file we are post-processing

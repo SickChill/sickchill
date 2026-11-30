@@ -67,9 +67,9 @@ class MetadataPluginTests(unittest.TestCase):
         self.assertTrue(any("General.metadata_kodi -> METADATA[[kodi]]" in line for line in logs.output))
         kodi = read_metadata_section(cfg, "kodi")
         self.assertEqual(pack_flags(kodi), packed)
-        self.assertTrue(kodi.get("episode_metadata") in (True, "True", "true", 1, "1"))
-        self.assertTrue(kodi.get("poster") in (True, "True", "true", 1, "1"))
-        self.assertTrue(kodi.get("episode_thumbnails") in (True, "True", "true", 1, "1"))
+        self.assertIn(kodi.get("episode_metadata"), (True, "True", "true", 1, "1"))
+        self.assertIn(kodi.get("poster"), (True, "True", "true", 1, "1"))
+        self.assertIn(kodi.get("episode_thumbnails"), (True, "True", "true", 1, "1"))
 
         self.assertIn("General", cfg)
         self.assertEqual(cfg["General"].get("other_setting"), "keep-me")

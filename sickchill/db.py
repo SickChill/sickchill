@@ -495,7 +495,7 @@ class DBConnection(object):
         :return: True when this call's update changed a row or its insert executed.
             False when that write did not run. Fatal database errors still raise.
         """
-        return self._apply_upsert(table_name, value_dict, key_dict, lambda query, args: self.action(query, args))
+        return self._apply_upsert(table_name, value_dict, key_dict, self.action)
 
     def table_info(self, table_name):
         """

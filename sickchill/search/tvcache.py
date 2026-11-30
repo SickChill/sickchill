@@ -10,7 +10,7 @@ from sickchill.databases import cache
 from sickchill.helper.bs4_parser import BS4Parser
 from sickchill.helper.common import convert_size, is_blocked_search_result, try_int, valid_url
 from sickchill.helper.exceptions import AuthException, MultipleShowObjectsException
-from sickchill.helper.network_timezones import sc_now, sc_timezone
+from sickchill.helper.network_timezones import sc_now
 from sickchill.process.name_parser.parser import InvalidNameException, InvalidShowException, NameParser
 from sickchill.show import show_name_helpers
 from sickchill.show.Show import Show
@@ -278,8 +278,7 @@ class TVCache(RSSTorrentMixin):
             last_time = int(last_time or 0)
         except (TypeError, ValueError):
             last_time = 0
-        if last_time < 0:
-            last_time = 0
+        last_time = max(last_time, 0)
         return datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=last_time)
 
     def _parse_item(self, item):
@@ -619,7 +618,7 @@ class TVCache(RSSTorrentMixin):
         reported_releases = set()
         for show_obj, show_candidates in by_show.items():
             statuses = show_obj.load_episode_statuses((season, episode_number) for _, _, season, episode_number in show_candidates)
-            for cur_result, show_obj, cur_season, cur_ep in show_candidates:
+            for cur_result, _show, cur_season, cur_ep in show_candidates:
                 cur_quality = int(cur_result["quality"])
                 cur_release_group = cur_result["release_group"]
                 cur_version = cur_result["version"]

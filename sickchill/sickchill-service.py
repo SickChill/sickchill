@@ -38,8 +38,6 @@ if __name__ == "__main__":
     # noinspection PyBroadException
     try:
         if len(sys.argv) == 1:
-            import win32traceutil
-
             servicemanager.Initialize()
             servicemanager.PrepareToHostSingle(SickChillService)
             servicemanager.StartServiceCtrlDispatcher()

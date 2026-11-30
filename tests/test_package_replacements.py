@@ -50,9 +50,8 @@ class BtnJsonRpcTests(unittest.TestCase):
         mock_response = MagicMock()
         mock_response.json.return_value = {"jsonrpc": "2.0", "id": 1, "result": {"torrents": {}, "results": 0}}
         mock_response.raise_for_status = MagicMock()
-        with patch("sickchill.providers.btn.requests.post", return_value=mock_response) as post:
-            with patch("sickchill.providers.btn.time.sleep"):
-                data = provider._api_call({"series": "Show"}, 1000, 0)
+        with patch("sickchill.providers.btn.requests.post", return_value=mock_response) as post, patch("sickchill.providers.btn.time.sleep"):
+            data = provider._api_call({"series": "Show"}, 1000, 0)
 
         self.assertEqual(data, {"torrents": {}, "results": 0})
         payload = post.call_args.kwargs["json"]
