@@ -715,10 +715,11 @@ class GuessitFinditTests(unittest.TestCase):
         show = _guess_show("Show Name")
         with (
             patch("sickchill.process.name_parser.parser.helpers.get_show", return_value=show),
-            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
         ):
             result = guessit_findit("Show.Name.S01E02.1080p.WEB-DL.mkv")
 
+        guessit_mock.assert_not_called()
         self.assertNotIn("guessit", result.which_regex)
         self.assertIn("standard", result.which_regex)
         self.assertEqual(result.series_name, "Show Name")
@@ -733,11 +734,12 @@ class GuessitFinditTests(unittest.TestCase):
         show = _guess_show("Show Name")
         with (
             patch("sickchill.process.name_parser.parser.helpers.get_show", return_value=show),
-            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
         ):
             proper = guessit_findit("Show.Name.S01E02.PROPER.1080p.WEB-DL.mkv")
             repack = guessit_findit("Show.Name.S01E02.REPACK.720p.HDTV.x264.mkv")
 
+        guessit_mock.assert_not_called()
         for result in (proper, repack):
             self.assertNotIn("guessit", result.which_regex)
             processor = PostProcessor.__new__(PostProcessor)
@@ -775,10 +777,11 @@ class GuessitFinditTests(unittest.TestCase):
 
         with (
             patch("sickchill.process.name_parser.parser.helpers.get_show", side_effect=get_show),
-            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
         ):
             result = guessit_findit("Dig.2026.S01E01.REPACK.1080p.WEB.H264-GROUP.mkv")
 
+        guessit_mock.assert_not_called()
         self.assertIs(result.show, dig_2026)
         self.assertEqual(result.series_name, "Dig 2026")
         self.assertNotIn("guessit", result.which_regex)
@@ -799,10 +802,11 @@ class GuessitFinditTests(unittest.TestCase):
 
         with (
             patch("sickchill.process.name_parser.parser.helpers.get_show", side_effect=get_show),
-            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
         ):
             result = guessit_findit("Whose.Line.is.it.Anyway.US.S01E01.720p.WEB.mkv")
 
+        guessit_mock.assert_not_called()
         self.assertIs(result.show, us_show)
         self.assertEqual(result.series_name, "Whose Line is it Anyway US")
         self.assertNotIn("guessit", result.which_regex)
@@ -819,10 +823,11 @@ class GuessitFinditTests(unittest.TestCase):
 
         with (
             patch("sickchill.process.name_parser.parser.helpers.get_show", side_effect=get_show),
-            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
         ):
             result = guessit_findit("Dig.S01E01.1080p.WEB.H264-GROUP.mkv")
 
+        guessit_mock.assert_not_called()
         self.assertEqual(seen, ["Dig"])
         self.assertIs(result.show, dig)
         self.assertNotIn("guessit", result.which_regex)
