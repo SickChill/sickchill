@@ -3,6 +3,7 @@ import base64
 import binascii
 import json
 import os
+import threading
 import time
 import urllib.parse
 from pathlib import Path
@@ -63,6 +64,72 @@ from sickchill.views.routes import Route
 
 if TYPE_CHECKING:
     from sickchill.tv import TVShow
+
+
+_SHOW_STATISTICS_TTL_SECONDS = 60
+_show_statistics_lock = threading.Lock()
+# stored_at, today ordinal, display specials, (show_stat, max_download_count)
+_show_statistics_cache = [None, None, None, None]
+
+
+def clear_show_statistics_cache() -> None:
+    """Drop the cached home statistics. The next call reads the database again."""
+    with _show_statistics_lock:
+        _show_statistics_cache[:] = [None, None, None, None]
+
+
+def _sql_in(statuses):
+    values = [int(status) for status in statuses]
+    return "(" + ",".join("?" * len(values)) + ")", values
+
+
+def _query_show_statistics(today: int, display_specials: bool):
+    """One pass over tv_episodes. Counts match the old per-show subqueries.
+
+    Next and previous air dates are the minimum and maximum air dates in that
+    same pass. SQLite MIN/MAX skip the nulls from rows that do not qualify.
+    """
+    snatched_sql, snatched_args = _sql_in(Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST)
+    downloaded_sql, downloaded_args = _sql_in(Quality.DOWNLOADED + Quality.ARCHIVED)
+    # Raw status values, not quality-qualified composites. That matches the old query.
+    backlog_sql, backlog_args = _sql_in((SKIPPED, WANTED, FAILED))
+    upcoming_sql, upcoming_args = _sql_in((UNAIRED, WANTED))
+    season_sql = "" if display_specials else "AND season > 0"
+
+    sql = f"""
+        SELECT showid,
+            SUM(CASE WHEN season > 0 AND episode > 0 AND airdate > 1 AND status IN {snatched_sql} THEN 1 ELSE 0 END) AS ep_snatched,
+            SUM(CASE WHEN season > 0 AND episode > 0 AND airdate > 1 AND status IN {downloaded_sql} THEN 1 ELSE 0 END) AS ep_downloaded,
+            SUM(CASE WHEN season > 0 AND episode > 0 AND airdate > 1 AND (
+                (airdate <= ? AND status IN {backlog_sql})
+                OR status IN {snatched_sql}
+                OR status IN {downloaded_sql}
+            ) THEN 1 ELSE 0 END) AS ep_total,
+            MIN(CASE WHEN airdate >= ? {season_sql} AND status IN {upcoming_sql} THEN airdate END) AS ep_airs_next,
+            MAX(CASE WHEN airdate > 1 {season_sql} AND status <> ? THEN airdate END) AS ep_airs_prev
+        FROM tv_episodes
+        GROUP BY showid
+    """
+    args = [
+        *snatched_args,
+        *downloaded_args,
+        today,
+        *backlog_args,
+        *snatched_args,
+        *downloaded_args,
+        today,
+        *upcoming_args,
+        UNAIRED,
+    ]
+    sql_result = db.DBConnection().select(sql, args)
+
+    show_stat = {}
+    max_download_count = 1000
+    for cur_result in sql_result:
+        show_stat[cur_result["showid"]] = cur_result
+        max_download_count = max(max_download_count, cur_result["ep_total"])
+
+    return show_stat, max_download_count * 100
 
 
 @Route("/home(/?.*)", name="home")
@@ -230,51 +297,22 @@ class Home(WebRoot):
 
     @staticmethod
     def show_statistics():
-        """Loads show and episode statistics from db"""
-        main_db_con = db.DBConnection()
-        today = str(sc_today().toordinal())
+        """Episode counts and next/previous airdates for the home list.
 
-        status_quality = "(" + ",".join([str(x) for x in Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST]) + ")"
-        status_download = "(" + ",".join([str(x) for x in Quality.DOWNLOADED + Quality.ARCHIVED]) + ")"
-
-        sql_statement = "SELECT showid,"
-
-        # noinspection PyPep8
-        sql_statement += (
-            " (SELECT COUNT(*) FROM tv_episodes WHERE showid=tv_eps.showid AND season > 0 AND episode > 0 AND airdate > 1 AND status IN "
-            + status_quality
-            + ") AS ep_snatched,"
-        )
-        # noinspection PyPep8
-        sql_statement += (
-            " (SELECT COUNT(*) FROM tv_episodes WHERE showid=tv_eps.showid AND season > 0 AND episode > 0 AND airdate > 1 AND status IN "
-            + status_download
-            + ") AS ep_downloaded,"
-        )
-        sql_statement += " (SELECT COUNT(*) FROM tv_episodes WHERE showid=tv_eps.showid AND season > 0 AND episode > 0 AND airdate > 1"
-        sql_statement += " AND ((airdate <= " + today + " AND status IN (" + ",".join([str(SKIPPED), str(WANTED), str(FAILED)]) + "))"
-        sql_statement += " OR (status IN " + status_quality + ") OR (status IN " + status_download + "))) AS ep_total,"
-
-        sql_statement += " (SELECT airdate FROM tv_episodes WHERE showid=tv_eps.showid AND airdate >= " + today
-        sql_statement += (" AND season > 0", "")[settings.DISPLAY_SHOW_SPECIALS] + " AND status IN (" + ",".join([str(UNAIRED), str(WANTED)]) + ")"
-        sql_statement += " ORDER BY airdate ASC LIMIT 1) AS ep_airs_next,"
-
-        sql_statement += " (SELECT airdate FROM tv_episodes WHERE showid=tv_eps.showid AND airdate > 1"
-        sql_statement += (" AND season > 0", "")[settings.DISPLAY_SHOW_SPECIALS] + f" AND status <> {UNAIRED}"
-        sql_statement += " ORDER BY airdate DESC LIMIT 1) AS ep_airs_prev"
-        sql_statement += " FROM tv_episodes tv_eps GROUP BY showid"
-
-        sql_result = main_db_con.select(sql_statement)
-
-        show_stat = {}
-        max_download_count = 1000
-        for cur_result in sql_result:
-            show_stat[cur_result["showid"]] = cur_result
-            max_download_count = max(max_download_count, cur_result["ep_total"])
-
-        max_download_count *= 100
-
-        return show_stat, max_download_count
+        One grouped scan of ``tv_episodes``. The result is reused for 60 seconds.
+        The cache key includes today's ordinal and whether specials are shown, so a
+        status change appears on the next refresh after that minute.
+        """
+        today = sc_today().toordinal()
+        display_specials = bool(settings.DISPLAY_SHOW_SPECIALS)
+        now = time.monotonic()
+        with _show_statistics_lock:
+            stored_at, cached_today, cached_specials, cached_result = _show_statistics_cache
+            if stored_at is not None and now - stored_at < _SHOW_STATISTICS_TTL_SECONDS and cached_today == today and cached_specials == display_specials:
+                return cached_result
+            result = _query_show_statistics(today, display_specials)
+            _show_statistics_cache[:] = (time.monotonic(), today, display_specials, result)
+            return result
 
     def is_alive(self):
         callback = self.get_query_argument("callback")

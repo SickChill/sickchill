@@ -338,7 +338,9 @@ class TVShow(object):
         Finds library episodes named TBA with airdate on or before today+7 days, then
         re-fetches the show's episode list via the V4 indexer (translated titles +
         ``seasons_order`` season type) and applies non-TBA titles / related packet fields
-        only for those rows. Does not change status, delete episodes, or use the show queue.
+        only for those rows. An episode that has already aired and is still UNAIRED or
+        UNKNOWN is moved to the show default (or Skipped when older than SHOW_SKIP_OLDER),
+        the same rule a non-force indexer load uses. Does not delete episodes or use the show queue.
 
         :return: Number of episodes updated
         """
@@ -412,6 +414,9 @@ class TVShow(object):
                         continue
                     old_name = ep_obj.name
                     changed_fields = ep_obj.apply_tba_indexer_packet(packet)
+                    # Name/airdate can land while status is still the future UNAIRED set at add time.
+                    if TVEpisode._promote_aired_unaired_status(ep_obj, force_all=False):
+                        changed_fields.append("status")
                     if not changed_fields:
                         continue
                     sql = ep_obj.get_sql()
@@ -2171,6 +2176,56 @@ class TVEpisode(object):
 
         return changed
 
+    def _promote_aired_unaired_status(self, force_all: bool = False) -> bool:
+        """Move UNAIRED/UNKNOWN to Skipped or the show default once the airdate is past.
+
+        Other statuses are left alone, including Wanted, Skipped, and anything with a file.
+        A future airdate or a missing airdate stays UNAIRED. ``force_all`` matches
+        ``load_from_indexer``: it skips the SHOW_SKIP_OLDER window and uses the show default.
+
+        :return: True when status changed
+        """
+        old_status = getattr(self, "status", None)
+        if old_status not in (UNAIRED, UNKNOWN):
+            return False
+
+        airdate = getattr(self, "airdate", None)
+        if not isinstance(airdate, datetime.date) or airdate >= sc_today() or airdate <= datetime.date.min:
+            return False
+
+        location = self.location if isinstance(getattr(self, "location", None), str) else ""
+        if location and os.path.isfile(location):
+            return False
+
+        show = getattr(self, "show", None)
+        show_location = getattr(show, "get_location", "") if show is not None else ""
+        if (
+            isinstance(show_location, str)
+            and show_location
+            and not os.path.isdir(show_location)
+            and not settings.CREATE_MISSING_SHOW_DIRS
+            and not settings.ADD_SHOWS_WO_DIR
+        ):
+            return False
+
+        if getattr(self, "season", None) == 0:
+            self.status = SKIPPED
+            logger.debug(f"Episode is a Special, marking: {statusStrings[self.status]}")
+        elif settings.SHOW_SKIP_OLDER > 0 and not force_all:
+            # Only UNAIRED/UNKNOWN reach here. Older than the window becomes Skipped
+            # even when the show default is Wanted. A force load skips this window.
+            if airdate < sc_today() - datetime.timedelta(days=settings.SHOW_SKIP_OLDER):
+                self.status = SKIPPED
+                logger.debug(f"Episode air date is older than settings, marking: {statusStrings[self.status]}")
+            else:
+                self.status = self.show.default_ep_status
+                logger.debug(f"Episode air date is newer than settings, marking: {statusStrings[self.status]}")
+        else:
+            self.status = self.show.default_ep_status
+            logger.debug(f"Episode has already aired, marking: {statusStrings[self.status]}")
+
+        return self.status != old_status
+
     def load_from_indexer(self, season=None, episode=None, force_all: bool = False, indexer_episode=None):
         """
         Load episode metadata from the indexer.
@@ -2199,6 +2254,9 @@ class TVEpisode(object):
                     local=self.last_update_indexer,
                 )
             )
+            # TVDB often does not bump lastUpdated when a day passes. Still promote an
+            # aired UNAIRED/UNKNOWN episode, or it stays unaired until a force update.
+            TVEpisode._promote_aired_unaired_status(self, force_all=False)
             return True
 
         if not indexer_episode.get("episodeName"):
@@ -2296,24 +2354,8 @@ class TVEpisode(object):
             if self.airdate >= sc_today() or self.airdate <= datetime.date.min:
                 logger.debug(f"{self.show.indexerid}: Episode airs in the future or has no airdate, marking it {statusStrings[UNAIRED]}")
                 self.status = UNAIRED
-            elif self.status in [UNAIRED, UNKNOWN]:
-                if self.season == 0:
-                    self.status = SKIPPED
-                    logger.debug(f"Episode is a Special, marking: {statusStrings[self.status]}")
-                else:
-                    if settings.SHOW_SKIP_OLDER > 0 and not force_all:
-                        # Only do UNAIRED/UNKNOWN, it could already be snatched/ignored/skipped, or downloaded/archived to disconnected media
-                        # auto-skip specials and check date in delta period too.
-                        if self.airdate < sc_today() - datetime.timedelta(days=settings.SHOW_SKIP_OLDER):
-                            self.status = SKIPPED
-                            logger.debug(f"Episode air date is older than settings, marking: {statusStrings[self.status]}")
-                        else:
-                            self.status = self.show.default_ep_status
-                            logger.debug(f"Episode air date is newer than settings, marking: {statusStrings[self.status]}")
-                    else:
-                        self.status = self.show.default_ep_status
-                        logger.debug(f"Episode has already aired, marking: {statusStrings[self.status]}")
-            else:
+            elif not TVEpisode._promote_aired_unaired_status(self, force_all=force_all) and self.status not in (UNAIRED, UNKNOWN):
+                # Wanted, skipped, snatched, ignored, downloaded, and archived stay as they are.
                 logger.debug(f"Not touching status [ {statusStrings[self.status]} ] It could be skipped/ignored/snatched/archived")
 
         elif is_media_file(self.location):

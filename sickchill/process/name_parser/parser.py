@@ -141,6 +141,7 @@ class NameParser(object):
             if "ep_num" in named_groups:
                 ep_num = self._convert_number(match.group("ep_num"))
                 if "extra_ep_num" in named_groups and match.group("extra_ep_num"):
+                    # The regex keeps the first and last episode. The numbers between them are included.
                     tmp_episodes = list(range(ep_num, self._convert_number(match.group("extra_ep_num")) + 1))
                     if len(tmp_episodes) > 4:
                         continue

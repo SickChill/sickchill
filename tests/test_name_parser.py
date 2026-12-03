@@ -711,35 +711,37 @@ class QualityGuessTests(unittest.TestCase):
 
 
 class GuessitFinditTests(unittest.TestCase):
-    def test_standard_webdl_skips_regex(self):
+    def test_standard_webdl_uses_regex(self):
         show = _guess_show("Show Name")
         with (
-            patch("sickchill.process.postProcessor.helpers.get_show", return_value=show),
-            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
+            patch("sickchill.process.name_parser.parser.helpers.get_show", return_value=show),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
         ):
             result = guessit_findit("Show.Name.S01E02.1080p.WEB-DL.mkv")
 
-        self.assertEqual(result.which_regex, ["guessit"])
+        guessit_mock.assert_not_called()
+        self.assertNotIn("guessit", result.which_regex)
+        self.assertIn("standard", result.which_regex)
         self.assertEqual(result.series_name, "Show Name")
         self.assertEqual(result.season_number, 1)
         self.assertEqual(result.episode_numbers, [2])
         self.assertEqual(result.quality, common.Quality.FULLHDWEBDL)
         self.assertIs(result.show, show)
-        self.assertIsNone(result.extra_info)
 
     def test_proper_and_repack_reach_finalize(self):
         from sickchill.process.postProcessor import PostProcessor
 
         show = _guess_show("Show Name")
         with (
-            patch("sickchill.process.postProcessor.helpers.get_show", return_value=show),
-            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
+            patch("sickchill.process.name_parser.parser.helpers.get_show", return_value=show),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
         ):
             proper = guessit_findit("Show.Name.S01E02.PROPER.1080p.WEB-DL.mkv")
             repack = guessit_findit("Show.Name.S01E02.REPACK.720p.HDTV.x264.mkv")
 
+        guessit_mock.assert_not_called()
         for result in (proper, repack):
-            self.assertEqual(result.which_regex, ["guessit"])
+            self.assertNotIn("guessit", result.which_regex)
             processor = PostProcessor.__new__(PostProcessor)
             processor.is_proper = False
             processor.release_name = None
@@ -774,12 +776,40 @@ class GuessitFinditTests(unittest.TestCase):
             return None
 
         with (
-            patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show),
-            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
+            patch("sickchill.process.name_parser.parser.helpers.get_show", side_effect=get_show),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
         ):
             result = guessit_findit("Dig.2026.S01E01.REPACK.1080p.WEB.H264-GROUP.mkv")
 
+        guessit_mock.assert_not_called()
         self.assertIs(result.show, dig_2026)
+        self.assertEqual(result.series_name, "Dig 2026")
+        self.assertNotIn("guessit", result.which_regex)
+        self.assertEqual(result.season_number, 1)
+        self.assertEqual(result.episode_numbers, [1])
+
+    def test_country_in_release_matches_the_country_show(self):
+        base = _guess_show("Whose Line is it Anyway")
+        us_show = _guess_show("Whose Line is it Anyway US")
+        us_show.indexerid = 1998
+
+        def get_show(name, try_indexers=False):
+            if name == "Whose Line is it Anyway US":
+                return us_show
+            if name == "Whose Line is it Anyway":
+                return base
+            return None
+
+        with (
+            patch("sickchill.process.name_parser.parser.helpers.get_show", side_effect=get_show),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
+        ):
+            result = guessit_findit("Whose.Line.is.it.Anyway.US.S01E01.720p.WEB.mkv")
+
+        guessit_mock.assert_not_called()
+        self.assertIs(result.show, us_show)
+        self.assertEqual(result.series_name, "Whose Line is it Anyway US")
+        self.assertNotIn("guessit", result.which_regex)
         self.assertEqual(result.season_number, 1)
         self.assertEqual(result.episode_numbers, [1])
 
@@ -792,28 +822,49 @@ class GuessitFinditTests(unittest.TestCase):
             return dig if name == "Dig" else None
 
         with (
-            patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show),
-            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
+            patch("sickchill.process.name_parser.parser.helpers.get_show", side_effect=get_show),
+            patch("sickchill.process.postProcessor.guessit", side_effect=AssertionError("guessit")) as guessit_mock,
         ):
             result = guessit_findit("Dig.S01E01.1080p.WEB.H264-GROUP.mkv")
 
+        guessit_mock.assert_not_called()
         self.assertEqual(seen, ["Dig"])
         self.assertIs(result.show, dig)
+        self.assertNotIn("guessit", result.which_regex)
 
     def test_unmatched_year_falls_back_to_the_bare_title(self):
         dig = _guess_show("Dig")
+        seen = []
 
         def get_show(name, try_indexers=False):
+            seen.append(name)
             return dig if name == "Dig" else None
 
         with (
+            patch("sickchill.process.name_parser.parser.helpers.get_show", side_effect=get_show),
             patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show),
-            patch.object(parser.NameParser, "parse", side_effect=AssertionError("regex sweep")),
         ):
             result = guessit_findit("Dig.1999.S01E01.1080p.WEB.H264-GROUP.mkv")
 
+        self.assertEqual(seen, ["Dig 1999", "Dig 1999", "Dig"])
         self.assertIs(result.show, dig)
+        self.assertEqual(result.which_regex, ["guessit"])
         self.assertEqual(result.series_name, "Dig")
+
+    def test_guessit_fallback_tries_country_and_year_before_the_bare_title(self):
+        seen = []
+
+        def get_show(name, try_indexers=False):
+            seen.append(name)
+
+        with (
+            patch.object(parser.NameParser, "parse", side_effect=parser.InvalidShowException("no unique show")),
+            patch("sickchill.process.postProcessor.helpers.get_show", side_effect=get_show),
+        ):
+            result = guessit_findit("Show.Name.UK.2020.S01E01.720p.mkv")
+
+        self.assertIsNone(result)
+        self.assertEqual(seen, ["Show Name GB 2020", "Show Name 2020", "Show Name GB", "Show Name"])
 
     def test_anime_absolute_uses_regex(self):
         show = _guess_show("Show Name", anime=True)

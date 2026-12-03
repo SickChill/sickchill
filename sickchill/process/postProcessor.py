@@ -1289,27 +1289,80 @@ def _guess_has_usable_episode(name, guess, show):
     return False
 
 
-def _show_from_guess(guess):
-    """Match a year-bearing release to that year's show before the bare title.
+def _parser_has_usable_episode(parsed):
+    """Season and episode, an air date, or an anime absolute number from the release."""
+    if not parsed or parsed.show is None or not parsed.series_name:
+        return False
+    has_season_ep = parsed.season_number is not None and bool(parsed.episode_numbers)
+    if parsed.air_date and not has_season_ep:
+        return True
+    # Numbering conversion can add an absolute number to a normal SxxExx match.
+    # That is not an absolute-numbered release.
+    regex_names = parsed.which_regex or []
+    if parsed.show.is_anime and parsed.ab_episode_numbers and any("anime" in regex_name for regex_name in regex_names):
+        return True
+    if has_season_ep:
+        return (not parsed.show.is_anime) or _EXPLICIT_EPISODE.search(parsed.original_name or "") is not None
+    return False
 
-    guessit splits ``Dig.2026.S01E01`` into title ``Dig`` and year ``2026``. The bare
-    title uniquely matches an older show of the same name.
+
+def _guess_part(value):
+    if isinstance(value, list):
+        value = value[0] if len(value) == 1 else None
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _show_from_guess(guess):
+    """Match country and year onto the title before the bare title.
+
+    guessit splits ``Dig.2026`` into a title and a year, and ``Show.US`` into a title
+    and a country. The bare title can uniquely match a different show.
     """
     title = _guess_title(guess)
     if not title:
         return None
-    year = guess.get("year") if guess else None
-    if isinstance(year, list):
-        year = year[0] if len(year) == 1 else None
+    year = _guess_part(guess.get("year") if guess else None)
+    country = _guess_part(guess.get("country") if guess else None)
+    candidates = []
+    qualified = " ".join(part for part in (title, country, year) if part)
+    if qualified != title:
+        candidates.append(qualified)
     if year:
-        show = helpers.get_show(f"{title} {year}")
+        candidates.append(f"{title} {year}")
+    if country:
+        candidates.append(f"{title} {country}")
+    candidates.append(title)
+
+    seen = set()
+    for candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        show = helpers.get_show(candidate)
         if show:
             return show
-    return helpers.get_show(title)
+    return None
+
+
+def _parse_release(name, show=None):
+    try:
+        parser = NameParser(show_object=show) if show else NameParser()
+        return parser.parse(name, cache_result=False)
+    except (InvalidNameException, InvalidShowException) as error:
+        logger.debug(f"Could not properly parse a show and episode from [{name}]: {error}")
+        return None
 
 
 def guessit_findit(name: str) -> Union["ParseResult", None]:
     logger.debug(f"Trying a new way to verify if we can parse this file; {name}")
+
+    parsed = _parse_release(name)
+    if parsed and parsed.series_name and parsed.show and _parser_has_usable_episode(parsed):
+        logger.debug(f"regex matched show {parsed.show.name}")
+        return parsed
+
     try:
         guess = guessit(name, {"type": "episode"})
     except Exception:
@@ -1318,17 +1371,21 @@ def guessit_findit(name: str) -> Union["ParseResult", None]:
     show: "TVShow" = _show_from_guess(guess)
     if _guess_has_usable_episode(name, guess, show):
         try:
-            parsed = NameParser(show_object=show).result_from_guess(name, guess, show)
-            if parsed:
-                return parsed
+            guessed = NameParser(show_object=show).result_from_guess(name, guess, show)
+            if guessed:
+                logger.debug(f"guessit fallback matched show {show.name}")
+                return guessed
         except (InvalidNameException, InvalidShowException) as error:
             logger.debug(f"Sorry, guessit failed to parse {show.name}: {name} Error: {error} ... continuing with the old way")
 
-    try:
-        # One regex pass: the show's normal or anime list, or both when the show is unknown.
-        parser = NameParser(show_object=show) if show else NameParser()
-        return parser.parse(name, cache_result=False)
-    except (InvalidNameException, InvalidShowException) as error:
-        logger.debug(f"Could not properly parse a show and episode from [{name}]: {error}")
+    # An unknown show uses both regex lists, and a normal pattern can claim an anime
+    # absolute number. Parse again with the show's own list once the show is known.
+    if show is not None and (parsed is None or (parsed.show and parsed.show.is_anime)):
+        scoped = _parse_release(name, show)
+        if scoped and scoped.show:
+            logger.debug(f"regex matched show {scoped.show.name}")
+            return scoped
 
-    return None
+    if parsed and parsed.show:
+        logger.debug(f"regex matched show {parsed.show.name}")
+    return parsed

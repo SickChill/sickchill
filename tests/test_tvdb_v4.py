@@ -830,6 +830,196 @@ class EpisodeSkipApplyTests(unittest.TestCase):
 
         self.assertEqual(TVEpisode.apply_tba_indexer_packet(E(), {"episodeName": "TBA"}), [])
 
+    def _aired_episode(self, status, airdate, default_status, season=1, location=""):
+        from sickchill.tv import TVEpisode
+
+        show = MagicMock()
+        show.default_ep_status = default_status
+        show.get_location = "/tmp/show"
+        show.indexerid = 465102
+        show.name = "Trinity (2026)"
+
+        class E:
+            pass
+
+        episode = E()
+        episode.show = show
+        episode.status = status
+        episode.airdate = airdate
+        episode.season = season
+        episode.episode = 1
+        episode.location = location
+        episode.name = "TBA"
+        episode.description = ""
+        episode.absolute_number = 0
+        episode.indexerid = 1
+        episode.last_update_indexer = 500
+        episode.indexer_name = "theTVDB"
+        return episode, TVEpisode
+
+    def test_promote_aired_unaired_uses_show_default_inside_skip_window(self):
+        from sickchill.common import SKIPPED, UNAIRED, WANTED
+
+        episode, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), WANTED)
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            changed = tv_episode._promote_aired_unaired_status(episode, force_all=False)
+        self.assertTrue(changed)
+        self.assertEqual(episode.status, WANTED)
+
+        episode.status = UNAIRED
+        episode.show.default_ep_status = SKIPPED
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            changed = tv_episode._promote_aired_unaired_status(episode, force_all=False)
+        self.assertTrue(changed)
+        self.assertEqual(episode.status, SKIPPED)
+
+    def test_promote_leaves_future_missing_airdate_and_other_statuses(self):
+        from sickchill.common import SKIPPED, UNAIRED, UNKNOWN, WANTED
+
+        today = datetime.date(2026, 12, 3)
+        cases = (
+            (UNAIRED, datetime.date(2026, 12, 5), UNAIRED),
+            (UNAIRED, datetime.date.min, UNAIRED),
+            (UNKNOWN, today, UNKNOWN),
+            (WANTED, datetime.date(2026, 12, 1), WANTED),
+            (SKIPPED, datetime.date(2026, 12, 1), SKIPPED),
+        )
+        for status, airdate, expected in cases:
+            episode, tv_episode = self._aired_episode(status, airdate, SKIPPED)
+            with (
+                patch("sickchill.tv.sc_today", return_value=today),
+                patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+                patch("os.path.isfile", return_value=False),
+                patch("os.path.isdir", return_value=True),
+            ):
+                changed = tv_episode._promote_aired_unaired_status(episode, force_all=False)
+            self.assertFalse(changed)
+            self.assertEqual(episode.status, expected)
+
+    def test_promote_old_airdate_is_skipped_unless_force(self):
+        from sickchill.common import SKIPPED, UNAIRED, WANTED
+
+        episode, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 10, 1), WANTED)
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            self.assertTrue(tv_episode._promote_aired_unaired_status(episode, force_all=False))
+        self.assertEqual(episode.status, SKIPPED)
+
+        episode.status = UNAIRED
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            self.assertTrue(tv_episode._promote_aired_unaired_status(episode, force_all=True))
+        self.assertEqual(episode.status, WANTED)
+
+    def test_promote_special_is_skipped_and_existing_file_is_left(self):
+        from sickchill.common import SKIPPED, UNAIRED, WANTED
+
+        special, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), WANTED, season=0)
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            self.assertTrue(tv_episode._promote_aired_unaired_status(special, force_all=False))
+        self.assertEqual(special.status, SKIPPED)
+
+        on_disk, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), SKIPPED, location="/tmp/ep.mkv")
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=True),
+            patch("os.path.isdir", return_value=True),
+        ):
+            self.assertFalse(tv_episode._promote_aired_unaired_status(on_disk, force_all=True))
+        self.assertEqual(on_disk.status, UNAIRED)
+
+    def test_load_from_indexer_promotes_aired_unaired_when_last_updated_unchanged(self):
+        from sickchill.common import SKIPPED, UNAIRED
+
+        episode, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), SKIPPED)
+        packet = {
+            "episodeName": "The Boat Comes First",
+            "lastUpdated": 400,
+            "firstAired": "2026-12-01",
+            "id": 99,
+        }
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            result = tv_episode.load_from_indexer(episode, 1, 1, force_all=False, indexer_episode=packet)
+        self.assertTrue(result)
+        self.assertEqual(episode.name, "TBA")
+        self.assertEqual(episode.status, SKIPPED)
+
+    def test_tba_update_promotes_aired_unaired_with_the_new_title(self):
+        import threading
+
+        from sickchill.common import SKIPPED, UNAIRED
+        from sickchill.tv import TVEpisode, TVShow
+
+        episode, _tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), SKIPPED)
+        episode.lock = threading.Lock()
+        episode.get_sql = lambda existing_row=None: ["UPDATE tv_episodes SET name = ?", [episode.name]]
+        episode.apply_tba_indexer_packet = lambda packet: TVEpisode.apply_tba_indexer_packet(episode, packet)
+
+        show = episode.show
+        show.indexerid = 465102
+        show.name = "Trinity (2026)"
+        show.resolved_seasons_order = "default"
+        show.get_episode.return_value = episode
+        show.idxr.episodes.return_value = [
+            {
+                "airedSeason": 1,
+                "airedEpisodeNumber": 1,
+                "episodeName": "The Boat Comes First",
+                "overview": "Plot",
+                "firstAired": "2026-12-01",
+                "id": 99,
+                "lastUpdated": 1795964612,
+            }
+        ]
+
+        database = MagicMock()
+        database.select.return_value = [{"season": 1, "episode": 1}]
+
+        with (
+            patch("sickchill.tv.db.DBConnection", return_value=database),
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            updated = TVShow.update_tba_names(show)
+
+        self.assertEqual(updated, 1)
+        self.assertEqual(episode.name, "The Boat Comes First")
+        self.assertEqual(episode.description, "Plot")
+        self.assertEqual(episode.status, SKIPPED)
+        self.assertEqual(episode.airdate, datetime.date(2026, 12, 1))
+        database.mass_action.assert_called_once()
+
 
 class MassActionSqlCollectionTests(unittest.TestCase):
     """Regression: get_sql() shape must be appended, not extended, into mass_action lists."""
