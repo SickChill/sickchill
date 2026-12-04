@@ -8,11 +8,13 @@ Flask request. It does not listen on a port.
 from __future__ import annotations
 
 import builtins
+import functools
 import hashlib
 import http.cookies
 import json
 import os
 import re
+import stat
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from urllib.parse import quote, urljoin
@@ -23,6 +25,21 @@ from sickchill.helper.signed_cookie import create_signed_value, decode_signed_va
 _MISSING = object()
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0e-\x1f]")
 _MAX_VERSION_BYTES = 64 * 1024 * 1024
+
+
+@functools.lru_cache(maxsize=256)
+def _static_digest(full: str, mtime_ns: int, size: int) -> str:
+    """SHA-512 of one file. The key includes mtime and size so a replacement misses."""
+    del mtime_ns
+    digest = hashlib.sha512()
+    read = 0
+    with open(full, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+            read += len(chunk)
+    if read != size:
+        raise OSError(full)
+    return digest.hexdigest()
 
 
 def _text(message: str) -> str:
@@ -195,13 +212,16 @@ def static_version(path: str) -> str | None:
         raise
     if not os.path.isfile(full):
         return None
-    if os.path.getsize(full) > _MAX_VERSION_BYTES:
+    try:
+        info = os.stat(full)
+    except OSError:
         return None
-    digest = hashlib.sha512()
-    with open(full, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_VERSION_BYTES:
+        return None
+    try:
+        return _static_digest(full, info.st_mtime_ns, info.st_size)
+    except OSError:
+        return None
 
 
 class BaseHandler:

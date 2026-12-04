@@ -3,87 +3,134 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 %%#}
 {% extends "layouts/main.html" %}
 
-
-
 {% block scripts %}{{ ensure("manage_episodeStatuses.html") }}
 {% endblock %}
 
 {% block content %}{{ ensure("manage_episodeStatuses.html") }}
-    <div class="row">
-        <div class="col-md-12">
-{% if py("manage_episodeStatuses.html", "not header is UNDEFINED") %}                <h1 class="header">{{ out("manage_episodeStatuses.html", "header", [], False) }}</h1>
-{% else %}                <h1 class="title">{{ out("manage_episodeStatuses.html", "title", [], False) }}</h1>
-{% endif %}        </div>
+<div class="row">
+    <div class="col-md-12">
+        {% if py("manage_episodeStatuses.html", "not header is UNDEFINED") %}
+        <h1 class="header">{{ out("manage_episodeStatuses.html", "header", [], False) }}</h1>
+        {% else %}
+        <h1 class="title">{{ out("manage_episodeStatuses.html", "title", [], False) }}</h1>
+        {% endif %}
     </div>
-    <div class="row">
-        <div class="col-md-12">
-            <form action="{{ out("manage_episodeStatuses.html", "scRoot", [], False) }}/manage/episodeStatuses" method="get">
-                <label for="whichStatus">{{ out("manage_episodeStatuses.html", "_('Manage episodes with status')", [], False) }}</label>
-                <select name="whichStatus" class="form-control form-control-inline input-sm" title="whichStatus">
-{% for curStatus in py("manage_episodeStatuses.html", "[common.SKIPPED, common.SNATCHED, common.WANTED, common.IGNORED] + common.Quality.DOWNLOADED + common.Quality.ARCHIVED") %}{{ push_frame() }}{{ loop_bind(loop, curStatus=curStatus) }}{% if py("manage_episodeStatuses.html", "curStatus not in [common.ARCHIVED, common.DOWNLOADED]") %}                            <option value="{{ out("manage_episodeStatuses.html", "curStatus", [], False) }}">{{ out("manage_episodeStatuses.html", "common.statusStrings[curStatus]", [], False) }}</option>
-{% endif %}{{ pop_frame() }}{% endfor %}                </select>
-                <input class="btn btn-inline" type="submit" value="{{ out("manage_episodeStatuses.html", "_('Manage')", [], False) }}" />
-            </form>
-        </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <form action="{{ out("manage_episodeStatuses.html", "scRoot", [], False) }}/manage/episodeStatuses" method="get">
+            <label for="whichStatus">{{ out("manage_episodeStatuses.html", "_('Manage episodes with status')", [], False) }}</label>
+            <select
+                class="form-control form-control-inline input-sm"
+                name="whichStatus"
+                title="whichStatus"
+            >
+                {% for curStatus in py("manage_episodeStatuses.html", "[common.SKIPPED, common.SNATCHED, common.WANTED, common.IGNORED] + common.Quality.DOWNLOADED + common.Quality.ARCHIVED") %}{{ push_frame() }}{{ loop_bind(loop, curStatus=curStatus) }}{% if py("manage_episodeStatuses.html", "curStatus not in [common.ARCHIVED, common.DOWNLOADED]") %}
+                <option value="{{ out("manage_episodeStatuses.html", "curStatus", [], False) }}">{{ out("manage_episodeStatuses.html", "common.statusStrings[curStatus]", [], False) }}</option>
+                {% endif %}{{ pop_frame() }}{% endfor %}
+            </select>
+            <input
+                type="submit"
+                class="btn btn-inline"
+                value="{{ out("manage_episodeStatuses.html", "_('Manage')", [], False) }}"
+            >
+        </form>
     </div>
+</div>
 
 {% if py("manage_episodeStatuses.html", "not whichStatus or (whichStatus and not ep_counts)") %}
-{% if py("manage_episodeStatuses.html", "whichStatus") %}            <div class="row">
-                <div class="col-md-12">
-                    <h3>{{ out("manage_episodeStatuses.html", "_('None of your episodes have status')", [], False) }} {{ out("manage_episodeStatuses.html", "common.statusStrings[whichStatus]", [], False) }}</h3>
-                </div>
-            </div>
-{% endif %}{% else %}        <form action="{{ out("manage_episodeStatuses.html", "scRoot", [], False) }}/manage/changeEpisodeStatuses" method="post">
-            <input type="hidden" id="oldStatus" name="oldStatus" value="{{ out("manage_episodeStatuses.html", "whichStatus", [], False) }}" />
-            <br/>
-            <div class="row">
-                <div class="col-md-12">
-                    <h2>{{ out("manage_episodeStatuses.html", "_('Shows containing')", [], False) }} {{ out("manage_episodeStatuses.html", "common.statusStrings[whichStatus]", [], False) }} {{ out("manage_episodeStatuses.html", "_('episodes')", [], False) }}</h2>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-12">
-                    {{ exec_py("manage_episodeStatuses.html", "\nif int(whichStatus) in [common.IGNORED, common.SNATCHED, common.SNATCHED_PROPER, common.SNATCHED_BEST] + common.Quality.DOWNLOADED + common.Quality.ARCHIVED:\n    row_class = \"good\"\nelse:\n    row_class = common.Overview.overviewStrings[int(whichStatus)]\n") }}
-                    <input type="hidden" id="row_class" value="{{ out("manage_episodeStatuses.html", "row_class", [], False) }}" />
+{% if py("manage_episodeStatuses.html", "whichStatus") %}
+<div class="row">
+    <div class="col-md-12">
+        <h3>{{ out("manage_episodeStatuses.html", "_('None of your episodes have status')", [], False) }} {{ out("manage_episodeStatuses.html", "common.statusStrings[whichStatus]", [], False) }}</h3>
+    </div>
+</div>
+{% endif %}{% else %}
+<form action="{{ out("manage_episodeStatuses.html", "scRoot", [], False) }}/manage/changeEpisodeStatuses" method="post">
+    <input
+        id="oldStatus"
+        type="hidden"
+        name="oldStatus"
+        value="{{ out("manage_episodeStatuses.html", "whichStatus", [], False) }}"
+    >
+    <br>
+    <div class="row">
+        <div class="col-md-12">
+            <h2>{{ out("manage_episodeStatuses.html", "_('Shows containing')", [], False) }} {{ out("manage_episodeStatuses.html", "common.statusStrings[whichStatus]", [], False) }} {{ out("manage_episodeStatuses.html", "_('episodes')", [], False) }}</h2>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            {{ exec_py("manage_episodeStatuses.html", "\nif int(whichStatus) in [common.IGNORED, common.SNATCHED, common.SNATCHED_PROPER, common.SNATCHED_BEST] + common.Quality.DOWNLOADED + common.Quality.ARCHIVED:\n    row_class = \"good\"\nelse:\n    row_class = common.Overview.overviewStrings[int(whichStatus)]\n") }}
+            <input
+                id="row_class"
+                type="hidden"
+                value="{{ out("manage_episodeStatuses.html", "row_class", [], False) }}"
+            >
 
-                    <label for="newStatus">{{ out("manage_episodeStatuses.html", "_('Set checked shows/episodes to')", [], False) }}</label>
-                    <select name="newStatus" class="form-control form-control-inline input-sm" title="newStatus">
-                        {{ exec_py("manage_episodeStatuses.html", "\nstatusList = [common.SKIPPED, common.WANTED, common.IGNORED] + common.Quality.DOWNLOADED + common.Quality.ARCHIVED\n# Do not allow setting to bare downloaded or archived!\nstatusList.remove(common.DOWNLOADED)\nstatusList.remove(common.ARCHIVED)\nif int(whichStatus) in statusList:\n    statusList.remove(int(whichStatus))\n\nif int(whichStatus) in [common.SNATCHED, common.SNATCHED_PROPER, common.SNATCHED_BEST] + common.Quality.ARCHIVED + common.Quality.DOWNLOADED and settings.USE_FAILED_DOWNLOADS:\n    statusList.append(common.FAILED)\n") }}
-{% for curStatus in py("manage_episodeStatuses.html", "statusList") %}{{ push_frame() }}{{ loop_bind(loop, curStatus=curStatus) }}                            <option value="{{ out("manage_episodeStatuses.html", "curStatus", [], False) }}">{{ out("manage_episodeStatuses.html", "common.statusStrings[curStatus]", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                    </select>
+            <label for="newStatus">{{ out("manage_episodeStatuses.html", "_('Set checked shows/episodes to')", [], False) }}</label>
+            <select
+                class="form-control form-control-inline input-sm"
+                name="newStatus"
+                title="newStatus"
+            >
+                {{ exec_py("manage_episodeStatuses.html", "\nstatusList = [common.SKIPPED, common.WANTED, common.IGNORED] + common.Quality.DOWNLOADED + common.Quality.ARCHIVED\n# Do not allow setting to bare downloaded or archived!\nstatusList.remove(common.DOWNLOADED)\nstatusList.remove(common.ARCHIVED)\nif int(whichStatus) in statusList:\n    statusList.remove(int(whichStatus))\n\nif int(whichStatus) in [common.SNATCHED, common.SNATCHED_PROPER, common.SNATCHED_BEST] + common.Quality.ARCHIVED + common.Quality.DOWNLOADED and settings.USE_FAILED_DOWNLOADS:\n    statusList.append(common.FAILED)\n") }}
+                {% for curStatus in py("manage_episodeStatuses.html", "statusList") %}{{ push_frame() }}{{ loop_bind(loop, curStatus=curStatus) }}
+                <option value="{{ out("manage_episodeStatuses.html", "curStatus", [], False) }}">{{ out("manage_episodeStatuses.html", "common.statusStrings[curStatus]", [], False) }}</option>
+                {{ pop_frame() }}{% endfor %}
+            </select>
 
-                    <input class="btn btn-inline" type="submit" value="{{ out("manage_episodeStatuses.html", "_('Go')", [], False) }}" />
-                </div>
+            <input
+                type="submit"
+                class="btn btn-inline"
+                value="{{ out("manage_episodeStatuses.html", "_('Go')", [], False) }}"
+            >
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <button type="button" class="btn btn-xs selectAllShows">{{ out("manage_episodeStatuses.html", "_('Select all')", [], False) }}</button>
+            <button type="button" class="btn btn-xs deselectAllShows">{{ out("manage_episodeStatuses.html", "_('Clear all')", [], False) }}</button>
+        </div>
+    </div>
+    <br>
+    <div class="row">
+        <div class="col-md-12">
+            <div class="horizontal-scroll">
+                <table class="sickchillTable manageTable">
+                    {% for cur_indexer_id in py("manage_episodeStatuses.html", "sorted_show_ids") %}{{ push_frame() }}{{ loop_bind(loop, cur_indexer_id=cur_indexer_id) }}
+                    <tr id="{{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}">
+                        <th>
+                            <input
+                                id="allCheck-{{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}"
+                                type="checkbox"
+                                class="allCheck"
+                                checked="checked"
+                                name="{{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}-all"
+                                title="allCheck"
+                            >
+                        </th>
+                        <th style="width: 100%; text-align: left;" colspan="2">
+                            <a class="whitelink" href="{{ out("manage_episodeStatuses.html", "scRoot", [], False) }}/home/displayShow?show={{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}">{{ out("manage_episodeStatuses.html", "show_names[cur_indexer_id]", [], False) }}</a>
+                            ({{ out("manage_episodeStatuses.html", "ep_counts[cur_indexer_id]", [], False) }})
+                            <input
+                                id="{{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}"
+                                type="button"
+                                class="pull-right get_more_eps btn"
+                                value="Expand"
+                            >
+                        </th>
+                    </tr>
+                    {{ pop_frame() }}{% endfor %}
+                    <tr>
+                        <td style="padding:0;"></td>
+                        <td style="padding:0;"></td>
+                        <td style="padding:0;"></td>
+                    </tr>
+                </table>
             </div>
-            <div class="row">
-                <div class="col-md-12">
-                    <button type="button" class="btn btn-xs selectAllShows">{{ out("manage_episodeStatuses.html", "_('Select all')", [], False) }}</button>
-                    <button type="button" class="btn btn-xs deselectAllShows">{{ out("manage_episodeStatuses.html", "_('Clear all')", [], False) }}</button>
-                </div>
-            </div>
-            <br/>
-            <div class="row">
-                <div class="col-md-12">
-                    <div class="horizontal-scroll">
-                        <table class="sickchillTable manageTable">
-{% for cur_indexer_id in py("manage_episodeStatuses.html", "sorted_show_ids") %}{{ push_frame() }}{{ loop_bind(loop, cur_indexer_id=cur_indexer_id) }}                                <tr id="{{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}">
-                                    <th>
-                                        <input type="checkbox" class="allCheck" id="allCheck-{{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}" name="{{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}-all" checked="checked"  title="allCheck" />
-                                    </th>
-                                    <th colspan="2" style="width: 100%; text-align: left;">
-                                        <a class="whitelink" href="{{ out("manage_episodeStatuses.html", "scRoot", [], False) }}/home/displayShow?show={{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}">{{ out("manage_episodeStatuses.html", "show_names[cur_indexer_id]", [], False) }}</a>
-                                        ({{ out("manage_episodeStatuses.html", "ep_counts[cur_indexer_id]", [], False) }}) <input type="button" class="pull-right get_more_eps btn" id="{{ out("manage_episodeStatuses.html", "cur_indexer_id", [], False) }}" value="Expand" />
-                                    </th>
-                                </tr>
-{{ pop_frame() }}{% endfor %}                            <tr>
-                                <td style="padding:0;"></td>
-                                <td style="padding:0;"></td>
-                                <td style="padding:0;"></td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </form>
+        </div>
+    </div>
+</form>
 
 {% endif %}{% endblock %}

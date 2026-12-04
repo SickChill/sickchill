@@ -3,351 +3,470 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmltcG9ydCB0aW1lXG5pbXBvcnQgcmVcblxuZnJv
 %%#}
 {% extends "layouts/main.html" %}
 
-
 {% block scripts %}{{ ensure("schedule.html") }}
-    <script type="text/javascript" src="{{ out("schedule.html", "static_url('js/ajaxEpSearch.js')", [], False) }}"></script>
-    <script type="text/javascript" src="{{ out("schedule.html", "static_url('js/plotTooltip.js')", [], False) }}"></script>
+<script src="{{ out("schedule.html", "static_url('js/ajaxEpSearch.js')", [], False) }}"></script>
+<script src="{{ out("schedule.html", "static_url('js/plotTooltip.js')", [], False) }}"></script>
 {% endblock %}
 
 {% block content %}{{ ensure("schedule.html") }}
-    {{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
-    <div class="row">
-        <div class="col-md-12">
-            <div class="pull-right key">
-{% if py("schedule.html", "'calendar' != layout") %}                    <b>{{ out("schedule.html", "_('Key')", [], False) }}:</b>
-                    <span class="listing-key listing-overdue">{{ out("schedule.html", "_('Missed')", [], False) }}</span>
-{% if py("schedule.html", "settings.COMING_EPS_DISPLAY_SNATCHED") %}                        <span class="listing-key listing-snatched">{{ out("schedule.html", "_('Snatched')", [], False) }}</span>
-{% endif %}                    <span class="listing-key listing-current">{{ out("schedule.html", "_('Today')", [], False) }}</span>
-                    <span class="listing-key listing-default">{{ out("schedule.html", "_('Soon')", [], False) }}</span>
-                    <span class="listing-key listing-toofar">{{ out("schedule.html", "_('Later')", [], False) }}</span>
-{% endif %}                <a class="btn btn-inline btn-cal-subscribe" href="">
-                    <i class="fa fa-calendar"></i>{{ out("schedule.html", "_('Subscribe')", [], False) }}
-                </a>
-            </div>
+{{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
+<div class="row">
+    <div class="col-md-12">
+        <div class="pull-right key">
+            {% if py("schedule.html", "'calendar' != layout") %} <b>{{ out("schedule.html", "_('Key')", [], False) }}:</b>
+            <span class="listing-key listing-overdue">{{ out("schedule.html", "_('Missed')", [], False) }}</span>
+            {% if py("schedule.html", "settings.COMING_EPS_DISPLAY_SNATCHED") %} <span class="listing-key listing-snatched">{{ out("schedule.html", "_('Snatched')", [], False) }}</span>
+            {% endif %} <span class="listing-key listing-current">{{ out("schedule.html", "_('Today')", [], False) }}</span>
+            <span class="listing-key listing-default">{{ out("schedule.html", "_('Soon')", [], False) }}</span>
+            <span class="listing-key listing-toofar">{{ out("schedule.html", "_('Later')", [], False) }}</span>
+            {% endif %} <a class="btn btn-inline btn-cal-subscribe" href="">
+                <i class="fa fa-calendar"></i>{{ out("schedule.html", "_('Subscribe')", [], False) }}
+            </a>
         </div>
     </div>
-    <br/>
-    <div class="row">
-        <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12 pull-right">
-            <div class="pull-right">
-{% if py("schedule.html", "layout == 'list'") %}                    <button type="button" class="resetsorting btn btn-inline">
-                        {{ out("schedule.html", "_('Clear Filter(s)')", [], False) }}
-                    </button>
-                    &nbsp;
-                    <button id="popover" type="button" class="btn btn-inline">
-                        {{ out("schedule.html", "_('Select Columns')", [], False) }} <b class="caret"></b>
-                    </button>
-{% else %}                    <label>
-                        <span>{{ out("schedule.html", "_('Sort By')", [], False) }}:</span>
-                        <select id="sort" class="form-control form-control-inline input-sm" title="Sort">
-                            <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleSort/?sort=date" {{ out("schedule.html", "selected(settings.COMING_EPS_SORT == 'date')", [], False) }} >{{ out("schedule.html", "_('Date')", [], False) }}</option>
-                            <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleSort/?sort=network" {{ out("schedule.html", "selected(settings.COMING_EPS_SORT == 'network')", [], False) }} >{{ out("schedule.html", "_('Network')", [], False) }}</option>
-                            <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleSort/?sort=show" {{ out("schedule.html", "selected(settings.COMING_EPS_SORT == 'show')", [], False) }} >{{ out("schedule.html", "_('Show')", [], False) }}</option>
-                        </select>
-                        &nbsp;
-                    </label>
-{% endif %}                <label>
-                    <span>{{ out("schedule.html", "_('View Paused')", [], False) }}:</span>
-                    <select id="viewpaused" class="form-control form-control-inline input-sm" title="View paused">
-                        <option value="{{ out("schedule.html", "scRoot", [], False) }}/toggleScheduleDisplayPaused" {{ out("schedule.html", "selected(not settings.COMING_EPS_DISPLAY_PAUSED)", [], False) }}>{{ out("schedule.html", "_('Hidden')", [], False) }}</option>
-                        <option value="{{ out("schedule.html", "scRoot", [], False) }}/toggleScheduleDisplayPaused" {{ out("schedule.html", "selected(settings.COMING_EPS_DISPLAY_PAUSED)", [], False) }}>{{ out("schedule.html", "_('Shown')", [], False) }}</option>
-                    </select>
-                    &nbsp;
-                </label>
-{% if py("schedule.html", "layout != 'calendar'") %}                    <label>
-                        <span>{{ out("schedule.html", "_('View Snatched')", [], False) }}:</span>
-                        <select id="viewsnatched" class="form-control form-control-inline input-sm" title="View snatched">
-                            <option value="{{ out("schedule.html", "scRoot", [], False) }}/toggleScheduleDisplaySnatched" {{ out("schedule.html", "selected(not settings.COMING_EPS_DISPLAY_SNATCHED)", [], False) }}>{{ out("schedule.html", "_('Hidden')", [], False) }}</option>
-                            <option value="{{ out("schedule.html", "scRoot", [], False) }}/toggleScheduleDisplaySnatched" {{ out("schedule.html", "selected(settings.COMING_EPS_DISPLAY_SNATCHED)", [], False) }}>{{ out("schedule.html", "_('Shown')", [], False) }}</option>
-                        </select>
-                        &nbsp;
-                    </label>
-{% endif %}                <label>
-                    <span>{{ out("schedule.html", "_('Layout')", [], False) }}:</span>
-                    <select id="layout" class="form-control form-control-inline input-sm" title="Layout">
-                        <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleLayout/?layout=poster" {{ out("schedule.html", "selected(settings.COMING_EPS_LAYOUT == 'poster')", [], False) }} >{{ out("schedule.html", "_('Poster')", [], False) }}</option>
-                        <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleLayout/?layout=calendar" {{ out("schedule.html", "selected(settings.COMING_EPS_LAYOUT == 'calendar')", [], False) }} >{{ out("schedule.html", "_('Calendar')", [], False) }}</option>
-                        <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleLayout/?layout=banner" {{ out("schedule.html", "selected(settings.COMING_EPS_LAYOUT == 'banner')", [], False) }} >{{ out("schedule.html", "_('Banner')", [], False) }}</option>
-                        <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleLayout/?layout=list" {{ out("schedule.html", "selected(settings.COMING_EPS_LAYOUT == 'list')", [], False) }} >{{ out("schedule.html", "_('List')", [], False) }}</option>
-                    </select>
-                </label>
-            </div>
-        </div>
-        <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
-            <h1 class="header">{{ out("schedule.html", "header", [], False) }}</h1>
+</div>
+<br>
+<div class="row">
+    <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12 pull-right">
+        <div class="pull-right">
+            {% if py("schedule.html", "layout == 'list'") %}
+            <button type="button" class="resetsorting btn btn-inline">
+                {{ out("schedule.html", "_('Clear Filter(s)')", [], False) }}
+            </button>
+            &nbsp;
+            <button
+                id="popover"
+                type="button"
+                class="btn btn-inline"
+            >
+                {{ out("schedule.html", "_('Select Columns')", [], False) }} <b class="caret"></b>
+            </button>
+            {% else %}
+            <label>
+                <span>{{ out("schedule.html", "_('Sort By')", [], False) }}:</span>
+                <select
+                    id="sort"
+                    class="form-control form-control-inline input-sm"
+                    title="Sort"
+                >
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleSort/?sort=date" {{ out("schedule.html", "selected(settings.COMING_EPS_SORT == 'date')", [], False) }}>{{ out("schedule.html", "_('Date')", [], False) }}</option>
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleSort/?sort=network" {{ out("schedule.html", "selected(settings.COMING_EPS_SORT == 'network')", [], False) }}>{{ out("schedule.html", "_('Network')", [], False) }}</option>
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleSort/?sort=show" {{ out("schedule.html", "selected(settings.COMING_EPS_SORT == 'show')", [], False) }}>{{ out("schedule.html", "_('Show')", [], False) }}</option>
+                </select>
+                &nbsp;
+            </label>
+            {% endif %}
+            <label>
+                <span>{{ out("schedule.html", "_('View Paused')", [], False) }}:</span>
+                <select
+                    id="viewpaused"
+                    class="form-control form-control-inline input-sm"
+                    title="View paused"
+                >
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/toggleScheduleDisplayPaused" {{ out("schedule.html", "selected(not settings.COMING_EPS_DISPLAY_PAUSED)", [], False) }}>{{ out("schedule.html", "_('Hidden')", [], False) }}</option>
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/toggleScheduleDisplayPaused" {{ out("schedule.html", "selected(settings.COMING_EPS_DISPLAY_PAUSED)", [], False) }}>{{ out("schedule.html", "_('Shown')", [], False) }}</option>
+                </select>
+                &nbsp;
+            </label>
+            {% if py("schedule.html", "layout != 'calendar'") %}
+            <label>
+                <span>{{ out("schedule.html", "_('View Snatched')", [], False) }}:</span>
+                <select
+                    id="viewsnatched"
+                    class="form-control form-control-inline input-sm"
+                    title="View snatched"
+                >
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/toggleScheduleDisplaySnatched" {{ out("schedule.html", "selected(not settings.COMING_EPS_DISPLAY_SNATCHED)", [], False) }}>{{ out("schedule.html", "_('Hidden')", [], False) }}</option>
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/toggleScheduleDisplaySnatched" {{ out("schedule.html", "selected(settings.COMING_EPS_DISPLAY_SNATCHED)", [], False) }}>{{ out("schedule.html", "_('Shown')", [], False) }}</option>
+                </select>
+                &nbsp;
+            </label>
+            {% endif %}
+            <label>
+                <span>{{ out("schedule.html", "_('Layout')", [], False) }}:</span>
+                <select
+                    id="layout"
+                    class="form-control form-control-inline input-sm"
+                    title="Layout"
+                >
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleLayout/?layout=poster" {{ out("schedule.html", "selected(settings.COMING_EPS_LAYOUT == 'poster')", [], False) }}>{{ out("schedule.html", "_('Poster')", [], False) }}</option>
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleLayout/?layout=calendar" {{ out("schedule.html", "selected(settings.COMING_EPS_LAYOUT == 'calendar')", [], False) }}>{{ out("schedule.html", "_('Calendar')", [], False) }}</option>
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleLayout/?layout=banner" {{ out("schedule.html", "selected(settings.COMING_EPS_LAYOUT == 'banner')", [], False) }}>{{ out("schedule.html", "_('Banner')", [], False) }}</option>
+                    <option value="{{ out("schedule.html", "scRoot", [], False) }}/setScheduleLayout/?layout=list" {{ out("schedule.html", "selected(settings.COMING_EPS_LAYOUT == 'list')", [], False) }}>{{ out("schedule.html", "_('List')", [], False) }}</option>
+                </select>
+            </label>
         </div>
     </div>
-    <div class="row">
-{% if py("schedule.html", "layout == 'list'") %}            <div class="col-md-12">
-                <!-- start list view //-->
-                {{ exec_py("schedule.html", "show_div = 'listing-default' ") }}
+    <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+        <h1 class="header">{{ out("schedule.html", "header", [], False) }}</h1>
+    </div>
+</div>
+<div class="row">
+    {% if py("schedule.html", "layout == 'list'") %}
+    <div class="col-md-12">
+        <!-- start list view //-->
+        {{ exec_py("schedule.html", "show_div = 'listing-default' ") }}
 
-                <div class="horizontal-scroll">
-                    <table id="showListTable" class="sickchillTable tablesorter seasonstyle">
-                        <thead>
-                            <tr>
-                                <th>{{ out("schedule.html", "_('Airdate')", [], False) }} ({{ out("schedule.html", "('local', 'network')[settings.TIMEZONE_DISPLAY == 'network']", [], False) }})</th>
-                                <th>{{ out("schedule.html", "_('Ends')", [], False) }}</th>
-                                <th>{{ out("schedule.html", "_('Show')", [], False) }}</th>
-                                <th>{{ out("schedule.html", "_('Banner')", [], False) }}</th>
-                                <th>{{ out("schedule.html", "_('Next Ep')", [], False) }}</th>
-                                <th>{{ out("schedule.html", "_('Next Ep Name')", [], False) }}</th>
-                                <th>{{ out("schedule.html", "_('Network')", [], False) }}</th>
-                                <th>{{ out("schedule.html", "_('Run time')", [], False) }}</th>
-                                <th>{{ out("schedule.html", "_('Quality')", [], False) }}</th>
-                                <th>{{ out("schedule.html", "_('Indexers')", [], False) }}</th>
-                                <th>{{ out("schedule.html", "_('Search')", [], False) }}</th>
-                            </tr>
-                        </thead>
+        <div class="horizontal-scroll">
+            <table id="showListTable" class="sickchillTable tablesorter seasonstyle">
+                <thead>
+                    <tr>
+                        <th>{{ out("schedule.html", "_('Airdate')", [], False) }} ({{ out("schedule.html", "('local', 'network')[settings.TIMEZONE_DISPLAY == 'network']", [], False) }})</th>
+                        <th>{{ out("schedule.html", "_('Ends')", [], False) }}</th>
+                        <th>{{ out("schedule.html", "_('Show')", [], False) }}</th>
+                        <th>{{ out("schedule.html", "_('Banner')", [], False) }}</th>
+                        <th>{{ out("schedule.html", "_('Next Ep')", [], False) }}</th>
+                        <th>{{ out("schedule.html", "_('Next Ep Name')", [], False) }}</th>
+                        <th>{{ out("schedule.html", "_('Network')", [], False) }}</th>
+                        <th>{{ out("schedule.html", "_('Run time')", [], False) }}</th>
+                        <th>{{ out("schedule.html", "_('Quality')", [], False) }}</th>
+                        <th>{{ out("schedule.html", "_('Indexers')", [], False) }}</th>
+                        <th>{{ out("schedule.html", "_('Search')", [], False) }}</th>
+                    </tr>
+                </thead>
 
-                        <tbody style="text-shadow:none;">
-{% for cur_result in py("schedule.html", "results") %}{{ push_frame() }}{{ loop_bind(loop, cur_result=cur_result) }}                            {{ exec_py("schedule.html", "\ncur_indexer = int(cur_result['indexer'])\nrun_time = cur_result['runtime']\nsnatched_status = int(cur_result['epstatus']) in SNATCHED\n\nif int(cur_result['paused']) and not settings.COMING_EPS_DISPLAY_PAUSED:\n    continue\n\nif snatched_status and not settings.COMING_EPS_DISPLAY_SNATCHED:\n    continue\n\ncur_ep_airdate = cur_result['localtime'].date()\ncur_ep_enddate = cur_result['localtime']\nif run_time:\n    cur_ep_enddate += datetime.timedelta(minutes = run_time)\n\nif snatched_status:\n    if cur_result['location']:\n        continue\n    else:\n        show_div = 'listing-snatched'\nelif cur_ep_enddate < today:\n    show_div = 'listing-overdue'\nelif cur_ep_airdate >= next_week.date():\n    show_div = 'listing-toofar'\nelif today.date() <= cur_ep_airdate < next_week.date():\n    if cur_ep_airdate == today.date():\n        show_div = 'listing-current'\n    else:\n        show_div = 'listing-default'\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
-                                <tr class="{{ out("schedule.html", "show_div", [], False) }}">
-                                    <td align="center" nowrap="nowrap">
-                                        {{ exec_py("schedule.html", "air_date = scdatetime.scdatetime.convert_to_setting(cur_result['localtime']) ") }}
-                                        <time datetime="{{ out("schedule.html", "air_date.isoformat('T')", [], False) }}"
-                                              class="date">{{ out("schedule.html", "scdatetime.scdatetime.scfdatetime(air_date)", [], False) }}</time>
-                                    </td>
-                                    <td align="center" nowrap="nowrap">
-                                        {{ exec_py("schedule.html", "ends = scdatetime.scdatetime.convert_to_setting(cur_ep_enddate) ") }}
-                                        <time datetime="{{ out("schedule.html", "ends.isoformat('T')", [], False) }}"
-                                              class="date">{{ out("schedule.html", "scdatetime.scdatetime.scfdatetime(ends)", [], False) }}</time>
-                                    </td>
-                                    <td class="tvShow">
-                                        <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}">{{ out("schedule.html", "cur_result['show_name']", [], False) }}</a>
-{% if py("schedule.html", "int(cur_result['paused'])") %}                                            <span class="pause">[paused]</span>
-{% endif %}                                    </td>
-                                    <td class="banner">
-                                        <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}">
-                                            <img alt="" class="bannerThumb"
-                                                 src="{{ out("schedule.html", "static_url('images/banner.png')", [], False) }}"
-                                                 data-src="{{ out("schedule.html", "static_url(settings.IMAGE_CACHE.image_url(cur_result['showid'], 'banner_thumb'))", [], False) }}"
-                                            />
-                                        </a>
-                                    </td>
-                                    <td nowrap="nowrap" align="center">
-                                        {{ out("schedule.html", "'S{:02}E{:02}'.format(int(cur_result['season']), int(cur_result['episode']))", [], False) }}
-                                    </td>
-                                    <td>
-{% if py("schedule.html", "cur_result['description']") %}                                            <img alt="" src="{{ out("schedule.html", "static_url('images/info32.png')", [], False) }}" height="16" width="16" class="plotInfo"
-                                                 id="plot_info_{{ out("schedule.html", "'{}_{}_{}'.format(cur_result['showid'], cur_result['season'], cur_result['episode'])", [], False) }}" />
-{% else %}                                            <img alt="" src="{{ out("schedule.html", "static_url('images/info32.png')", [], False) }}" width="16" height="16" class="plotInfoNone" />
-{% endif %}                                        {{ out("schedule.html", "cur_result['name']", [], False) }}
-                                    </td>
-                                    <td class="text-center">
-                                        {{ out("schedule.html", "cur_result['network']", [], False) }}
-                                    </td>
-                                    <td class="text-center">
-                                        {{ out("schedule.html", "run_time", [], False) }}min
-                                    </td>
-                                    <td class="text-center">
-                                        {{ out("schedule.html", "renderQualityPill(cur_result['quality'], showTitle=True)", [], False) }}
-                                    </td>
-                                    <td align="center" style="vertical-align: middle;">
-{% if py("schedule.html", "cur_result['imdb_id']") %}                                            <a href="{{ out("schedule.html", "anon_url('http://www.imdb.com/title/', cur_result['imdb_id'])", [], False) }}" rel="noreferrer"
-                                                target="_blank"
-                                                title="http://www.imdb.com/title/{{ out("schedule.html", "cur_result['imdb_id']", [], False) }}">
-                                                <span class="displayshow-icon-imdb"></span>
-                                            </a>
-                                            <a href="{{ out("schedule.html", "anon_url('https://trakt.tv/shows/', cur_result['imdb_id'])", [], False) }}" rel="noreferrer"
-                                                target="_blank"
-                                                title="https://trakt.tv/shows/{{ out("schedule.html", "cur_result['imdb_id']", [], False) }}">
-                                                <span class="displayshow-icon-trakt"></span>
-                                            </a>
-{% endif %}                                        <a href="{{ out("schedule.html", "anon_url(show_indexer.show_url(cur_indexer), cur_result['showid'])", [], False) }}"
-                                            rel="noreferrer" target="_blank"
-                                            title="{{ out("schedule.html", "show_indexer.show_url(cur_indexer)", [], False) }}{{ out("schedule.html", "cur_result['showid']", [], False) }}">
-                                            <img alt="{{ out("schedule.html", "show_indexer.name(cur_indexer)", [], False) }}" height="16" width="16"
-                                                src="{{ out("schedule.html", "static_url(show_indexer.icon(cur_indexer))", [], False) }}" />
-                                        </a>
-                                    </td>
-                                    <td class="text-center">
-                                        <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/searchEpisode?show={{ out("schedule.html", "cur_result['showid']", [], False) }}&amp;season={{ out("schedule.html", "cur_result['season']", [], False) }}&amp;episode={{ out("schedule.html", "cur_result['episode']", [], False) }}"
-                                            title="Manual Search" class="forceUpdate epSearch"
-                                            id="forceUpdate-{{ out("schedule.html", "cur_result['showid']", [], False) }}x{{ out("schedule.html", "cur_result['season']", [], False) }}x{{ out("schedule.html", "cur_result['episode']", [], False) }}">
-                                            <span id="forceUpdateImage-{{ out("schedule.html", "cur_result['showid']", [], False) }}"
-                                                class="displayshow-icon-search"></span>
-                                        </a>
-                                    </td>
-                                </tr>
-{{ pop_frame() }}{% endfor %}                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <th rowspan="1" colspan="11" align="center">&nbsp</th>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-                <!-- end list view //-->
-            </div>
-{% elif py("schedule.html", "layout == 'calendar'") %}            <div class="col-md-12">
-                <div class="horizontal-scroll">
-                    {{ exec_py("schedule.html", "dates = [today.date() + datetime.timedelta(days = i) for i in range(7)] ") }}
-                    <div class="calendarWrapper">
-{% for day in py("schedule.html", "dates") %}{{ push_frame() }}{{ loop_bind(loop, day=day) }}                            <table class="sickchillTable tablesorter calendarTable {{ out("schedule.html", "'cal-{}'.format(('even', 'odd')[loop.index % 2])", [], False) }}">
-                                <thead>
-                                    <tr>
-                                        <th>{{ out("schedule.html", "day.strftime('%A').capitalize()", [], False) }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {{ exec_py("schedule.html", "day_has_show = False ") }}
-{% for cur_result in py("schedule.html", "results") %}{{ push_frame() }}{{ loop_bind(loop, cur_result=cur_result) }}{% if py("schedule.html", "int(cur_result['paused']) and not settings.COMING_EPS_DISPLAY_PAUSED") %}                                            {{ exec_py("schedule.html", "continue ") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
-{% endif %}
-{% if py("schedule.html", "int(cur_result['epstatus']) in SNATCHED") %}                                            {{ exec_py("schedule.html", "continue ") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
-{% endif %}
-                                        {{ exec_py("schedule.html", "cur_indexer = int(cur_result['indexer']) ") }}
-                                        {{ exec_py("schedule.html", "run_time = cur_result['runtime'] ") }}
-                                        {{ exec_py("schedule.html", "airday = cur_result['localtime'].date() ") }}
+                <tbody style="text-shadow:none;">
+                    {% for cur_result in py("schedule.html", "results") %}{{ push_frame() }}{{ loop_bind(loop, cur_result=cur_result) }} {{ exec_py("schedule.html", "\ncur_indexer = int(cur_result['indexer'])\nrun_time = cur_result['runtime']\nsnatched_status = int(cur_result['epstatus']) in SNATCHED\n\nif int(cur_result['paused']) and not settings.COMING_EPS_DISPLAY_PAUSED:\n    continue\n\nif snatched_status and not settings.COMING_EPS_DISPLAY_SNATCHED:\n    continue\n\ncur_ep_airdate = cur_result['localtime'].date()\ncur_ep_enddate = cur_result['localtime']\nif run_time:\n    cur_ep_enddate += datetime.timedelta(minutes = run_time)\n\nif snatched_status:\n    if cur_result['location']:\n        continue\n    else:\n        show_div = 'listing-snatched'\nelif cur_ep_enddate < today:\n    show_div = 'listing-overdue'\nelif cur_ep_airdate >= next_week.date():\n    show_div = 'listing-toofar'\nelif today.date() <= cur_ep_airdate < next_week.date():\n    if cur_ep_airdate == today.date():\n        show_div = 'listing-current'\n    else:\n        show_div = 'listing-default'\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
+                    <tr class="{{ out("schedule.html", "show_div", [], False) }}">
+                        <td align="center" nowrap="nowrap">
+                            {{ exec_py("schedule.html", "air_date = scdatetime.scdatetime.convert_to_setting(cur_result['localtime']) ") }}
+                            <time class="date"
+                                datetime="{{ out("schedule.html", "air_date.isoformat('T')", [], False) }}">{{ out("schedule.html", "scdatetime.scdatetime.scfdatetime(air_date)", [], False) }}</time>
+                        </td>
+                        <td align="center" nowrap="nowrap">
+                            {{ exec_py("schedule.html", "ends = scdatetime.scdatetime.convert_to_setting(cur_ep_enddate) ") }}
+                            <time class="date"
+                                datetime="{{ out("schedule.html", "ends.isoformat('T')", [], False) }}">{{ out("schedule.html", "scdatetime.scdatetime.scfdatetime(ends)", [], False) }}</time>
+                        </td>
+                        <td class="tvShow">
+                            <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}">{{ out("schedule.html", "cur_result['show_name']", [], False) }}</a>
+                            {% if py("schedule.html", "int(cur_result['paused'])") %} <span class="pause">[paused]</span>
+                            {% endif %} </td>
+                        <td class="banner">
+                            <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}">
+                                <img
+                                    class="bannerThumb"
+                                    alt=""
+                                    data-src="{{ out("schedule.html", "static_url(settings.IMAGE_CACHE.image_url(cur_result['showid'], 'banner_thumb'))", [], False) }}"
+                                    src="{{ out("schedule.html", "static_url('images/banner.png')", [], False) }}"
+                                >
+                            </a>
+                        </td>
+                        <td align="center" nowrap="nowrap">
+                            {{ out("schedule.html", "'S{:02}E{:02}'.format(int(cur_result['season']), int(cur_result['episode']))", [], False) }}
+                        </td>
+                        <td>
+                            {% if py("schedule.html", "cur_result['description']") %}
+                            <img
+                                id="plot_info_{{ out("schedule.html", "'{}_{}_{}'.format(cur_result['showid'], cur_result['season'], cur_result['episode'])", [], False) }}"
+                                class="plotInfo"
+                                alt=""
+                                height="16"
+                                src="{{ out("schedule.html", "static_url('images/info32.png')", [], False) }}"
+                                width="16"
+                            >
+                            {% else %}
+                            <img
+                                class="plotInfoNone"
+                                alt=""
+                                height="16"
+                                src="{{ out("schedule.html", "static_url('images/info32.png')", [], False) }}"
+                                width="16"
+                            >
+                            {% endif %} {{ out("schedule.html", "cur_result['name']", [], False) }}
+                        </td>
+                        <td class="text-center">
+                            {{ out("schedule.html", "cur_result['network']", [], False) }}
+                        </td>
+                        <td class="text-center">
+                            {{ out("schedule.html", "run_time", [], False) }}min
+                        </td>
+                        <td class="text-center">
+                            {{ out("schedule.html", "renderQualityPill(cur_result['quality'], showTitle=True)", [], False) }}
+                        </td>
+                        <td style="vertical-align: middle;" align="center">
+                            {% if py("schedule.html", "cur_result['imdb_id']") %} <a
+                                href="{{ out("schedule.html", "anon_url('http://www.imdb.com/title/', cur_result['imdb_id'])", [], False) }}"
+                                rel="noreferrer"
+                                target="_blank"
+                                title="http://www.imdb.com/title/{{ out("schedule.html", "cur_result['imdb_id']", [], False) }}"
+                            >
+                                <span class="displayshow-icon-imdb"></span>
+                            </a>
+                            <a
+                                href="{{ out("schedule.html", "anon_url('https://trakt.tv/shows/', cur_result['imdb_id'])", [], False) }}"
+                                rel="noreferrer"
+                                target="_blank"
+                                title="https://trakt.tv/shows/{{ out("schedule.html", "cur_result['imdb_id']", [], False) }}"
+                            >
+                                <span class="displayshow-icon-trakt"></span>
+                            </a>
+                            {% endif %} <a
+                                href="{{ out("schedule.html", "anon_url(show_indexer.show_url(cur_indexer), cur_result['showid'])", [], False) }}"
+                                rel="noreferrer"
+                                target="_blank"
+                                title="{{ out("schedule.html", "show_indexer.show_url(cur_indexer)", [], False) }}{{ out("schedule.html", "cur_result['showid']", [], False) }}"
+                            >
+                                <img
+                                    alt="{{ out("schedule.html", "show_indexer.name(cur_indexer)", [], False) }}"
+                                    height="16"
+                                    src="{{ out("schedule.html", "static_url(show_indexer.icon(cur_indexer))", [], False) }}"
+                                    width="16"
+                                >
+                            </a>
+                        </td>
+                        <td class="text-center">
+                            <a
+                                id="forceUpdate-{{ out("schedule.html", "cur_result['showid']", [], False) }}x{{ out("schedule.html", "cur_result['season']", [], False) }}x{{ out("schedule.html", "cur_result['episode']", [], False) }}"
+                                class="forceUpdate epSearch"
+                                href="{{ out("schedule.html", "scRoot", [], False) }}/home/searchEpisode?show={{ out("schedule.html", "cur_result['showid']", [], False) }}&amp;season={{ out("schedule.html", "cur_result['season']", [], False) }}&amp;episode={{ out("schedule.html", "cur_result['episode']", [], False) }}"
+                                title="Manual Search"
+                            >
+                                <span id="forceUpdateImage-{{ out("schedule.html", "cur_result['showid']", [], False) }}"
+                                    class="displayshow-icon-search"></span>
+                            </a>
+                        </td>
+                    </tr>
+                    {{ pop_frame() }}{% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th
+                            align="center"
+                            colspan="11"
+                            rowspan="1"
+                        >&nbsp</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <!-- end list view //-->
+    </div>
+    {% elif py("schedule.html", "layout == 'calendar'") %}
+    <div class="col-md-12">
+        <div class="horizontal-scroll">
+            {{ exec_py("schedule.html", "dates = [today.date() + datetime.timedelta(days = i) for i in range(7)] ") }}
+            <div class="calendarWrapper">
+                {% for day in py("schedule.html", "dates") %}{{ push_frame() }}{{ loop_bind(loop, day=day) }}
+                <table class="sickchillTable tablesorter calendarTable {{ out("schedule.html", "'cal-{}'.format(('even', 'odd')[loop.index % 2])", [], False) }}">
+                    <thead>
+                        <tr>
+                            <th>{{ out("schedule.html", "day.strftime('%A').capitalize()", [], False) }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{ exec_py("schedule.html", "day_has_show = False ") }}
+                        {% for cur_result in py("schedule.html", "results") %}{{ push_frame() }}{{ loop_bind(loop, cur_result=cur_result) }}{% if py("schedule.html", "int(cur_result['paused']) and not settings.COMING_EPS_DISPLAY_PAUSED") %} {{ exec_py("schedule.html", "continue ") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
+                        {% endif %}
+                        {% if py("schedule.html", "int(cur_result['epstatus']) in SNATCHED") %} {{ exec_py("schedule.html", "continue ") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
+                        {% endif %}
+                        {{ exec_py("schedule.html", "cur_indexer = int(cur_result['indexer']) ") }}
+                        {{ exec_py("schedule.html", "run_time = cur_result['runtime'] ") }}
+                        {{ exec_py("schedule.html", "airday = cur_result['localtime'].date() ") }}
 
-{% if py("schedule.html", "airday == day") %}{{ try_render("                                                {{ exec_py(\"schedule.html\", \"day_has_show = True \") }}\n                                                {{ exec_py(\"schedule.html\", \"airtime = scdatetime.scdatetime.fromtimestamp(time.mktime(cur_result['localtime'].timetuple())).scftime() \") }}\n{% if py(\"schedule.html\", \"settings.TRIM_ZERO\") %}                                                    {{ exec_py(\"schedule.html\", \"airtime = re.sub(r'0(\\\\d:\\\\d\\\\d)', r'\\\\1', airtime, 0, re.IGNORECASE | re.MULTILINE) \") }}\n{% endif %}", "                                                {{ exec_py(\"schedule.html\", \"airtime = \\\"Invalid\\\" \") }}\n", "OverflowError") }}                                            <tr>
-                                                <td class="calendarShow">
-                                                    <div class="poster">
-                                                        <a title="{{ out("schedule.html", "cur_result['show_name']", [], False) }}" href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}">
-                                                            <img alt=""
-                                                                 src="{{ out("schedule.html", "static_url(settings.IMAGE_CACHE.image_url(cur_result['showid'], 'poster_thumb'))", [], False) }}"
-                                                            />
-                                                        </a>
-                                                    </div>
-                                                    <div class="text">
-                                                    <span class="airtime">
-                                                        {{ out("schedule.html", "airtime", [], False) }} on {{ out("schedule.html", "cur_result[\"network\"]", [], False) }}
-                                                    </span>
-                                                    <span class="episode-title" title="{{ out("schedule.html", "cur_result['name']", [], False) }}">
-                                                        {{ out("schedule.html", "'S{:02}E{:02} - {}'.format(int(cur_result['season']), int(cur_result['episode']), cur_result['name'])", [], False) }}
-                                                    </span>
-                                                    </div>
-                                                </td>
-                                                <!-- end {{ out("schedule.html", "cur_result['show_name']", [], False) }} -->
-                                            </tr>
-{% endif %}{{ pop_frame() }}{% endfor %}{% if py("schedule.html", "not day_has_show") %}                                        <tr>
-                                            <td class="calendarShow"><span class="show-status">{{ out("schedule.html", "_('No shows for this day')", [], False) }}</span></td>
-                                        </tr>
-{% endif %}                                </tbody>
-                            </table>
-{{ pop_frame() }}{% endfor %}                    </div>
-                </div>
-            </div>
-{% elif py("schedule.html", "layout in ['banner', 'poster']") %}            <div class="col-lg-10 col-lg-offset-1 col-md-10 col-md-offset-1 col-sm-12 col-xs-12">
-                <!-- start non list view //-->
-                {{ exec_py("schedule.html", "\ncur_segment = None\nshow_div = 'ep_listing listing-default'\nheaders = {\n    'snatched': _('Snatched'),\n    'missed': _('Missed'),\n    'later': _('Later')\n}\n") }}
-
-{% for cur_result in py("schedule.html", "results") %}{{ push_frame() }}{{ loop_bind(loop, cur_result=cur_result) }}                {{ exec_py("schedule.html", "\ncur_indexer = int(cur_result['indexer'])\nsnatched_status = int(cur_result['epstatus']) in SNATCHED\n\nif int(cur_result['paused']) and not settings.COMING_EPS_DISPLAY_PAUSED:\n    continue\n\nif snatched_status and (cur_result['location'] or not settings.COMING_EPS_DISPLAY_SNATCHED):\n    continue\n\nrun_time = cur_result['runtime']\ncur_ep_airdate = cur_result['localtime'].date()\n\nif run_time:\n    cur_ep_enddate = cur_result['localtime'] + datetime.timedelta(minutes = run_time)\nelse:\n    cur_ep_enddate = cur_result['localtime']\n\nthis_day_name = datetime.date.fromordinal(cur_ep_airdate.toordinal()).strftime('%A').capitalize()\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
-{% if py("schedule.html", "settings.COMING_EPS_SORT == 'network'") %}                    {{ exec_py("schedule.html", "show_network = ('no network', cur_result['network'])[bool(cur_result['network'])] ") }}
-{% if py("schedule.html", "cur_segment != show_network") %}                        <div>
-                            <h2 class="network">{{ out("schedule.html", "show_network", [], False) }}</h2>
-                            {{ exec_py("schedule.html", "cur_segment = cur_result['network'] ") }}
-                        </div>
-{% endif %}
-{% if py("schedule.html", "snatched_status") %}                        {{ exec_py("schedule.html", "show_div = 'ep_listing listing-snatched' ") }}
-{% elif py("schedule.html", "cur_ep_enddate < today") %}                        {{ exec_py("schedule.html", "show_div = 'ep_listing listing-overdue' ") }}
-{% elif py("schedule.html", "cur_ep_airdate >= next_week.date()") %}                        {{ exec_py("schedule.html", "show_div = 'ep_listing listing-toofar' ") }}
-{% elif py("schedule.html", "cur_ep_enddate >= today and cur_ep_airdate < next_week.date()") %}{% if py("schedule.html", "cur_ep_airdate == today.date()") %}                            {{ exec_py("schedule.html", "show_div = 'ep_listing listing-current' ") }}
-{% else %}                            {{ exec_py("schedule.html", "show_div = 'ep_listing listing-default' ") }}
-{% endif %}{% endif %}{% elif py("schedule.html", "settings.COMING_EPS_SORT == 'date'") %}{% if py("schedule.html", "snatched_status") %}                        {{ exec_py("schedule.html", "cur_category = 'snatched' ") }}
-{% elif py("schedule.html", "cur_ep_enddate < today and cur_ep_airdate != today.date()") %}                        {{ exec_py("schedule.html", "cur_category = 'missed' ") }}
-{% elif py("schedule.html", "cur_ep_airdate >= next_week.date()") %}                        {{ exec_py("schedule.html", "cur_category = 'later' ") }}
-{% elif py("schedule.html", "cur_ep_airdate == today.date()") %}                        {{ exec_py("schedule.html", "cur_category = 'today' ") }}
-{% elif py("schedule.html", "cur_ep_enddate > today and cur_ep_airdate < next_week.date()") %}                        {{ exec_py("schedule.html", "cur_category = this_day_name ") }}
-{% endif %}
-{% if py("schedule.html", "cur_segment != cur_category") %}                        <div>
-{% if py("schedule.html", "cur_category in ('snatched', 'missed', 'later')") %}                                <h2 class="day">{{ out("schedule.html", "headers[cur_category]", [], False) }}</h2>
-{% else %}                                <h2 class="day">{{ out("schedule.html", "this_day_name", [], False) }}
-{% if py("schedule.html", "cur_category == 'today'") %}                                        <span style="font-size: 14px; vertical-align: top;">[{{ out("schedule.html", "_('Today')", [], False) }}]</span>
-{% endif %}                                </h2>
-{% endif %}                            {{ exec_py("schedule.html", "cur_segment = cur_category ") }}
-                        </div>
-{% endif %}
-{% if py("schedule.html", "snatched_status") %}                        {{ exec_py("schedule.html", "show_div = 'ep_listing listing-snatched' ") }}
-{% elif py("schedule.html", "cur_ep_enddate < today") %}                        {{ exec_py("schedule.html", "show_div = 'ep_listing listing-overdue' ") }}
-{% elif py("schedule.html", "cur_ep_airdate >= next_week.date()") %}                        {{ exec_py("schedule.html", "show_div = 'ep_listing listing-toofar' ") }}
-{% elif py("schedule.html", "cur_ep_enddate >= today and cur_ep_airdate < next_week.date()") %}{% if py("schedule.html", "cur_ep_airdate == today.date()") %}                            {{ exec_py("schedule.html", "show_div = 'ep_listing listing-current' ") }}
-{% else %}                            {{ exec_py("schedule.html", "show_div = 'ep_listing listing-default'") }}
-{% endif %}{% endif %}{% elif py("schedule.html", "settings.COMING_EPS_SORT == 'show'") %}{% if py("schedule.html", "snatched_status") %}                        {{ exec_py("schedule.html", "show_div = 'ep_listing listing-snatched listingradius' ") }}
-{% elif py("schedule.html", "cur_ep_enddate < today") %}                        {{ exec_py("schedule.html", "show_div = 'ep_listing listing-overdue listingradius' ") }}
-{% elif py("schedule.html", "cur_ep_airdate >= next_week.date()") %}                        {{ exec_py("schedule.html", "show_div = 'ep_listing listing-toofar listingradius' ") }}
-{% elif py("schedule.html", "cur_ep_enddate >= today and cur_ep_airdate < next_week.date()") %}{% if py("schedule.html", "cur_ep_airdate == today.date()") %}                            {{ exec_py("schedule.html", "show_div = 'ep_listing listing-current listingradius' ") }}
-{% else %}                            {{ exec_py("schedule.html", "show_div = 'ep_listing listing-default listingradius' ") }}
-{% endif %}{% endif %}{% endif %}                <div class="{{ out("schedule.html", "show_div", [], False) }}" id="listing-{{ out("schedule.html", "cur_result['showid']", [], False) }}">
-                    <div class="tvshowDiv">
-                        <table width="100%" border="0" cellpadding="0" cellspacing="0">
-                            <tr>
-                                <th {{ out("schedule.html", "('class=\"nobg\"', 'rowspan=\"3\"')[layout == 'poster']", [], False) }} valign="top">
-                                    <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}">
-                                        <img alt="" class="{{ out("schedule.html", "('posterThumb', 'bannerThumb')[layout == 'banner']", [], False) }}"
-                                             src="{{ out("schedule.html", "static_url(settings.IMAGE_CACHE.image_url(cur_result['showid'], (layout, 'poster_thumb')[layout == 'poster']))", [], False) }}"
-                                        />
+                        {% if py("schedule.html", "airday == day") %}{{ try_render("                                                {[expr] exec_py(\"schedule.html\", \"day_has_show = True \") [/expr]}\n                                                {[expr] exec_py(\"schedule.html\", \"airtime = scdatetime.scdatetime.fromtimestamp(time.mktime(cur_result['localtime'].timetuple())).scftime() \") [/expr]}\n{[stmt] if py(\"schedule.html\", \"settings.TRIM_ZERO\") [/stmt]}                                                    {[expr] exec_py(\"schedule.html\", \"airtime = re.sub(r'0(\\\\d:\\\\d\\\\d)', r'\\\\1', airtime, 0, re.IGNORECASE | re.MULTILINE) \") [/expr]}\n{[stmt] endif [/stmt]}", "                                                {[expr] exec_py(\"schedule.html\", \"airtime = \\\"Invalid\\\" \") [/expr]}\n", "OverflowError") }}
+                        <tr>
+                            <td class="calendarShow">
+                                <div class="poster">
+                                    <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}" title="{{ out("schedule.html", "cur_result['show_name']", [], False) }}">
+                                        <img alt=""
+                                            src="{{ out("schedule.html", "static_url(settings.IMAGE_CACHE.image_url(cur_result['showid'], 'poster_thumb'))", [], False) }}"
+                                        >
                                     </a>
-                                </th>
-                            </tr>
-                            <tr>
-                                <td class="next_episode">
-                                    <div class="clearfix"></div>
-                                    <span class="tvshowTitle">
-                                        <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}">{{ out("schedule.html", "cur_result['show_name']", [], False) }}
-                                            {{ out("schedule.html", "('', '<span class=\"pause\">[paused]</span>')[int(cur_result['paused'])]", [], True) }}
-                                        </a>
+                                </div>
+                                <div class="text">
+                                    <span class="airtime">
+                                        {{ out("schedule.html", "airtime", [], False) }} on {{ out("schedule.html", "cur_result[\"network\"]", [], False) }}
                                     </span>
-
-                                    <span class="tvshowTitleIcons">
-{% if py("schedule.html", "cur_result['imdb_id']") %}                                            <a href="{{ out("schedule.html", "anon_url('http://www.imdb.com/title/', cur_result['imdb_id'])", [], False) }}" rel="noreferrer"
-                                               target="_blank" title="http://www.imdb.com/title/{{ out("schedule.html", "cur_result['imdb_id']", [], False) }}">
-                                                <span class="displayshow-icon-imdb"></span>
-                                            </a>
-                                            <a href="{{ out("schedule.html", "anon_url('https://trakt.tv/shows/', cur_result['imdb_id'])", [], False) }}" rel="noreferrer"
-                                               target="_blank" title="https://trakt.tv/shows/{{ out("schedule.html", "cur_result['imdb_id']", [], False) }}">
-                                                <span class="displayshow-icon-trakt"></span>
-                                            </a>
-{% endif %}                                        <a href="{{ out("schedule.html", "anon_url(show_indexer.show_url(cur_indexer), cur_result['showid'])", [], False) }}"
-                                            rel="noreferrer" target="_blank"
-                                            title="{{ out("schedule.html", "show_indexer.show_url(cur_indexer)", [], False) }}"><img
-                                            alt="{{ out("schedule.html", "show_indexer.name(cur_indexer)", [], False) }}" height="16" width="16"
-                                            src="{{ out("schedule.html", "static_url(show_indexer.icon(cur_indexer))", [], False) }}" />
-                                        </a>
-                                        <span>
-                                            <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/searchEpisode?show={{ out("schedule.html", "cur_result['showid']", [], False) }}&amp;season={{ out("schedule.html", "cur_result['season']", [], False) }}&amp;episode={{ out("schedule.html", "cur_result['episode']", [], False) }}"
-                                                title="Manual Search" id="forceUpdate-{{ out("schedule.html", "cur_result['showid']", [], False) }}x{{ out("schedule.html", "cur_result['season']", [], False) }}x{{ out("schedule.html", "cur_result['episode']", [], False) }}"
-                                                class="epSearch forceUpdate">
-                                                <span id="forceUpdateImage-{{ out("schedule.html", "cur_result['showid']", [], False) }}" class="displayshow-icon-search"></span>
-                                            </a>
-                                        </span>
-                                    </span>
-                                    <br/>
-                                    <br/>
-                                    <span class="title">{{ out("schedule.html", "_('Next Episode')", [], False) }}:</span>
-                                    <span>
+                                    <span class="episode-title" title="{{ out("schedule.html", "cur_result['name']", [], False) }}">
                                         {{ out("schedule.html", "'S{:02}E{:02} - {}'.format(int(cur_result['season']), int(cur_result['episode']), cur_result['name'])", [], False) }}
                                     </span>
+                                </div>
+                            </td>
+                            <!-- end {{ out("schedule.html", "cur_result['show_name']", [], False) }} -->
+                        </tr>
+                        {% endif %}{{ pop_frame() }}{% endfor %}{% if py("schedule.html", "not day_has_show") %}
+                        <tr>
+                            <td class="calendarShow"><span class="show-status">{{ out("schedule.html", "_('No shows for this day')", [], False) }}</span></td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+                {{ pop_frame() }}{% endfor %}
+            </div>
+        </div>
+    </div>
+    {% elif py("schedule.html", "layout in ['banner', 'poster']") %}
+    <div class="col-lg-10 col-lg-offset-1 col-md-10 col-md-offset-1 col-sm-12 col-xs-12">
+        <!-- start non list view //-->
+        {{ exec_py("schedule.html", "\ncur_segment = None\nshow_div = 'ep_listing listing-default'\nheaders = {\n    'snatched': _('Snatched'),\n    'missed': _('Missed'),\n    'later': _('Later')\n}\n") }}
 
-                                    <div class="clearfix">
-                                        <span class="title">{{ out("schedule.html", "_('Airs')", [], False) }}:</span>
-                                        <span class="airdate">
-                                            {{ out("schedule.html", "scdatetime.scdatetime.scfdatetime(cur_result['localtime'])", [], False) }}
-                                        </span>
-                                        {{ out("schedule.html", "('', '<span> on %s</span>' % cur_result['network'])[bool(cur_result['network'])]", [], True) }}
-                                    </div>
+        {% for cur_result in py("schedule.html", "results") %}{{ push_frame() }}{{ loop_bind(loop, cur_result=cur_result) }}                {{ exec_py("schedule.html", "\ncur_indexer = int(cur_result['indexer'])\nsnatched_status = int(cur_result['epstatus']) in SNATCHED\n\nif int(cur_result['paused']) and not settings.COMING_EPS_DISPLAY_PAUSED:\n    continue\n\nif snatched_status and (cur_result['location'] or not settings.COMING_EPS_DISPLAY_SNATCHED):\n    continue\n\nrun_time = cur_result['runtime']\ncur_ep_airdate = cur_result['localtime'].date()\n\nif run_time:\n    cur_ep_enddate = cur_result['localtime'] + datetime.timedelta(minutes = run_time)\nelse:\n    cur_ep_enddate = cur_result['localtime']\n\nthis_day_name = datetime.date.fromordinal(cur_ep_airdate.toordinal()).strftime('%A').capitalize()\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
+        {% if py("schedule.html", "settings.COMING_EPS_SORT == 'network'") %}                    {{ exec_py("schedule.html", "show_network = ('no network', cur_result['network'])[bool(cur_result['network'])] ") }}
+        {% if py("schedule.html", "cur_segment != show_network") %}
+        <div>
+            <h2 class="network">{{ out("schedule.html", "show_network", [], False) }}</h2>
+            {{ exec_py("schedule.html", "cur_segment = cur_result['network'] ") }}
+        </div>
+        {% endif %}
+        {% if py("schedule.html", "snatched_status") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-snatched' ") }}
+        {% elif py("schedule.html", "cur_ep_enddate < today") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-overdue' ") }}
+        {% elif py("schedule.html", "cur_ep_airdate >= next_week.date()") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-toofar' ") }}
+        {% elif py("schedule.html", "cur_ep_enddate >= today and cur_ep_airdate < next_week.date()") %}{% if py("schedule.html", "cur_ep_airdate == today.date()") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-current' ") }}
+        {% else %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-default' ") }}
+        {% endif %}{% endif %}{% elif py("schedule.html", "settings.COMING_EPS_SORT == 'date'") %}{% if py("schedule.html", "snatched_status") %} {{ exec_py("schedule.html", "cur_category = 'snatched' ") }}
+        {% elif py("schedule.html", "cur_ep_enddate < today and cur_ep_airdate != today.date()") %} {{ exec_py("schedule.html", "cur_category = 'missed' ") }}
+        {% elif py("schedule.html", "cur_ep_airdate >= next_week.date()") %} {{ exec_py("schedule.html", "cur_category = 'later' ") }}
+        {% elif py("schedule.html", "cur_ep_airdate == today.date()") %} {{ exec_py("schedule.html", "cur_category = 'today' ") }}
+        {% elif py("schedule.html", "cur_ep_enddate > today and cur_ep_airdate < next_week.date()") %} {{ exec_py("schedule.html", "cur_category = this_day_name ") }}
+        {% endif %}
+        {% if py("schedule.html", "cur_segment != cur_category") %}
+        <div>
+            {% if py("schedule.html", "cur_category in ('snatched', 'missed', 'later')") %}
+            <h2 class="day">{{ out("schedule.html", "headers[cur_category]", [], False) }}</h2>
+            {% else %}
+            <h2 class="day">{{ out("schedule.html", "this_day_name", [], False) }}
+                {% if py("schedule.html", "cur_category == 'today'") %} <span style="font-size: 14px; vertical-align: top;">[{{ out("schedule.html", "_('Today')", [], False) }}]</span>
+                {% endif %} </h2>
+            {% endif %} {{ exec_py("schedule.html", "cur_segment = cur_category ") }}
+        </div>
+        {% endif %}
+        {% if py("schedule.html", "snatched_status") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-snatched' ") }}
+        {% elif py("schedule.html", "cur_ep_enddate < today") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-overdue' ") }}
+        {% elif py("schedule.html", "cur_ep_airdate >= next_week.date()") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-toofar' ") }}
+        {% elif py("schedule.html", "cur_ep_enddate >= today and cur_ep_airdate < next_week.date()") %}{% if py("schedule.html", "cur_ep_airdate == today.date()") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-current' ") }}
+        {% else %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-default'") }}
+        {% endif %}{% endif %}{% elif py("schedule.html", "settings.COMING_EPS_SORT == 'show'") %}{% if py("schedule.html", "snatched_status") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-snatched listingradius' ") }}
+        {% elif py("schedule.html", "cur_ep_enddate < today") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-overdue listingradius' ") }}
+        {% elif py("schedule.html", "cur_ep_airdate >= next_week.date()") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-toofar listingradius' ") }}
+        {% elif py("schedule.html", "cur_ep_enddate >= today and cur_ep_airdate < next_week.date()") %}{% if py("schedule.html", "cur_ep_airdate == today.date()") %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-current listingradius' ") }}
+        {% else %} {{ exec_py("schedule.html", "show_div = 'ep_listing listing-default listingradius' ") }}
+        {% endif %}{% endif %}{% endif %}
+        <div id="listing-{{ out("schedule.html", "cur_result['showid']", [], False) }}" class="{{ out("schedule.html", "show_div", [], False) }}">
+            <div class="tvshowDiv">
+                <table
+                    border="0"
+                    cellpadding="0"
+                    cellspacing="0"
+                    width="100%"
+                >
+                    <tr>
+                        <th
+                            class="{{ out("schedule.html", "('nobg', '')[layout == 'poster']", [], False) }}"
+                            rowspan="{{ out("schedule.html", "('1', '3')[layout == 'poster']", [], False) }}"
+                            valign="top"
+                        >
+                            <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}">
+                                <img
+                                    class="{{ out("schedule.html", "('posterThumb', 'bannerThumb')[layout == 'banner']", [], False) }}"
+                                    alt=""
+                                    src="{{ out("schedule.html", "static_url(settings.IMAGE_CACHE.image_url(cur_result['showid'], (layout, 'poster_thumb')[layout == 'poster']))", [], False) }}"
+                                >
+                            </a>
+                        </th>
+                    </tr>
+                    <tr>
+                        <td class="next_episode">
+                            <div class="clearfix"></div>
+                            <span class="tvshowTitle">
+                                <a href="{{ out("schedule.html", "scRoot", [], False) }}/home/displayShow?show={{ out("schedule.html", "cur_result['showid']", [], False) }}">{{ out("schedule.html", "cur_result['show_name']", [], False) }}
+                                    {{ out("schedule.html", "('', '<span class=\"pause\">[paused]</span>')[int(cur_result['paused'])]", [], True) }}
+                                </a>
+                            </span>
 
-                                    <div class="clearfix">
-                                        <span class="title">{{ out("schedule.html", "_('Quality')", [], False) }}:</span>
-                                        {{ out("schedule.html", "renderQualityPill(cur_result['quality'], showTitle=True)", [], False) }}
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td style="vertical-align: top;">
-                                    <div>
-{% if py("schedule.html", "cur_result['description']") %}                                            <span class="title" style="vertical-align:middle;">{{ out("schedule.html", "_('Plot')", [], False) }}:</span>
-                                            <img class="ep_summaryTrigger" src="{{ out("schedule.html", "static_url('images/plus.png')", [], False) }}" height="16" width="16" alt="" title="Toggle Summary" />
-                                            <div class="ep_summary">{{ out("schedule.html", "cur_result['description']", [], False) }}</div>
-{% else %}                                            <span class="title ep_summaryTriggerNone" style="vertical-align:middle;">{{ out("schedule.html", "_('Plot')", [], False) }}:</span>
-                                            <img class="ep_summaryTriggerNone" src="{{ out("schedule.html", "static_url('images/plus.png')", [], False) }}" height="16" width="16" alt="" />
-{% endif %}                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-                <!-- end {{ out("schedule.html", "cur_result['show_name']", [], False) }} //-->
-{{ pop_frame() }}{% endfor %}            </div>
-{% endif %}    </div>
+                            <span class="tvshowTitleIcons">
+                                {% if py("schedule.html", "cur_result['imdb_id']") %} <a
+                                    href="{{ out("schedule.html", "anon_url('http://www.imdb.com/title/', cur_result['imdb_id'])", [], False) }}"
+                                    rel="noreferrer"
+                                    target="_blank"
+                                    title="http://www.imdb.com/title/{{ out("schedule.html", "cur_result['imdb_id']", [], False) }}"
+                                >
+                                    <span class="displayshow-icon-imdb"></span>
+                                </a>
+                                <a
+                                    href="{{ out("schedule.html", "anon_url('https://trakt.tv/shows/', cur_result['imdb_id'])", [], False) }}"
+                                    rel="noreferrer"
+                                    target="_blank"
+                                    title="https://trakt.tv/shows/{{ out("schedule.html", "cur_result['imdb_id']", [], False) }}"
+                                >
+                                    <span class="displayshow-icon-trakt"></span>
+                                </a>
+                                {% endif %} <a
+                                    href="{{ out("schedule.html", "anon_url(show_indexer.show_url(cur_indexer), cur_result['showid'])", [], False) }}"
+                                    rel="noreferrer"
+                                    target="_blank"
+                                    title="{{ out("schedule.html", "show_indexer.show_url(cur_indexer)", [], False) }}"
+                                >
+                                    <img
+                                        alt="{{ out("schedule.html", "show_indexer.name(cur_indexer)", [], False) }}"
+                                        height="16"
+                                        src="{{ out("schedule.html", "static_url(show_indexer.icon(cur_indexer))", [], False) }}"
+                                        width="16"
+                                    >
+                                </a>
+                                <span>
+                                    <a
+                                        id="forceUpdate-{{ out("schedule.html", "cur_result['showid']", [], False) }}x{{ out("schedule.html", "cur_result['season']", [], False) }}x{{ out("schedule.html", "cur_result['episode']", [], False) }}"
+                                        class="epSearch forceUpdate"
+                                        href="{{ out("schedule.html", "scRoot", [], False) }}/home/searchEpisode?show={{ out("schedule.html", "cur_result['showid']", [], False) }}&amp;season={{ out("schedule.html", "cur_result['season']", [], False) }}&amp;episode={{ out("schedule.html", "cur_result['episode']", [], False) }}"
+                                        title="Manual Search"
+                                    >
+                                        <span id="forceUpdateImage-{{ out("schedule.html", "cur_result['showid']", [], False) }}" class="displayshow-icon-search"></span>
+                                    </a>
+                                </span>
+                            </span>
+                            <br>
+                            <br>
+                            <span class="title">{{ out("schedule.html", "_('Next Episode')", [], False) }}:</span>
+                            <span>
+                                {{ out("schedule.html", "'S{:02}E{:02} - {}'.format(int(cur_result['season']), int(cur_result['episode']), cur_result['name'])", [], False) }}
+                            </span>
+
+                            <div class="clearfix">
+                                <span class="title">{{ out("schedule.html", "_('Airs')", [], False) }}:</span>
+                                <span class="airdate">
+                                    {{ out("schedule.html", "scdatetime.scdatetime.scfdatetime(cur_result['localtime'])", [], False) }}
+                                </span>
+                                {{ out("schedule.html", "('', '<span> on %s</span>' % cur_result['network'])[bool(cur_result['network'])]", [], True) }}
+                            </div>
+
+                            <div class="clearfix">
+                                <span class="title">{{ out("schedule.html", "_('Quality')", [], False) }}:</span>
+                                {{ out("schedule.html", "renderQualityPill(cur_result['quality'], showTitle=True)", [], False) }}
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="vertical-align: top;">
+                            <div>
+                                {% if py("schedule.html", "cur_result['description']") %} <span class="title" style="vertical-align:middle;">{{ out("schedule.html", "_('Plot')", [], False) }}:</span>
+                                <img
+                                    class="ep_summaryTrigger"
+                                    alt=""
+                                    height="16"
+                                    src="{{ out("schedule.html", "static_url('images/plus.png')", [], False) }}"
+                                    title="Toggle Summary"
+                                    width="16"
+                                >
+                                <div class="ep_summary">{{ out("schedule.html", "cur_result['description']", [], False) }}</div>
+                                {% else %} <span class="title ep_summaryTriggerNone" style="vertical-align:middle;">{{ out("schedule.html", "_('Plot')", [], False) }}:</span>
+                                <img
+                                    class="ep_summaryTriggerNone"
+                                    alt=""
+                                    height="16"
+                                    src="{{ out("schedule.html", "static_url('images/plus.png')", [], False) }}"
+                                    width="16"
+                                >
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+        <!-- end {{ out("schedule.html", "cur_result['show_name']", [], False) }} //-->
+        {{ pop_frame() }}{% endfor %}
+    </div>
+    {% endif %}
+</div>
 {% endblock %}

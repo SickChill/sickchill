@@ -4,22 +4,58 @@
     <div class="col-md-12">
         <span id="sampleRootDir"></span>
 
-        <input type="hidden" id="whichDefaultRootDir" value="{{ out("inc_rootDirs.html", "backend_default", [], False) }}" />
+        <input
+            id="whichDefaultRootDir"
+            type="hidden"
+            value="{{ out("inc_rootDirs.html", "backend_default", [], False) }}"
+        >
         <div class="rootdir-selectbox">
-            <select name="rootDir" id="rootDirs" size="6" title="Root directory">
-{% for cur_dir in py("inc_rootDirs.html", "backend_dirs") %}{{ push_frame() }}{{ loop_bind(loop, cur_dir=cur_dir) }}                    <option value="{{ out("inc_rootDirs.html", "cur_dir", [], False) }}">{{ out("inc_rootDirs.html", "cur_dir", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}            </select>
+            <select
+                id="rootDirs"
+                name="rootDir"
+                size="6"
+                title="Root directory"
+            >
+                {% for cur_dir in py("inc_rootDirs.html", "backend_dirs") %}{{ push_frame() }}{{ loop_bind(loop, cur_dir=cur_dir) }}
+                <option value="{{ out("inc_rootDirs.html", "cur_dir", [], False) }}">{{ out("inc_rootDirs.html", "cur_dir", [], False) }}</option>
+                {{ pop_frame() }}{% endfor %}
+            </select>
         </div>
     </div>
 </div>
 <div class="row">
     <div class="col-md-12">
         <div id="rootDirsControls" class="rootdir-controls">
-            <input class="btn" type="button" id="addRootDir" value="{{ out("inc_rootDirs.html", "_('New')", [], False) }}" />
-            <input class="btn" type="button" id="editRootDir" value="{{ out("inc_rootDirs.html", "_('Edit')", [], False) }}" />
-            <input class="btn" type="button" id="deleteRootDir" value="{{ out("inc_rootDirs.html", "_('Delete')", [], False) }}" />
-            <input class="btn" type="button" id="defaultRootDir" value="{{ out("inc_rootDirs.html", "_('Set as default')", [], False) }} *" />
+            <input
+                id="addRootDir"
+                type="button"
+                class="btn"
+                value="{{ out("inc_rootDirs.html", "_('New')", [], False) }}"
+            >
+            <input
+                id="editRootDir"
+                type="button"
+                class="btn"
+                value="{{ out("inc_rootDirs.html", "_('Edit')", [], False) }}"
+            >
+            <input
+                id="deleteRootDir"
+                type="button"
+                class="btn"
+                value="{{ out("inc_rootDirs.html", "_('Delete')", [], False) }}"
+            >
+            <input
+                id="defaultRootDir"
+                type="button"
+                class="btn"
+                value="{{ out("inc_rootDirs.html", "_('Set as default')", [], False) }} *"
+            >
         </div>
-        <input type="text" style="display: none" id="rootDirText" autocapitalize="off" />
+        <input
+            id="rootDirText"
+            type="text"
+            style="display: none"
+            autocapitalize="off"
+        >
     </div>
 </div>

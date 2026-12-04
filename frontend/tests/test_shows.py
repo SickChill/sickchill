@@ -58,6 +58,8 @@ def _require_password(monkeypatch):
 def test_tornado_v2_cookie_fixture_decodes():
     assert decode_signed_value(SECRET, "sickchill_user", TORNADO_V2_COOKIE, clock=lambda: 1700000000) == b"abc"
     assert create_signed_value(SECRET, "sickchill_user", "abc", clock=lambda: 1700000000) == TORNADO_V2_COOKIE.encode()
+    with pytest.raises(ValueError, match="cookie secret"):
+        create_signed_value("", "sickchill_user", "abc")
 
 
 def test_show_name_is_escaped_in_html_and_plain_in_json(client):
@@ -90,6 +92,14 @@ def test_list_contains_fixture_shows_without_loading_mako(client):
     assert "tt0000002" in html
     loaded = {name for name in sys.modules if name == "mako" or name.startswith("mako.")}
     assert loaded == preexisting
+
+
+def test_show_row_drops_zero_indexer_and_year():
+    from sickchill.services.ui.shows import show_row
+
+    row = show_row(SimpleNamespace(name="Zero", indexerid=0, startyear=0, imdb_id="", paused=0, status="", network=""))
+    assert row["indexer_id"] is None
+    assert row["start_year"] is None
 
 
 def test_local_network_can_read_when_no_password_is_set(client):
@@ -157,9 +167,19 @@ def test_cloudflare_decode_allows_only_rs256(monkeypatch):
     monkeypatch.setattr(settings, "WEB_PASSWORD", "secret")
     monkeypatch.setattr(settings, "CF_AUTH_DOMAIN", "https://team.cloudflareaccess.com")
     monkeypatch.setattr(settings, "CF_POLICY_AUD", "policy-aud")
-    monkeypatch.setattr(helpers, "getURL", lambda url, returns=None: {"keys": [{"kty": "RSA", "alg": "RS256"}]})
+    calls = []
 
+    def get_url(url, returns=None, timeout=None):
+        calls.append((url, returns, timeout))
+        return {"keys": [{"kty": "RSA", "alg": "RS256"}]}
+
+    auth._cf_keys["keys"] = None
+    auth._cf_keys["at"] = 0.0
+    monkeypatch.setattr(helpers, "getURL", get_url)
+
+    assert auth.request_is_allowed(None, None, "203.0.113.5", cf_assertion="header.payload.sig") is True
     assert auth.request_is_allowed(None, None, "203.0.113.5", cf_assertion="header.payload.sig") is True
     assert seen["algorithms"] == ["RS256"]
     assert seen["audience"] == "policy-aud"
     assert seen["key"] == ("rsa", {"kty": "RSA", "alg": "RS256"})
+    assert calls == [("https://team.cloudflareaccess.com/cdn-cgi/access/certs", "json", 10)]

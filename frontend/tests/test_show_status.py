@@ -136,6 +136,20 @@ def test_status_guards(client):
     missing = client.post("/api/ui/shows/999/episodes/status", json={"episodes": ["1x1"], "status": WANTED})
     assert missing.status_code == 404
 
+    listed = client.post("/api/ui/shows/303/episodes/status", json=["1x2", WANTED])
+    assert listed.status_code == 400
+    fractional = client.post("/api/ui/shows/303/episodes/status", json={"episodes": ["1x2"], "status": 3.9})
+    assert fractional.status_code == 400
+    boolean = client.post("/api/ui/shows/303/episodes/status", json={"episodes": ["1x2"], "status": True})
+    assert boolean.status_code == 400
+
+
+def test_string_status_is_accepted(client):
+    text = client.post("/api/ui/shows/303/episodes/status", json={"episodes": ["1x2"], "status": "3"})
+    assert text.status_code == 200
+    assert text.get_json()["updated"] == ["1x2"]
+    assert text.get_json()["episodes"][1]["status"] == WANTED
+
 
 def test_unchanged_status_is_not_queued(monkeypatch):
     from sickchill.services.ui.episodes import set_episode_status
@@ -157,6 +171,7 @@ def test_unchanged_status_is_not_queued(monkeypatch):
     show.episodes[1][3] = skipped
     detail = set_episode_status(303, ["1x3", "1x3"], WANTED)
     assert detail["updated"] == ["1x3"]
+    assert detail["search_queued"] is True
     assert len(queued) == 1
     assert queued[0].segment == [skipped]
     assert skipped.status == WANTED
@@ -210,3 +225,71 @@ def test_uncached_database_episode_still_changes(monkeypatch):
     assert created == [(4, 8)]
     assert detail["updated"] == ["4x8"]
     assert episode.status == WANTED
+
+
+def test_paused_show_saves_wanted_without_a_search(monkeypatch):
+    from sickchill.services.ui.episodes import set_episode_status
+
+    wanted = _episode(1, 3, SKIPPED)
+    failed = _episode(1, 4, HDTV_SNATCHED)
+    show = _show({1: {3: wanted, 4: failed}})
+    show.paused = 1
+    queued = []
+    monkeypatch.setattr(settings, "show_list", [show])
+    monkeypatch.setattr(settings, "USE_TRAKT", False)
+    monkeypatch.setattr(settings, "searchQueueScheduler", SimpleNamespace(action=SimpleNamespace(add_item=queued.append)))
+
+    detail = set_episode_status(303, ["1x3"], WANTED)
+    assert detail["updated"] == ["1x3"]
+    assert detail["search_queued"] is False
+    assert queued == []
+    assert wanted.status == WANTED
+
+    detail = set_episode_status(303, ["1x4"], FAILED)
+    assert detail["updated"] == ["1x4"]
+    assert detail["search_queued"] is True
+    assert len(queued) == 1
+    assert failed.status == FAILED
+
+
+def test_failed_status_write_restores_the_episode(monkeypatch):
+    from sickchill.services.ui.episodes import set_episode_status
+
+    episode = _episode(1, 3, SKIPPED)
+    episode.release_name = "group"
+    episode.get_sql = lambda: ("UPDATE tv_episodes SET status = ?", [WANTED])
+    show = _show({1: {3: episode}})
+    queued = []
+    monkeypatch.setattr(settings, "show_list", [show])
+    monkeypatch.setattr(settings, "USE_TRAKT", False)
+    monkeypatch.setattr(settings, "searchQueueScheduler", SimpleNamespace(action=SimpleNamespace(add_item=queued.append)))
+
+    def mass_action(statements):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr("sickchill.db.DBConnection", lambda: SimpleNamespace(mass_action=mass_action))
+    with pytest.raises(RuntimeError, match="disk full"):
+        set_episode_status(303, ["1x3"], WANTED)
+    assert episode.status == SKIPPED
+    assert episode.release_name == "group"
+    assert queued == []
+
+
+def test_empty_episode_cache_loads_from_the_database(monkeypatch):
+    from sickchill.services.ui.episodes import show_detail
+
+    loaded = []
+    episode = _episode(2, 1, SKIPPED, title="Loaded")
+    show = _show({})
+
+    def load():
+        loaded.append(True)
+        show.episodes = {2: {1: episode}}
+
+    show.load_episodes_from_db = load
+    monkeypatch.setattr(settings, "show_list", [show])
+    detail = show_detail(303)
+    assert loaded == [True]
+    assert detail["episodes"][0]["title"] == "Loaded"
+    show_detail(303)
+    assert loaded == [True]

@@ -3,43 +3,60 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
 %%#}
 {% extends "layouts/config.html" %}
 
-
 {% block pages %}{{ ensure("config_shares.html") }}
-    <form id="shares_form" action="save_shares" method="post">
-        <div id="post-processing" class="component-group">
-            <div class="row">
-                <div class="col-xs-12">
-                    <div class="component-group-desc">
-                        <h3>{{ out("config_shares.html", "_('Windows Shares')", [], False) }}</h3>
-                        <p>{{ out("config_shares.html", "_('Defines your existing windows shares so that we can add them to the browse dialog')", [], False) }}</p>
-                    </div>
+<form
+    id="shares_form"
+    action="save_shares"
+    method="post"
+>
+    <div id="post-processing" class="component-group">
+        <div class="row">
+            <div class="col-xs-12">
+                <div class="component-group-desc">
+                    <h3>{{ out("config_shares.html", "_('Windows Shares')", [], False) }}</h3>
+                    <p>{{ out("config_shares.html", "_('Defines your existing windows shares so that we can add them to the browse dialog')", [], False) }}</p>
                 </div>
             </div>
-            <div class="row">
-{% for i in py("config_shares.html", "range(0, len(settings.WINDOWS_SHARES) + 3)") %}{{ push_frame() }}{{ loop_bind(loop, i=i) }}                    <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
-                        <fieldset class="component-group-list">
-                            <div class="form-group">
-                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
-                                    <label class="component-title">{{ out("config_shares.html", "_('Share #{number}').format(number=i)", [], False) }}</label>
-                                </div>
-                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
-                                    <div class="col-md-2">
-                                        <input type="text" name="share_name_{{ out("config_shares.html", "i", [], False) }}" id="share_name_{{ out("config_shares.html", "i", [], False) }}" />
-                                        <label for="share_name_{{ out("config_shares.html", "i", [], False) }}">{{ out("config_shares.html", "_('Share label')", [], False) }}</label>
-                                    </div>
-                                    <div class="col-md-2 col-md-offset-1">
-                                        <input type="text" name="share_server_{{ out("config_shares.html", "i", [], False) }}" id="share_server_{{ out("config_shares.html", "i", [], False) }}" />
-                                        <label for="share_server_{{ out("config_shares.html", "i", [], False) }}">{{ out("config_shares.html", "_('Hostname or IP')", [], False) }}</label>
-                                    </div>
-                                    <div class="col-md-2 col-md-offset-1">
-                                        <input type="text" name="share_path_{{ out("config_shares.html", "i", [], False) }}" id="share_path_{{ out("config_shares.html", "i", [], False) }}" />
-                                        <label for="share_path_{{ out("config_shares.html", "i", [], False) }}">{{ out("config_shares.html", "_('Share path')", [], False) }}</label>
-                                    </div>
-                                </div>
-                            </div>
-                        </fieldset>
-                    </div>
-{{ pop_frame() }}{% endfor %}            </div>
         </div>
-    </form>
+        <div class="row">
+            {% for i in py("config_shares.html", "range(0, len(settings.WINDOWS_SHARES) + 3)") %}{{ push_frame() }}{{ loop_bind(loop, i=i) }}
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
+                    <div class="form-group">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_shares.html", "_('Share #{number}').format(number=i)", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="col-md-2">
+                                <input
+                                    id="share_name_{{ out("config_shares.html", "i", [], False) }}"
+                                    type="text"
+                                    name="share_name_{{ out("config_shares.html", "i", [], False) }}"
+                                >
+                                <label for="share_name_{{ out("config_shares.html", "i", [], False) }}">{{ out("config_shares.html", "_('Share label')", [], False) }}</label>
+                            </div>
+                            <div class="col-md-2 col-md-offset-1">
+                                <input
+                                    id="share_server_{{ out("config_shares.html", "i", [], False) }}"
+                                    type="text"
+                                    name="share_server_{{ out("config_shares.html", "i", [], False) }}"
+                                >
+                                <label for="share_server_{{ out("config_shares.html", "i", [], False) }}">{{ out("config_shares.html", "_('Hostname or IP')", [], False) }}</label>
+                            </div>
+                            <div class="col-md-2 col-md-offset-1">
+                                <input
+                                    id="share_path_{{ out("config_shares.html", "i", [], False) }}"
+                                    type="text"
+                                    name="share_path_{{ out("config_shares.html", "i", [], False) }}"
+                                >
+                                <label for="share_path_{{ out("config_shares.html", "i", [], False) }}">{{ out("config_shares.html", "_('Share path')", [], False) }}</label>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+            {{ pop_frame() }}{% endfor %}
+        </div>
+    </div>
+</form>
 {% endblock %}

@@ -1,16 +1,19 @@
 {% extends "layouts/main.html" %}
 
 {% block scripts %}{{ ensure("addShows_addExistingShow.html") }}
-    <script type="text/javascript" src="{{ out("addShows_addExistingShow.html", "static_url('js/plotTooltip.js')", [], False) }}"></script>
-    <script type="text/javascript" src="{{ out("addShows_addExistingShow.html", "static_url('js/blackwhite.js')", [], False) }}"></script>
+<script src="{{ out("addShows_addExistingShow.html", "static_url('js/plotTooltip.js')", [], False) }}"></script>
+<script src="{{ out("addShows_addExistingShow.html", "static_url('js/blackwhite.js')", [], False) }}"></script>
 {% endblock %}
 {% block content %}{{ ensure("addShows_addExistingShow.html") }}
 <div class="col-md-12">
     <div class="row">
         <div class="col-md-12">
-{% if py("addShows_addExistingShow.html", "not header is UNDEFINED") %}                <h1 class="header">{{ out("addShows_addExistingShow.html", "header", [], False) }}</h1>
-{% else %}                <h1 class="title">{{ out("addShows_addExistingShow.html", "title", [], False) }}</h1>
-{% endif %}        </div>
+            {% if py("addShows_addExistingShow.html", "not header is UNDEFINED") %}
+            <h1 class="header">{{ out("addShows_addExistingShow.html", "header", [], False) }}</h1>
+            {% else %}
+            <h1 class="title">{{ out("addShows_addExistingShow.html", "title", [], False) }}</h1>
+            {% endif %}
+        </div>
     </div>
     <div class="row">
         <div class="col-md-12">
@@ -21,7 +24,12 @@
 
                 <div id="core-component-group1" class="tab-pane active component-group">
 
-                    <form id="addShowForm" method="post" action="{{ out("addShows_addExistingShow.html", "scRoot", [], False) }}/addShows/addExistingShows" accept-charset="utf-8">
+                    <form
+                        id="addShowForm"
+                        accept-charset="utf-8"
+                        action="{{ out("addShows_addExistingShow.html", "scRoot", [], False) }}/addShows/addExistingShows"
+                        method="post"
+                    >
 
                         <div id="tabs">
                             <ul>
@@ -43,7 +51,11 @@
                         </div>
                         <div class="row">
                             <div class="col-md-12">
-                                <input type="checkbox" name="promptForSettings" id="promptForSettings" />
+                                <input
+                                    id="promptForSettings"
+                                    type="checkbox"
+                                    name="promptForSettings"
+                                >
                                 <label for="promptForSettings">{{ out("addShows_addExistingShow.html", "_('Prompt me to set settings for each show')", [], False) }}</label>
                             </div>
                         </div>
@@ -63,10 +75,15 @@
                                 <div id="tableDiv" class="horizontal-scroll"></div>
                             </div>
                         </div>
-                        <br/>
+                        <br>
                         <div class="row">
                             <div class="col-md-12">
-                                <input class="btn btn-primary" type="button" value="{{ out("addShows_addExistingShow.html", "_('Submit')", [], False) }}" id="submitShowDirs" />
+                                <input
+                                    id="submitShowDirs"
+                                    type="button"
+                                    class="btn btn-primary"
+                                    value="{{ out("addShows_addExistingShow.html", "_('Submit')", [], False) }}"
+                                >
                             </div>
                         </div>
 

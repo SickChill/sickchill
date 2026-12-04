@@ -5,6 +5,8 @@ import sys
 import time
 from unittest.mock import Mock, patch
 
+import pytest
+
 from sickchill import settings
 from sickchill.helper.event_queue import Events
 from sickchill.views.server_settings import SCWebServer
@@ -52,15 +54,16 @@ def test_run_honors_shutdown_requested_before_start():
 
 
 def test_dual_stack_empty_host_listens():
-    probe = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    probe = None
     try:
+        probe = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
         probe.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
         probe.bind(("::", 0))
     except OSError:
-        probe.close()
-        return
-    else:
-        probe.close()
+        pytest.skip("IPv6 is not available")
+    finally:
+        if probe is not None:
+            probe.close()
 
     server = SCWebServer({"host": "", "port": 0, "enable_https": False})
     server.start()

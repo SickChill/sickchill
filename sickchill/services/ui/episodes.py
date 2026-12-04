@@ -73,10 +73,25 @@ def episode_rows(show) -> list[dict]:
     return rows
 
 
+def _ensure_episodes_loaded(show) -> None:
+    """Fill the in-memory cache from ``tv_episodes`` when startup left it empty.
+
+    ``load_shows_from_db`` only calls ``next_episode``, which does not create
+    episode objects. The show page and both episode JSON routes share this.
+    """
+    seasons = getattr(show, "episodes", None) or {}
+    if any(seasons.values()):
+        return
+    loader = getattr(show, "load_episodes_from_db", None)
+    if callable(loader):
+        loader()
+
+
 def show_detail(indexer_id: int) -> dict | None:
     show = find_show(indexer_id)
     if show is None:
         return None
+    _ensure_episodes_loaded(show)
     detail = show_row(show)
     detail["episodes"] = episode_rows(show)
     return detail
@@ -131,19 +146,29 @@ def _refusal(episode, new_status: int) -> str | None:
     return None
 
 
-def _queue_changed(show, new_status: int, segments: dict) -> None:
+def _save_episode_status(statement) -> None:
+    from sickchill import db
+
+    db.DBConnection().mass_action([statement])
+
+
+def _queue_changed(show, new_status: int, segments: dict) -> bool:
+    """Queue a search for episodes that were written. A paused show queues nothing."""
     scheduler = getattr(settings, "searchQueueScheduler", None)
     action = getattr(scheduler, "action", None)
     if not action or not segments:
-        return
+        return False
     from sickchill.search import search_queue
 
     if new_status == WANTED and not show.paused:
         for group in segments.values():
             action.add_item(search_queue.BacklogQueueItem(show, group))
-    elif new_status == FAILED:
+        return True
+    if new_status == FAILED:
         for group in segments.values():
             action.add_item(search_queue.FailedQueueItem(show, group))
+        return True
+    return False
 
 
 def _sync_trakt(show, new_status: int, pairs: list[tuple[int, int]]) -> None:
@@ -177,8 +202,8 @@ def set_episode_status(indexer_id: int, episode_keys: list[str], new_status: int
     updated = []
     refused = []
     segments = {}
-    sql_statements = []
     trakt_pairs = []
+    write_error = None
 
     for key in episode_keys:
         parsed = _parse_episode_key(key)
@@ -200,26 +225,33 @@ def set_episode_status(indexer_id: int, episode_keys: list[str], new_status: int
                 logger.warning(f"Refusing to change status of {season}x{number} ({reason})")
                 refused.append({"episode": _episode_key(season, number), "reason": reason})
                 continue
+            previous_status = episode.status
+            previous_release = getattr(episode, "release_name", None)
             if episode.status in Quality.DOWNLOADED + Quality.ARCHIVED and new_status == WANTED:
                 episode.release_name = ""
             episode.status = new_status
             statement = episode.get_sql() if hasattr(episode, "get_sql") else None
+            # Commit before releasing the lock so a second request cannot write an older status later.
             if statement:
-                sql_statements.append(statement)
+                try:
+                    _save_episode_status(statement)
+                except Exception as error:
+                    episode.status = previous_status
+                    episode.release_name = previous_release
+                    write_error = error
+                    break
         updated.append(_episode_key(season, number))
         trakt_pairs.append((season, number))
         if new_status in (WANTED, FAILED):
             segments.setdefault(season, []).append(episode)
 
-    if sql_statements:
-        from sickchill import db
-
-        db.DBConnection().mass_action(sql_statements)
-
-    _queue_changed(show, new_status, segments)
+    search_queued = _queue_changed(show, new_status, segments)
     _sync_trakt(show, new_status, trakt_pairs)
+    if write_error is not None:
+        raise write_error
 
     detail = show_detail(indexer_id)
     detail["updated"] = updated
     detail["refused"] = refused
+    detail["search_queued"] = search_queued
     return detail

@@ -3,811 +3,1273 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
 %%#}
 {% extends "layouts/config.html" %}
 
-
-
 {% block scripts %}{{ ensure("config_providers.html") }}
-    <script type="text/javascript" src="{{ out("config_providers.html", "static_url('js/configProviders.js')", [], False) }}"></script>
-    <script type="text/javascript">
+<script src="{{ out("config_providers.html", "static_url('js/configProviders.js')", [], False) }}"></script>
+<script>
         $(document).ready(function() {
             initConfigComponentTabs();
             $('#config-components').on( "tabsactivate", function( event, ui ){
                 if(ui.newPanel.selector === '#provider-options') {
                 }
             });
-{% if py("config_providers.html", "settings.USE_NZBS") %}{% for provider in py("config_providers.html", "settings.newznab_provider_list") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}                    $(this).addProvider('{{ out("config_providers.html", "provider.get_id()", [], False) }}', '{{ out("config_providers.html", "provider.name", [], False) }}', '{{ out("config_providers.html", "provider.url", [], False) }}', '{{ out("config_providers.html", "provider.key", [], False) }}', '{{ out("config_providers.html", "provider.categories", [], False) }}', {{ out("config_providers.html", "int(provider.default)", [], False) }});
-{{ pop_frame() }}{% endfor %}{% endif %}{% if py("config_providers.html", "settings.USE_TORRENTS") %}{% for provider in py("config_providers.html", "settings.torrent_rss_provider_list") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}                    $(this).addTorrentRssProvider('{{ out("config_providers.html", "provider.get_id()", [], False) }}', '{{ out("config_providers.html", "provider.name", [], False) }}', '{{ out("config_providers.html", "provider.url", [], False) }}', '{{ out("config_providers.html", "provider.cookies", [], False) }}', '{{ out("config_providers.html", "provider.titleTAG", [], False) }}');
+{% if py("config_providers.html", "settings.USE_NZBS") %}{% for provider in py("config_providers.html", "settings.newznab_provider_list") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}                    $(this).addProvider({{ out("config_providers.html", "script_json(provider.get_id())", [], False) }}, {{ out("config_providers.html", "script_json(provider.name)", [], False) }}, {{ out("config_providers.html", "script_json(provider.url)", [], False) }}, {{ out("config_providers.html", "script_json(provider.key)", [], False) }}, {{ out("config_providers.html", "script_json(provider.categories)", [], False) }}, {{ out("config_providers.html", "script_json(int(provider.default))", [], False) }});
+{{ pop_frame() }}{% endfor %}{% endif %}{% if py("config_providers.html", "settings.USE_TORRENTS") %}{% for provider in py("config_providers.html", "settings.torrent_rss_provider_list") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}                    $(this).addTorrentRssProvider({{ out("config_providers.html", "script_json(provider.get_id())", [], False) }}, {{ out("config_providers.html", "script_json(provider.name)", [], False) }}, {{ out("config_providers.html", "script_json(provider.url)", [], False) }}, {{ out("config_providers.html", "script_json(provider.cookies)", [], False) }}, {{ out("config_providers.html", "script_json(provider.titleTAG)", [], False) }});
 {{ pop_frame() }}{% endfor %}{% endif %}        });
-    </script>
+</script>
 {% endblock %}
 
 {% block tabs %}{{ ensure("config_providers.html") }}
-    <li><a href="#provider-priorities">{{ out("config_providers.html", "_('Provider Priorities')", [], False) }}</a></li>
-    <li><a href="#provider-options">{{ out("config_providers.html", "_('Provider Options')", [], False) }}</a></li>
+<li><a href="#provider-priorities">{{ out("config_providers.html", "_('Provider Priorities')", [], False) }}</a></li>
+<li><a href="#provider-options">{{ out("config_providers.html", "_('Provider Options')", [], False) }}</a></li>
 
-{% if py("config_providers.html", "settings.USE_NZBS") %}        <li><a href="#custom-newznab">{{ out("config_providers.html", "_('Configure Custom Newznab Providers')", [], False) }}</a></li>
+{% if py("config_providers.html", "settings.USE_NZBS") %}
+<li><a href="#custom-newznab">{{ out("config_providers.html", "_('Configure Custom Newznab Providers')", [], False) }}</a></li>
 {% endif %}
-{% if py("config_providers.html", "settings.USE_TORRENTS") %}        <li><a href="#custom-torrent">{{ out("config_providers.html", "_('Configure Custom Torrent Providers')", [], False) }}</a></li>
+{% if py("config_providers.html", "settings.USE_TORRENTS") %}
+<li><a href="#custom-torrent">{{ out("config_providers.html", "_('Configure Custom Torrent Providers')", [], False) }}</a></li>
 {% endif %}{% endblock %}
 
 {% block pages %}{{ ensure("config_providers.html") }}
-    <form id="configForm" action="saveProviders" method="post">
+<form
+    id="configForm"
+    action="saveProviders"
+    method="post"
+>
 
-        <div id="provider-priorities" class="component-group">
-            <div class="row">
-                <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
-                    <div class="component-group-desc">
-                        <h3>{{ out("config_providers.html", "_('Provider Priorities')", [], False) }}</h3>
-                        <p>{{ out("config_providers.html", "_('Check off and drag the providers into the order you want them to be used.')", [], False) }}</p>
-                        <p>{{ out("config_providers.html", "_('At least one provider is required but two are recommended.')", [], False) }}</p>
+    <div id="provider-priorities" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <div class="component-group-desc">
+                    <h3>{{ out("config_providers.html", "_('Provider Priorities')", [], False) }}</h3>
+                    <p>{{ out("config_providers.html", "_('Check off and drag the providers into the order you want them to be used.')", [], False) }}</p>
+                    <p>{{ out("config_providers.html", "_('At least one provider is required but two are recommended.')", [], False) }}</p>
 
-{% if py("config_providers.html", "not settings.USE_NZBS or not settings.USE_TORRENTS") %}                            <blockquote style="margin: 20px 0;">NZB/{{ out("config_providers.html", "_('Torrent and NZB providers can be toggled in ')", [], False) }}
-                                <b><a class="primary" href="/config/search">Search Settings</a></b></blockquote>
-{% else %}                            <br>
-{% endif %}
-{% if py("config_providers.html", "settings.USE_TORRENTS") %}                            <p class="note"><em>{{ out("config_providers.html", "_('Jackett-SC is a torrent provider: enable it in this list, then configure URL/API key under Provider Options. Torrent Search must be on in Search Settings — NZB search is not required.')", [], False) }}</em></p>
-{% else %}                            <p class="note"><em>{{ out("config_providers.html", "_('To use the built-in Jackett-SC provider, enable Torrent Search in Search Settings. Jackett-SC does not appear here when only NZB search is enabled.')", [], False) }}</em></p>
-{% endif %}
-                        <div>
-                            <p class="note"><span class="red-text">*</span> {{ out("config_providers.html", "_('Provider does not support backlog or manual searches')", [], False) }}</p>
-                            <p class="note"><span class="red-text">!</span> {{ out("config_providers.html", "_('Provider does not support daily rss searches')", [], False) }}</p>
-                        </div>
+                    {% if py("config_providers.html", "not settings.USE_NZBS or not settings.USE_TORRENTS") %}
+                    <blockquote style="margin: 20px 0;">NZB/{{ out("config_providers.html", "_('Torrent and NZB providers can be toggled in ')", [], False) }}
+                        <b><a class="primary" href="/config/search">Search Settings</a></b></blockquote>
+                    {% else %} <br>
+                    {% endif %}
+                    {% if py("config_providers.html", "settings.USE_TORRENTS") %}
+                    <p class="note"><em>{{ out("config_providers.html", "_('Jackett-SC is a torrent provider: enable it in this list, then configure URL/API key under Provider Options. Torrent Search must be on in Search Settings — NZB search is not required.')", [], False) }}</em></p>
+                    {% else %}
+                    <p class="note"><em>{{ out("config_providers.html", "_('To use the built-in Jackett-SC provider, enable Torrent Search in Search Settings. Jackett-SC does not appear here when only NZB search is enabled.')", [], False) }}</em></p>
+                    {% endif %}
+                    <div>
+                        <p class="note"><span class="red-text">*</span> {{ out("config_providers.html", "_('Provider does not support backlog or manual searches')", [], False) }}</p>
+                        <p class="note"><span class="red-text">!</span> {{ out("config_providers.html", "_('Provider does not support daily rss searches')", [], False) }}</p>
                     </div>
-                </div>
-                <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
-                    <fieldset class="component-group-list">
-                        <ul id="provider_order_list">
-{% for provider in py("config_providers.html", "providers.sorted_provider_list(only_enabled=True)") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}                                {{ exec_py("config_providers.html", "\nif hasattr(provider, 'custom_url'):\n    provider_url = provider.custom_url or provider.url\nelse:\n    provider_url = provider.url\n") }}
-                                <li class="ui-state-default {{ out("config_providers.html", "('nzb-provider', 'torrent-provider')[provider.provider_type == GenericProvider.TORRENT]", [], False) }}" id="{{ out("config_providers.html", "provider.get_id()", [], False) }}">
-                                    <input type="checkbox" id="enable_{{ out("config_providers.html", "provider.get_id()", [], False) }}" name="enable_{{ out("config_providers.html", "provider.get_id()", [], False) }}" class="provider_enabler" {{ out("config_providers.html", "checked(provider.is_enabled)", [], False) }} />
-                                    <a href="{{ out("config_providers.html", "anon_url(provider_url)", [], False) }}" class="imgLink" rel="noreferrer" target="_blank">
-                                        <img src="{{ out("config_providers.html", "static_url('images/providers/' + provider.image_name())", [], False) }}" alt="{{ out("config_providers.html", "provider.name", [], False) }}" title="{{ out("config_providers.html", "provider.name", [], False) }}" width="16" height="16" style="vertical-align:middle;" />
-                                    </a>
-                                    <label for="enable_{{ out("config_providers.html", "provider.get_id()", [], False) }}" style="vertical-align:middle;">{{ out("config_providers.html", "provider.name", [], False) }}</label>
-                                    {{ out("config_providers.html", "('<span class=\"red-text\">*</span>', '')[provider.can_backlog]", [], True) }} {{ out("config_providers.html", "('<span class=\"red-text\">!</span>', '')[provider.can_daily]", [], True) }}
-                                    <span class="ui-icon ui-icon-arrowthick-2-n-s pull-right" style="vertical-align:middle;"></span>
-                                    <span class="ui-icon {{ out("config_providers.html", "('ui-icon-locked','ui-icon-unlocked')[provider.public]", [], False) }} pull-right" style="vertical-align:middle;"></span>
-                                </li>
-{{ pop_frame() }}{% endfor %}                        </ul>
-                        <input type="hidden" name="provider_order" id="provider_order" value="{{ out("config_providers.html", "\" \".join([x.get_id(':'+str(int(x.is_enabled))) for x in providers.sorted_provider_list()])", [], False) }}" />
-                        <input type="hidden" name="provider_settings_loaded" id="provider_settings_loaded" value="{{ out("config_providers.html", "\" \".join(x.get_id() for x in providers.sorted_provider_list() if getattr(x, 'enabled', False))", [], False) }}" />
-                    </fieldset>
                 </div>
             </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
+                    <ul id="provider_order_list">
+                        {% for provider in py("config_providers.html", "providers.sorted_provider_list(only_enabled=True)") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }} {{ exec_py("config_providers.html", "\nif hasattr(provider, 'custom_url'):\n    provider_url = provider.custom_url or provider.url\nelse:\n    provider_url = provider.url\n") }}
+                        <li id="{{ out("config_providers.html", "provider.get_id()", [], False) }}" class="ui-state-default {{ out("config_providers.html", "('nzb-provider', 'torrent-provider')[provider.provider_type == GenericProvider.TORRENT]", [], False) }}">
+                            <input
+                                id="enable_{{ out("config_providers.html", "provider.get_id()", [], False) }}"
+                                type="checkbox"
+                                class="provider_enabler"
+                                name="enable_{{ out("config_providers.html", "provider.get_id()", [], False) }}"
+                                {{ out("config_providers.html", "checked(provider.is_enabled)", [], False) }}
+                            >
+                            <a
+                                class="imgLink"
+                                href="{{ out("config_providers.html", "anon_url(provider_url)", [], False) }}"
+                                rel="noreferrer"
+                                target="_blank"
+                            >
+                                <img
+                                    style="vertical-align:middle;"
+                                    alt="{{ out("config_providers.html", "provider.name", [], False) }}"
+                                    height="16"
+                                    src="{{ out("config_providers.html", "static_url('images/providers/' + provider.image_name())", [], False) }}"
+                                    title="{{ out("config_providers.html", "provider.name", [], False) }}"
+                                    width="16"
+                                >
+                            </a>
+                            <label style="vertical-align:middle;" for="enable_{{ out("config_providers.html", "provider.get_id()", [], False) }}">{{ out("config_providers.html", "provider.name", [], False) }}</label>
+                            {{ out("config_providers.html", "('<span class=\"red-text\">*</span>', '')[provider.can_backlog]", [], True) }} {{ out("config_providers.html", "('<span class=\"red-text\">!</span>', '')[provider.can_daily]", [], True) }}
+                            <span class="ui-icon ui-icon-arrowthick-2-n-s pull-right" style="vertical-align:middle;"></span>
+                            <span class="ui-icon {{ out("config_providers.html", "('ui-icon-locked','ui-icon-unlocked')[provider.public]", [], False) }} pull-right" style="vertical-align:middle;"></span>
+                        </li>
+                        {{ pop_frame() }}{% endfor %}
+                    </ul>
+                    <input
+                        id="provider_order"
+                        type="hidden"
+                        name="provider_order"
+                        value="{{ out("config_providers.html", "\" \".join([x.get_id(':'+str(int(x.is_enabled))) for x in providers.sorted_provider_list()])", [], False) }}"
+                    >
+                    <input
+                        id="provider_settings_loaded"
+                        type="hidden"
+                        name="provider_settings_loaded"
+                        value="{{ out("config_providers.html", "\" \".join(x.get_id() for x in providers.sorted_provider_list() if getattr(x, 'enabled', False))", [], False) }}"
+                    >
+                </fieldset>
+            </div>
         </div>
+    </div>
 
-        <div id="provider-options" class="component-group">
-            <div class="row">
-                <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
-                    <div class="component-group-desc">
-                        <h3>{{ out("config_providers.html", "_('Provider Options')", [], False) }}</h3>
-                        <p>{{ out("config_providers.html", "_('Configure individual provider settings here.')", [], False) }}</p>
-                        <p>{{ out("config_providers.html", "_('Check with provider\\'s website on how to obtain an API key if needed.')", [], False) }}</p>
-                    </div>
+    <div id="provider-options" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <div class="component-group-desc">
+                    <h3>{{ out("config_providers.html", "_('Provider Options')", [], False) }}</h3>
+                    <p>{{ out("config_providers.html", "_('Configure individual provider settings here.')", [], False) }}</p>
+                    <p>{{ out("config_providers.html", "_('Check with provider\\'s website on how to obtain an API key if needed.')", [], False) }}</p>
                 </div>
-                <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
 
-                    <fieldset class="component-group-list">
+                <fieldset class="component-group-list">
 
+                    <div class="field-pair row">
+
+                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                            <label class="component-title">{{ out("config_providers.html", "_('Configure provider')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                            {{ exec_py("config_providers.html", "\nprovider_config_list = providers.sorted_provider_list(only_enabled = True)\n") }}
+                            {% if py("config_providers.html", "any(provider.is_enabled for provider in provider_config_list)") %}
+                            <select id="editAProvider" class="form-control input-sm input250">
+                                {% for cur_provider in py("config_providers.html", "(provider for provider in provider_config_list if provider.is_enabled)") %}{{ push_frame() }}{{ loop_bind(loop, cur_provider=cur_provider) }}
+                                <option value="{{ out("config_providers.html", "cur_provider.get_id()", [], False) }}">{{ out("config_providers.html", "cur_provider.name", [], False) }}</option>
+                                {{ pop_frame() }}{% endfor %}
+                            </select>
+                            {% else %}
+                            <label>{{ out("config_providers.html", "_('No providers available to configure. You must enable either torrent or newznab first to enable providers.')", [], False) }}</label>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- start div for editing providers //-->
+                    {% for provider in py("config_providers.html", "settings.newznab_provider_list") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}
+                    <div id="{{ out("config_providers.html", "provider.get_id(\"Div\")", [], False) }}" class="providerDiv">
+                        {% if py("config_providers.html", "provider.default and provider.needs_auth") %}
                         <div class="field-pair row">
-
                             <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                <label class="component-title">{{ out("config_providers.html", "_('Configure provider')", [], False) }}</label>
+                                <label class="component-title">{{ out("config_providers.html", "_('URL')", [], False) }}</label>
                             </div>
                             <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                {{ exec_py("config_providers.html", "\nprovider_config_list = providers.sorted_provider_list(only_enabled = True)\n") }}
-{% if py("config_providers.html", "any(provider.is_enabled for provider in provider_config_list)") %}                                    <select id="editAProvider" class="form-control input-sm input250">
-{% for cur_provider in py("config_providers.html", "(provider for provider in provider_config_list if provider.is_enabled)") %}{{ push_frame() }}{{ loop_bind(loop, cur_provider=cur_provider) }}                                            <option value="{{ out("config_providers.html", "cur_provider.get_id()", [], False) }}">{{ out("config_providers.html", "cur_provider.name", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                                    </select>
-{% else %}                                    <label>{{ out("config_providers.html", "_('No providers available to configure. You must enable either torrent or newznab first to enable providers.')", [], False) }}</label>
-{% endif %}                            </div>
+                                <input
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    disabled
+                                    value="{{ out("config_providers.html", "provider.url", [], False) }}"
+                                >
+                            </div>
                         </div>
 
-
-                        <!-- start div for editing providers //-->
-{% for provider in py("config_providers.html", "settings.newznab_provider_list") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}                            <div class="providerDiv" id="{{ out("config_providers.html", "provider.get_id(\"Div\")", [], False) }}">
-{% if py("config_providers.html", "provider.default and provider.needs_auth") %}
-                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('URL')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" value="{{ out("config_providers.html", "provider.url", [], False) }}" class="form-control input-sm input350" disabled autocapitalize="off" />
-                                        </div>
-                                    </div>
-
-                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('API key')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" value="{{ out("config_providers.html", "provider.key", [], False) }}" newznab_name="{{ out("config_providers.html", "provider.get_id(\"_hash\")", [], False) }}" class="newznab_key form-control input-sm input350" autocapitalize="off" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'enable_daily')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Enable daily searches')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}" {{ out("config_providers.html", "checked(provider.daily_enabled)", [], False) }} {{ out("config_providers.html", "disabled(provider.can_daily)", [], False) }} />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform daily searches.')", [], False) }}</label>
-{% if py("config_providers.html", "not provider.can_daily") %}                                              <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Daily search is currently not working on this provider')", [], False) }}</span></p>
-{% endif %}                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'enable_backlog')") %}                                     <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Enable backlog searches')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}" {{ out("config_providers.html", "checked(provider.backlog_enabled)", [], False) }} {{ out("config_providers.html", "disabled(provider.can_backlog)", [], False) }} />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform backlog searches.')", [], False) }}</label>
-{% if py("config_providers.html", "not provider.can_backlog") %}                                              <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Backlog search is currently not working on this provider')", [], False) }}</span></p>
-{% endif %}                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'search_mode')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Season search mode')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <label>{{ out("config_providers.html", "_('when searching for complete seasons you can choose to have it look for season packs only, or choose to have it build a complete season from just single episodes.')", [], False) }}</label>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <input type="radio" name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}" value="season" {{ out("config_providers.html", "checked(provider.search_mode==\"season\")", [], False) }}/>
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}">{{ out("config_providers.html", "_('season packs only.')", [], False) }}</label>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <input type="radio" name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}" value="episode" {{ out("config_providers.html", "checked(provider.search_mode==\"episode\")", [], False) }}/>
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_eponly\")", [], False) }}">{{ out("config_providers.html", "_('episodes only.')", [], False) }}</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'search_fallback')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Enable fallback')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}" {{ out("config_providers.html", "checked(provider.search_fallback_enabled)", [], False) }}/>
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}">
-                                                {{ out("config_providers.html", "_('when searching for a complete season depending on search mode you may return no results, this helps by restarting the search using the opposite search mode.')", [], False) }}
-                                            </label>
-                                        </div>
-                                    </div>
-{% endif %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('API key')", [], False) }}</label>
                             </div>
-{{ pop_frame() }}{% endfor %}
-{% for provider in py("config_providers.html", "[provider for provider in providers.sorted_provider_list() if provider.provider_type == GenericProvider.NZB and provider not in settings.newznab_provider_list]") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}                            <div class="providerDiv" id="{{ out("config_providers.html", "provider.get_id(\"Div\")", [], False) }}">
-{% if py("config_providers.html", "hasattr(provider, 'username')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Username')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_username\")", [], False) }}" value="{{ out("config_providers.html", "provider.username", [], False) }}" class="form-control input-sm input350" autocapitalize="off" autocomplete="no" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'api_key')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('API key')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_api_key\")", [], False) }}" value="{{ out("config_providers.html", "provider.api_key", [], False) }}" class="form-control input-sm input350" autocapitalize="off" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'enable_daily')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Enable daily searches')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}" {{ out("config_providers.html", "checked(provider.daily_enabled)", [], False) }} {{ out("config_providers.html", "disabled(provider.can_daily)", [], False) }} />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform daily searches.')", [], False) }}</label>
-{% if py("config_providers.html", "not provider.can_daily") %}                                              <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Daily search is currently not working on this provider')", [], False) }}</span></p>
-{% endif %}                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'enable_backlog')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Enable backlog searches')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}" {{ out("config_providers.html", "checked(provider.backlog_enabled)", [], False) }} {{ out("config_providers.html", "disabled(provider.can_backlog)", [], False) }} />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform backlog searches.')", [], False) }}</label>
-{% if py("config_providers.html", "not provider.can_backlog") %}                                              <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Backlog search is currently not working on this provider')", [], False) }}</span></p>
-{% endif %}                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'search_mode')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Season search mode')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <label>{{ out("config_providers.html", "_('when searching for complete seasons you can choose to have it look for season packs only, or choose to have it build a complete season from just single episodes.')", [], False) }}</label>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <input type="radio" name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}" value="season" {{ out("config_providers.html", "checked(provider.search_mode==\"season\")", [], False) }}/>
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}">season packs only.</label>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <input type="radio" name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}" value="episode" {{ out("config_providers.html", "checked(provider.search_mode==\"episode\")", [], False) }}/>
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_eponly\")", [], False) }}">episodes only.</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'search_fallback')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Enable fallback')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}" {{ out("config_providers.html", "checked(provider.search_fallback_enabled)", [], False) }}/>
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}">
-                                                {{ out("config_providers.html", "_('when searching for a complete season depending on search mode you may return no results, this helps by restarting the search using the opposite search mode.')", [], False) }}
-                                            </label>
-                                        </div>
-                                    </div>
-{% endif %}
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="text"
+                                    class="newznab_key form-control input-sm input350"
+                                    autocapitalize="off"
+                                    newznab_name="{{ out("config_providers.html", "provider.get_id(\"_hash\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.key", [], False) }}"
+                                >
                             </div>
-{{ pop_frame() }}{% endfor %}
-{% for provider in py("config_providers.html", "[provider for provider in providers.sorted_provider_list() if provider.provider_type == GenericProvider.TORRENT]") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}                            <div class="providerDiv" id="{{ out("config_providers.html", "provider.get_id(\"Div\")", [], False) }}">
-
-{% if py("config_providers.html", "hasattr(provider, 'custom_url')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-{% if py("config_providers.html", "provider.get_id() == 'jackett_sc'") %}                                                <label class="component-title">{{ out("config_providers.html", "_('Site URL')", [], False) }}</label>
-{% else %}                                                <label class="component-title">{{ out("config_providers.html", "_('Custom URL')", [], False) }}</label>
-{% endif %}                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_custom_url\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_custom_url\")", [], False) }}" value="{{ out("config_providers.html", "provider.custom_url", ["h"], False) }}" class="form-control input-sm input350" autocapitalize="off" />
-{% if py("config_providers.html", "provider.get_id() == 'jackett_sc'") %}                                                <label for="{{ out("config_providers.html", "provider.get_id(\"_custom_url\")", [], False) }}">{{ out("config_providers.html", "_('Jackett site URL (protocol and port). Default: http://127.0.0.1:9117 — or paste a full Torznab feed URL.')", [], False) }}</label>
-{% else %}                                                <label for="{{ out("config_providers.html", "provider.get_id(\"_custom_url\")", [], False) }}">{{ out("config_providers.html", "_('the URL should include the protocol (and port if applicable).  Examples:  http://192.168.1.4/ or http://localhost:3000/')", [], False) }}</label>
-{% endif %}                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'indexer')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Jackett indexer')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_indexer\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_indexer\")", [], False) }}" value="{{ out("config_providers.html", "provider.indexer", ["h"], False) }}" class="form-control input-sm input150" autocapitalize="off" />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_indexer\")", [], False) }}">{{ out("config_providers.html", "_('Use \"all\" to search every configured Jackett indexer, or a single Jackett indexer id.')", [], False) }}</label>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'api_key')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Api key')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_api_key\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_api_key\")", [], False) }}" value="{{ out("config_providers.html", "provider.api_key", ["h"], False) }}" class="form-control input-sm input350" autocapitalize="off" />
-{% if py("config_providers.html", "provider.get_id() == 'jackett_sc'") %}                                                <label for="{{ out("config_providers.html", "provider.get_id(\"_api_key\")", [], False) }}">{{ out("config_providers.html", "_('Copy the API key from the Jackett Dashboard (default: http://127.0.0.1:9117/UI/Dashboard). It is shown on that page — replace the pre-filled value if your Jackett key differs.')", [], False) }}</label>
-{% endif %}                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'categories') and provider.get_id() == 'jackett_sc'") %}                                    <div class="field-pair row" id="jackettcapdiv">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Jackett search categories')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="hidden" name="{{ out("config_providers.html", "provider.get_id(\"_categories\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_categories\")", [], False) }}" value="{{ out("config_providers.html", "provider.categories", ["h"], False) }}" />
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <select id="jackett_cap" multiple="multiple" style="min-width:12em; min-height:8em;" title="{{ out("config_providers.html", "_('Available categories')", [], False) }}"></select>
-                                                    <select id="jackett_cat" multiple="multiple" style="min-width:12em; min-height:8em;" title="{{ out("config_providers.html", "_('Selected categories')", [], False) }}"></select>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <label><b>{{ out("config_providers.html", "_('Select TV categories on the left, then click Update Categories. Don\\'t forget to save the form.')", [], False) }}</b></label>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <input class="btn" type="button" id="jackett_cat_fetch" value="{{ out("config_providers.html", "_('Fetch Categories')", [], False) }}" />
-                                                    <input class="btn" type="button" id="jackett_cat_update" value="{{ out("config_providers.html", "_('Update Categories')", [], False) }}" />
-                                                    <span class="updating_jackett_categories"></span>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_categories\")", [], False) }}">{{ out("config_providers.html", "_('Saved category ids')", [], False) }}: <code id="jackett_categories_display">{{ out("config_providers.html", "provider.categories", ["h"], False) }}</code></label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'digest')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Digest')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_digest\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_digest\")", [], False) }}" value="{{ out("config_providers.html", "provider.digest", [], False) }}" class="form-control input-sm input350" autocapitalize="off" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'hash')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Hash')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_hash\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_hash\")", [], False) }}" value="{{ out("config_providers.html", "provider.hash", [], False) }}" class="form-control input-sm input350" autocapitalize="off" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'username')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Username')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_username\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_username\")", [], False) }}" value="{{ out("config_providers.html", "provider.username", [], False) }}" class="form-control input-sm input350" autocapitalize="off" autocomplete="no" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'password')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Password')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="password" name="{{ out("config_providers.html", "provider.get_id(\"_password\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_password\")", [], False) }}" value="{{ out("config_providers.html", "provider.password", ["hide"], False) }}" class="form-control input-sm input350" autocomplete="no" autocapitalize="off" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'passkey')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Passkey')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_passkey\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_passkey\")", [], False) }}" value="{{ out("config_providers.html", "provider.passkey", ["hide"], False) }}" class="form-control input-sm input350" autocapitalize="off" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "provider.enable_cookies") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Cookies')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <input type="text" name="{{ out("config_providers.html", "provider.get_id(\"_cookies\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_cookies\")", [], False) }}" value="{{ out("config_providers.html", "provider.cookies", [], False) }}" class="form-control input-sm input350" autocapitalize="off" autocomplete="no" />
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_cookies\")", [], False) }}">
-                                                        {{ out("config_providers.html", "_('example: uid=1234;pass=567845439634987<br>' +\n                                                        'note: uid and pass are not your username/password.<br>' +\n                                                        'use DevTools or Firebug to get these values after logging in on your browser.')", [], True) }}
-                                                    </label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'pin')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Pin')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="password" name="{{ out("config_providers.html", "provider.get_id(\"_pin\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_pin\")", [], False) }}" value="{{ out("config_providers.html", "provider.pin", ["hide"], False) }}" class="form-control input-sm input100" autocomplete="no" autocapitalize="off" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'ratio')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title" id="{{ out("config_providers.html", "provider.get_id(\"_ratio_desc\")", [], False) }}">{{ out("config_providers.html", "_('Seed ratio')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <input type="number" min="-1" step="0.1" name="{{ out("config_providers.html", "provider.get_id(\"_ratio\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_ratio\")", [], False) }}" value="{{ out("config_providers.html", "provider.ratio or 0", [], False) }}" class="form-control input-sm input75" />
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_ratio\")", [], False) }}">{{ out("config_providers.html", "_('stop transfer when ratio is reached<br>(-1 SickChill default to seed forever, or leave blank for downloader default)')", [], True) }}</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'minseed')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title" id="{{ out("config_providers.html", "provider.get_id(\"_minseed_desc\")", [], False) }}">{{ out("config_providers.html", "_('Minimum seeders')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="number" min="0" step="1" name="{{ out("config_providers.html", "provider.get_id(\"_minseed\")", [], False) }}" value="{{ out("config_providers.html", "provider.minseed", [], False) }}" class="form-control input-sm input75" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'minleech')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title" id="{{ out("config_providers.html", "provider.get_id(\"_minleech_desc\")", [], False) }}">{{ out("config_providers.html", "_('Minimum leechers')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="number" min="0" step="1" name="{{ out("config_providers.html", "provider.get_id(\"_minleech\")", [], False) }}" value="{{ out("config_providers.html", "provider.minleech", [], False) }}" class="form-control input-sm input75" />
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'confirmed')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Confirmed download')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_confirmed\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_confirmed\")", [], False) }}" {{ out("config_providers.html", "checked(provider.confirmed)", [], False) }}/>
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_confirmed\")", [], False) }}">{{ out("config_providers.html", "_('only download torrents from trusted or verified uploaders ?')", [], False) }}</label>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'ranked')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Ranked torrents')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_ranked\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_ranked\")", [], False) }}" {{ out("config_providers.html", "checked(provider.ranked)", [], False) }} />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_ranked\")", [], False) }}">{{ out("config_providers.html", "_('only download ranked torrents (trusted releases)')", [], False) }}</label>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'engrelease')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('English torrents')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_engrelease\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_engrelease\")", [], False) }}" {{ out("config_providers.html", "checked(provider.engrelease)", [], False) }} />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_engrelease\")", [], False) }}">{{ out("config_providers.html", "_('only download english torrents, or torrents containing english subtitles')", [], False) }}</label>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'onlyspasearch')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('For Spanish torrents')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_onlyspasearch\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_onlyspasearch\")", [], False) }}" {{ out("config_providers.html", "checked(provider.only_spanish_search)", [], False) }} />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_onlyspasearch\")", [], False) }}">{{ out("config_providers.html", "_('ONLY search on this provider if show info is defined as \"Spanish\" (avoid provider\\'s use for VOS shows)')", [], False) }}</label>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'sorting')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Sorting results by')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <select name="{{ out("config_providers.html", "provider.get_id(\"_sorting\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_sorting\")", [], False) }}" class="form-control input-sm input200">
-{% for curAction in py("config_providers.html", "('last', 'seeders', 'leechers')") %}{{ push_frame() }}{{ loop_bind(loop, curAction=curAction) }}                                                    <option value="{{ out("config_providers.html", "curAction", [], False) }}" {{ out("config_providers.html", "selected(curAction == provider.sorting)", [], False) }}>{{ out("config_providers.html", "curAction", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                                            </select>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'freeleech')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Freeleech')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_freeleech\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_freeleech\")", [], False) }}" {{ out("config_providers.html", "checked(provider.freeleech)", [], False) }} />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_freeleech\")", [], False) }}">{{ out("config_providers.html", "_('only download <b>\"FreeLeech\"</b> torrents.')", [], True) }}</label>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'tv_category_choices')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Search categories')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            {{ exec_py("config_providers.html", "selected_tv_cats = provider.selected_tv_category_ids() if hasattr(provider, 'selected_tv_category_ids') else set() ") }}
-{% for cat_id, cat_label in py("config_providers.html", "provider.tv_category_choices") %}{{ push_frame() }}{{ loop_bind(loop, cat_id=cat_id, cat_label=cat_label) }}                                                <div>
-                                                    <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_tv_categories\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_tv_categories_\")", [], False) }}{{ out("config_providers.html", "cat_id", [], False) }}" value="{{ out("config_providers.html", "cat_id", [], False) }}" {{ out("config_providers.html", "checked(cat_id in selected_tv_cats)", [], False) }} />
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_tv_categories_\")", [], False) }}{{ out("config_providers.html", "cat_id", [], False) }}">{{ out("config_providers.html", "_(cat_label)", [], False) }}</label>
-                                                </div>
-{{ pop_frame() }}{% endfor %}                                            <p class="note">{{ out("config_providers.html", "_('These categories are used for episode search and RSS. Season packs (14) are always included for season and RSS searches.')", [], False) }}</p>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'enable_daily')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Enable daily searches')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}" {{ out("config_providers.html", "checked(provider.daily_enabled)", [], False) }} {{ out("config_providers.html", "disabled(provider.can_daily)", [], False) }} />
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform daily searches.')", [], False) }}</label>
-{% if py("config_providers.html", "not provider.can_daily") %}                                              <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Daily search is currently not working on this provider')", [], False) }}</span></p>
-{% endif %}                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'enable_backlog')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Enable backlog searches')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}" {{ out("config_providers.html", "checked(provider.backlog_enabled)", [], False) }} {{ out("config_providers.html", "disabled(provider.can_backlog)", [], False) }} />
-
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform backlog searches.')", [], False) }}</label>
-{% if py("config_providers.html", "not provider.can_backlog") %}                                              <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Backlog search is currently not working on this provider')", [], False) }}</span></p>
-{% endif %}                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'search_mode')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Season search mode')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <label>{{ out("config_providers.html", "_('when searching for complete seasons you can choose to have it look for season packs only, or choose to have it build a complete season from just single episodes.')", [], False) }}</label>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <input type="radio" name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}" value="season" {{ out("config_providers.html", "checked(provider.search_mode==\"season\")", [], False) }}/>
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}">season packs only.</label>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    <input type="radio" name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}" value="episode" {{ out("config_providers.html", "checked(provider.search_mode==\"episode\")", [], False) }}/>
-                                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_eponly\")", [], False) }}">episodes only.</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'search_fallback')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Enable fallback')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}" {{ out("config_providers.html", "checked(provider.search_fallback_enabled)", [], False) }}/>
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}">
-                                                {{ out("config_providers.html", "_('when searching for a complete season depending on search mode you may return no results, this helps by restarting the search using the opposite search mode.')", [], False) }}
-                                            </label>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'cat')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Category')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <select name="{{ out("config_providers.html", "provider.get_id(\"_cat\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_cat\")", [], False) }}" class="form-control input-sm input200">
-{% for i in py("config_providers.html", "provider.category_dict.values()") %}{{ push_frame() }}{{ loop_bind(loop, i=i) }}                                                    <option value="{{ out("config_providers.html", "i", [], False) }}" {{ out("config_providers.html", "selected(i == provider.cat)", [], False) }}>{{ out("config_providers.html", "i", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                                            </select>
-                                        </div>
-                                    </div>
-{% endif %}
-{% if py("config_providers.html", "hasattr(provider, 'subtitle')") %}                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <label class="component-title">{{ out("config_providers.html", "_('Subtitled')", [], False) }}</label>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" name="{{ out("config_providers.html", "provider.get_id(\"_subtitle\")", [], False) }}" id="{{ out("config_providers.html", "provider.get_id(\"_subtitle\")", [], False) }}" {{ out("config_providers.html", "checked(provider.subtitle)", [], False) }}/>
-                                            <label for="{{ out("config_providers.html", "provider.get_id(\"_subtitle\")", [], False) }}">{{ out("config_providers.html", "_('select torrent with Italian subtitle')", [], False) }}</label>
-                                        </div>
-                                    </div>
-{% endif %}
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'enable_daily')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Enable daily searches')", [], False) }}</label>
                             </div>
-{{ pop_frame() }}{% endfor %}
-                    </fieldset>
-                </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.daily_enabled)", [], False) }}
+                                    {{ out("config_providers.html", "disabled(provider.can_daily)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform daily searches.')", [], False) }}</label>
+                                {% if py("config_providers.html", "not provider.can_daily") %}
+                                <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Daily search is currently not working on this provider')", [], False) }}</span></p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'enable_backlog')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Enable backlog searches')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.backlog_enabled)", [], False) }}
+                                    {{ out("config_providers.html", "disabled(provider.can_backlog)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform backlog searches.')", [], False) }}</label>
+                                {% if py("config_providers.html", "not provider.can_backlog") %}
+                                <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Backlog search is currently not working on this provider')", [], False) }}</span></p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'search_mode')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Season search mode')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label>{{ out("config_providers.html", "_('when searching for complete seasons you can choose to have it look for season packs only, or choose to have it build a complete season from just single episodes.')", [], False) }}</label>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            type="radio"
+                                            name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
+                                            value="season"
+                                            {{ out("config_providers.html", "checked(provider.search_mode==\"season\")", [], False) }}
+                                        >
+                                        <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}">{{ out("config_providers.html", "_('season packs only.')", [], False) }}</label>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            type="radio"
+                                            name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
+                                            value="episode"
+                                            {{ out("config_providers.html", "checked(provider.search_mode==\"episode\")", [], False) }}
+                                        >
+                                        <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_eponly\")", [], False) }}">{{ out("config_providers.html", "_('episodes only.')", [], False) }}</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'search_fallback')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Enable fallback')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}"
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.search_fallback_enabled)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}">
+                                    {{ out("config_providers.html", "_('when searching for a complete season depending on search mode you may return no results, this helps by restarting the search using the opposite search mode.')", [], False) }}
+                                </label>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {{ pop_frame() }}{% endfor %}
+                    {% for provider in py("config_providers.html", "[provider for provider in providers.sorted_provider_list() if provider.provider_type == GenericProvider.NZB and provider not in settings.newznab_provider_list]") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}
+                    <div id="{{ out("config_providers.html", "provider.get_id(\"Div\")", [], False) }}" class="providerDiv">
+                        {% if py("config_providers.html", "hasattr(provider, 'username')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Username')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    autocomplete="no"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_username\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.username", [], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'api_key')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('API key')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_api_key\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.api_key", [], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'enable_daily')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Enable daily searches')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.daily_enabled)", [], False) }}
+                                    {{ out("config_providers.html", "disabled(provider.can_daily)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform daily searches.')", [], False) }}</label>
+                                {% if py("config_providers.html", "not provider.can_daily") %}
+                                <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Daily search is currently not working on this provider')", [], False) }}</span></p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'enable_backlog')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Enable backlog searches')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.backlog_enabled)", [], False) }}
+                                    {{ out("config_providers.html", "disabled(provider.can_backlog)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform backlog searches.')", [], False) }}</label>
+                                {% if py("config_providers.html", "not provider.can_backlog") %}
+                                <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Backlog search is currently not working on this provider')", [], False) }}</span></p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'search_mode')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Season search mode')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label>{{ out("config_providers.html", "_('when searching for complete seasons you can choose to have it look for season packs only, or choose to have it build a complete season from just single episodes.')", [], False) }}</label>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}"
+                                            type="radio"
+                                            name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
+                                            value="season"
+                                            {{ out("config_providers.html", "checked(provider.search_mode==\"season\")", [], False) }}
+                                        >
+                                        <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}">season packs only.</label>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            type="radio"
+                                            name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
+                                            value="episode"
+                                            {{ out("config_providers.html", "checked(provider.search_mode==\"episode\")", [], False) }}
+                                        >
+                                        <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_eponly\")", [], False) }}">episodes only.</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'search_fallback')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Enable fallback')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}"
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.search_fallback_enabled)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}">
+                                    {{ out("config_providers.html", "_('when searching for a complete season depending on search mode you may return no results, this helps by restarting the search using the opposite search mode.')", [], False) }}
+                                </label>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {{ pop_frame() }}{% endfor %}
+                    {% for provider in py("config_providers.html", "[provider for provider in providers.sorted_provider_list() if provider.provider_type == GenericProvider.TORRENT]") %}{{ push_frame() }}{{ loop_bind(loop, provider=provider) }}
+                    <div id="{{ out("config_providers.html", "provider.get_id(\"Div\")", [], False) }}" class="providerDiv">
+
+                        {% if py("config_providers.html", "hasattr(provider, 'custom_url')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                {% if py("config_providers.html", "provider.get_id() == 'jackett_sc'") %}
+                                <label class="component-title">{{ out("config_providers.html", "_('Site URL')", [], False) }}</label>
+                                {% else %}
+                                <label class="component-title">{{ out("config_providers.html", "_('Custom URL')", [], False) }}</label>
+                                {% endif %}
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_custom_url\")", [], False) }}"
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_custom_url\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.custom_url", ["h"], False) }}"
+                                >
+                                {% if py("config_providers.html", "provider.get_id() == 'jackett_sc'") %}
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_custom_url\")", [], False) }}">{{ out("config_providers.html", "_('Jackett site URL (protocol and port). Default: http://127.0.0.1:9117 — or paste a full Torznab feed URL.')", [], False) }}</label>
+                                {% else %}
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_custom_url\")", [], False) }}">{{ out("config_providers.html", "_('the URL should include the protocol (and port if applicable).  Examples:  http://192.168.1.4/ or http://localhost:3000/')", [], False) }}</label>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'indexer')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Jackett indexer')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_indexer\")", [], False) }}"
+                                    type="text"
+                                    class="form-control input-sm input150"
+                                    autocapitalize="off"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_indexer\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.indexer", ["h"], False) }}"
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_indexer\")", [], False) }}">{{ out("config_providers.html", "_('Use \"all\" to search every configured Jackett indexer, or a single Jackett indexer id.')", [], False) }}</label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'api_key')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Api key')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_api_key\")", [], False) }}"
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_api_key\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.api_key", ["h"], False) }}"
+                                >
+                                {% if py("config_providers.html", "provider.get_id() == 'jackett_sc'") %}
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_api_key\")", [], False) }}">{{ out("config_providers.html", "_('Copy the API key from the Jackett Dashboard (default: http://127.0.0.1:9117/UI/Dashboard). It is shown on that page — replace the pre-filled value if your Jackett key differs.')", [], False) }}</label>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'categories') and provider.get_id() == 'jackett_sc'") %}
+                        <div id="jackettcapdiv" class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Jackett search categories')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_categories\")", [], False) }}"
+                                    type="hidden"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_categories\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.categories", ["h"], False) }}"
+                                >
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <select
+                                            id="jackett_cap"
+                                            style="min-width:12em; min-height:8em;"
+                                            multiple="multiple"
+                                            title="{{ out("config_providers.html", "_('Available categories')", [], False) }}"
+                                        ></select>
+                                        <select
+                                            id="jackett_cat"
+                                            style="min-width:12em; min-height:8em;"
+                                            multiple="multiple"
+                                            title="{{ out("config_providers.html", "_('Selected categories')", [], False) }}"
+                                        ></select>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label><b>{{ out("config_providers.html", "_('Select TV categories on the left, then click Update Categories. Don\\'t forget to save the form.')", [], False) }}</b></label>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="jackett_cat_fetch"
+                                            type="button"
+                                            class="btn"
+                                            value="{{ out("config_providers.html", "_('Fetch Categories')", [], False) }}"
+                                        >
+                                        <input
+                                            id="jackett_cat_update"
+                                            type="button"
+                                            class="btn"
+                                            value="{{ out("config_providers.html", "_('Update Categories')", [], False) }}"
+                                        >
+                                        <span class="updating_jackett_categories"></span>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label for="{{ out("config_providers.html", "provider.get_id(\"_categories\")", [], False) }}">{{ out("config_providers.html", "_('Saved category ids')", [], False) }}: <code id="jackett_categories_display">{{ out("config_providers.html", "provider.categories", ["h"], False) }}</code></label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'digest')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Digest')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_digest\")", [], False) }}"
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_digest\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.digest", [], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'hash')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Hash')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_hash\")", [], False) }}"
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_hash\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.hash", [], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'username')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Username')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_username\")", [], False) }}"
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    autocomplete="no"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_username\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.username", [], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'password')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Password')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_password\")", [], False) }}"
+                                    type="password"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    autocomplete="no"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_password\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.password", ["hide"], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'passkey')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Passkey')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_passkey\")", [], False) }}"
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_passkey\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.passkey", ["hide"], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "provider.enable_cookies") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Cookies')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="{{ out("config_providers.html", "provider.get_id(\"_cookies\")", [], False) }}"
+                                            type="text"
+                                            class="form-control input-sm input350"
+                                            autocapitalize="off"
+                                            autocomplete="no"
+                                            name="{{ out("config_providers.html", "provider.get_id(\"_cookies\")", [], False) }}"
+                                            value="{{ out("config_providers.html", "provider.cookies", [], False) }}"
+                                        >
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label for="{{ out("config_providers.html", "provider.get_id(\"_cookies\")", [], False) }}">
+                                            {{ out("config_providers.html", "_('example: uid=1234;pass=567845439634987<br>' +\n                                                        'note: uid and pass are not your username/password.<br>' +\n                                                        'use DevTools or Firebug to get these values after logging in on your browser.')", [], True) }}
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'pin')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Pin')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_pin\")", [], False) }}"
+                                    type="password"
+                                    class="form-control input-sm input100"
+                                    autocapitalize="off"
+                                    autocomplete="no"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_pin\")", [], False) }}"
+                                    value="{{ out("config_providers.html", "provider.pin", ["hide"], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'ratio')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label id="{{ out("config_providers.html", "provider.get_id(\"_ratio_desc\")", [], False) }}" class="component-title">{{ out("config_providers.html", "_('Seed ratio')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="{{ out("config_providers.html", "provider.get_id(\"_ratio\")", [], False) }}"
+                                            type="number"
+                                            class="form-control input-sm input75"
+                                            min="-1"
+                                            name="{{ out("config_providers.html", "provider.get_id(\"_ratio\")", [], False) }}"
+                                            step="0.1"
+                                            value="{{ out("config_providers.html", "provider.ratio or 0", [], False) }}"
+                                        >
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label for="{{ out("config_providers.html", "provider.get_id(\"_ratio\")", [], False) }}">{{ out("config_providers.html", "_('stop transfer when ratio is reached<br>(-1 SickChill default to seed forever, or leave blank for downloader default)')", [], True) }}</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'minseed')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label id="{{ out("config_providers.html", "provider.get_id(\"_minseed_desc\")", [], False) }}" class="component-title">{{ out("config_providers.html", "_('Minimum seeders')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="number"
+                                    class="form-control input-sm input75"
+                                    min="0"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_minseed\")", [], False) }}"
+                                    step="1"
+                                    value="{{ out("config_providers.html", "provider.minseed", [], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'minleech')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label id="{{ out("config_providers.html", "provider.get_id(\"_minleech_desc\")", [], False) }}" class="component-title">{{ out("config_providers.html", "_('Minimum leechers')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="number"
+                                    class="form-control input-sm input75"
+                                    min="0"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_minleech\")", [], False) }}"
+                                    step="1"
+                                    value="{{ out("config_providers.html", "provider.minleech", [], False) }}"
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'confirmed')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Confirmed download')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_confirmed\")", [], False) }}"
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_confirmed\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.confirmed)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_confirmed\")", [], False) }}">{{ out("config_providers.html", "_('only download torrents from trusted or verified uploaders ?')", [], False) }}</label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'ranked')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Ranked torrents')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_ranked\")", [], False) }}"
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_ranked\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.ranked)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_ranked\")", [], False) }}">{{ out("config_providers.html", "_('only download ranked torrents (trusted releases)')", [], False) }}</label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'engrelease')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('English torrents')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_engrelease\")", [], False) }}"
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_engrelease\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.engrelease)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_engrelease\")", [], False) }}">{{ out("config_providers.html", "_('only download english torrents, or torrents containing english subtitles')", [], False) }}</label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'onlyspasearch')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('For Spanish torrents')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_onlyspasearch\")", [], False) }}"
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_onlyspasearch\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.only_spanish_search)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_onlyspasearch\")", [], False) }}">{{ out("config_providers.html", "_('ONLY search on this provider if show info is defined as \"Spanish\" (avoid provider\\'s use for VOS shows)')", [], False) }}</label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'sorting')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Sorting results by')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <select
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_sorting\")", [], False) }}"
+                                    class="form-control input-sm input200"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_sorting\")", [], False) }}"
+                                >
+                                    {% for curAction in py("config_providers.html", "('last', 'seeders', 'leechers')") %}{{ push_frame() }}{{ loop_bind(loop, curAction=curAction) }}
+                                    <option value="{{ out("config_providers.html", "curAction", [], False) }}" {{ out("config_providers.html", "selected(curAction == provider.sorting)", [], False) }}>{{ out("config_providers.html", "curAction", [], False) }}</option>
+                                    {{ pop_frame() }}{% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'freeleech')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Freeleech')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_freeleech\")", [], False) }}"
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_freeleech\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.freeleech)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_freeleech\")", [], False) }}">{{ out("config_providers.html", "_('only download <b>\"FreeLeech\"</b> torrents.')", [], True) }}</label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'tv_category_choices')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Search categories')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                {{ exec_py("config_providers.html", "selected_tv_cats = provider.selected_tv_category_ids() if hasattr(provider, 'selected_tv_category_ids') else set() ") }}
+                                {% for cat_id, cat_label in py("config_providers.html", "provider.tv_category_choices") %}{{ push_frame() }}{{ loop_bind(loop, cat_id=cat_id, cat_label=cat_label) }}
+                                <div>
+                                    <input
+                                        id="{{ out("config_providers.html", "provider.get_id(\"_tv_categories_\")", [], False) }}{{ out("config_providers.html", "cat_id", [], False) }}"
+                                        type="checkbox"
+                                        name="{{ out("config_providers.html", "provider.get_id(\"_tv_categories\")", [], False) }}"
+                                        value="{{ out("config_providers.html", "cat_id", [], False) }}"
+                                        {{ out("config_providers.html", "checked(cat_id in selected_tv_cats)", [], False) }}
+                                    >
+                                    <label for="{{ out("config_providers.html", "provider.get_id(\"_tv_categories_\")", [], False) }}{{ out("config_providers.html", "cat_id", [], False) }}">{{ out("config_providers.html", "_(cat_label)", [], False) }}</label>
+                                </div>
+                                {{ pop_frame() }}{% endfor %}
+                                <p class="note">{{ out("config_providers.html", "_('These categories are used for episode search and RSS. Season packs (14) are always included for season and RSS searches.')", [], False) }}</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'enable_daily')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Enable daily searches')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.daily_enabled)", [], False) }}
+                                    {{ out("config_providers.html", "disabled(provider.can_daily)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform daily searches.')", [], False) }}</label>
+                                {% if py("config_providers.html", "not provider.can_daily") %}
+                                <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Daily search is currently not working on this provider')", [], False) }}</span></p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'enable_backlog')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Enable backlog searches')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.backlog_enabled)", [], False) }}
+                                    {{ out("config_providers.html", "disabled(provider.can_backlog)", [], False) }}
+                                >
+
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}">{{ out("config_providers.html", "_('enable provider to perform backlog searches.')", [], False) }}</label>
+                                {% if py("config_providers.html", "not provider.can_backlog") %}
+                                <p class="note"><span class="red-text">{{ out("config_providers.html", "_('Backlog search is currently not working on this provider')", [], False) }}</span></p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'search_mode')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Season search mode')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label>{{ out("config_providers.html", "_('when searching for complete seasons you can choose to have it look for season packs only, or choose to have it build a complete season from just single episodes.')", [], False) }}</label>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            type="radio"
+                                            name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
+                                            value="season"
+                                            {{ out("config_providers.html", "checked(provider.search_mode==\"season\")", [], False) }}
+                                        >
+                                        <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}">season packs only.</label>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            type="radio"
+                                            name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
+                                            value="episode"
+                                            {{ out("config_providers.html", "checked(provider.search_mode==\"episode\")", [], False) }}
+                                        >
+                                        <label for="{{ out("config_providers.html", "provider.get_id(\"_search_mode_eponly\")", [], False) }}">episodes only.</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'search_fallback')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Enable fallback')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}"
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.search_fallback_enabled)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_search_fallback\")", [], False) }}">
+                                    {{ out("config_providers.html", "_('when searching for a complete season depending on search mode you may return no results, this helps by restarting the search using the opposite search mode.')", [], False) }}
+                                </label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'cat')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Category')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <select
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_cat\")", [], False) }}"
+                                    class="form-control input-sm input200"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_cat\")", [], False) }}"
+                                >
+                                    {% for i in py("config_providers.html", "provider.category_dict.values()") %}{{ push_frame() }}{{ loop_bind(loop, i=i) }}
+                                    <option value="{{ out("config_providers.html", "i", [], False) }}" {{ out("config_providers.html", "selected(i == provider.cat)", [], False) }}>{{ out("config_providers.html", "i", [], False) }}</option>
+                                    {{ pop_frame() }}{% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if py("config_providers.html", "hasattr(provider, 'subtitle')") %}
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Subtitled')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_subtitle\")", [], False) }}"
+                                    type="checkbox"
+                                    name="{{ out("config_providers.html", "provider.get_id(\"_subtitle\")", [], False) }}"
+                                    {{ out("config_providers.html", "checked(provider.subtitle)", [], False) }}
+                                >
+                                <label for="{{ out("config_providers.html", "provider.get_id(\"_subtitle\")", [], False) }}">{{ out("config_providers.html", "_('select torrent with Italian subtitle')", [], False) }}</label>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {{ pop_frame() }}{% endfor %}
+                </fieldset>
             </div>
         </div>
+    </div>
 
-{% if py("config_providers.html", "settings.USE_NZBS") %}            <div id="custom-newznab" class="component-group">
-                <div class="row">
-                    <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
-                        <div class="component-group-desc">
-                            <h3>{{ out("config_providers.html", "_('Configure Custom<br>Newznab Providers')", [], True) }}</h3>
-                            <p>{{ out("config_providers.html", "_('Add and setup or remove custom Newznab providers.')", [], False) }}</p>
-                            <p><em>{{ out("config_providers.html", "_('Do not add Jackett/Torznab here. If you already have a Custom Newznab named Jackett (from older guides), delete or disable it and use Jackett-SC instead. Then enable Torrent Search in Search Settings, check Jackett-SC under Provider Priorities, and set URL/API key under Provider Options.')", [], False) }}</em></p>
-                        </div>
-                    </div>
-                    <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
-
-                        <fieldset class="component-group-list">
-
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <label class="component-title">{{ out("config_providers.html", "_('Select provider')", [], False) }}</label>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <input type="hidden" name="newznab_string" id="newznab_string" />
-                                    <select id="editANewznabProvider" class="form-control input-sm input200">
-                                        <option value="addNewznab">{{ out("config_providers.html", "_('-- add new provider --')", [], False) }}</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="newznabProviderDiv" id="addNewznab">
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <label class="component-title">{{ out("config_providers.html", "_('Provider name')", [], False) }}</label>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="text" id="newznab_name" class="form-control input-sm input200" autocapitalize="off" title="Provider name" />
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <label class="component-title">{{ out("config_providers.html", "_('Site URL')", [], False) }}</label>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="text" id="newznab_url" class="form-control input-sm input350" autocapitalize="off" title="Provider url" />
-                                    </div>
-                                </div>
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("config_providers.html", "_('API key')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="password" id="newznab_key" class="form-control input-sm input350" autocapitalize="off" />
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label for="newznab_key" class="component-desc">(if not required, type 0)</label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row" id="newznabcapdiv">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("config_providers.html", "_('Newznab search categories')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <select id="newznab_cap" multiple="multiple" style="min-width:12em; min-height:8em;" title="{{ out("config_providers.html", "_('Available categories')", [], False) }}"></select>
-                                                <select id="newznab_cat" multiple="multiple" style="min-width:12em; min-height:8em;" title="{{ out("config_providers.html", "_('Selected categories')", [], False) }}"></select>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label><b>{{ out("config_providers.html", "_('Select TV categories on the left, then click Update Categories. Don\\'t forget to save the form.')", [], False) }}</b></label>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input class="btn" type="button" id="newznab_cat_fetch" value="{{ out("config_providers.html", "_('Fetch Categories')", [], False) }}" disabled />
-                                                <input class="btn newznab_cat_update" type="button" id="newznab_cat_update" value="{{ out("config_providers.html", "_('Update Categories')", [], False) }}" disabled />
-                                                <span class="updating_categories"></span>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label>{{ out("config_providers.html", "_('Saved category ids')", [], False) }}: <code id="newznab_categories_display"></code></label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <div id="newznab_add_div">
-                                            <input class="btn newznab_save" type="button" id="newznab_add" value="{{ out("config_providers.html", "_('Add')", [], False) }}" />
-                                        </div>
-                                        <div id="newznab_update_div" style="display: none;">
-                                            <input class="btn btn-danger newznab_delete" type="button" id="newznab_delete" value="{{ out("config_providers.html", "_('Delete')", [], False) }}" />
-                                        </div>
-                                    </div>
-                                </div>
-
-                            </div>
-
-                        </fieldset>
-                    </div>
+    {% if py("config_providers.html", "settings.USE_NZBS") %}
+    <div id="custom-newznab" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <div class="component-group-desc">
+                    <h3>{{ out("config_providers.html", "_('Configure Custom<br>Newznab Providers')", [], True) }}</h3>
+                    <p>{{ out("config_providers.html", "_('Add and setup or remove custom Newznab providers.')", [], False) }}</p>
+                    <p><em>{{ out("config_providers.html", "_('Do not add Jackett/Torznab here. If you already have a Custom Newznab named Jackett (from older guides), delete or disable it and use Jackett-SC instead. Then enable Torrent Search in Search Settings, check Jackett-SC under Provider Priorities, and set URL/API key under Provider Options.')", [], False) }}</em></p>
                 </div>
             </div>
-{% endif %}
-{% if py("config_providers.html", "settings.USE_TORRENTS") %}            <div id="custom-torrent" class="component-group">
-                <div class="row">
-                    <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
-                        <div class="component-group-desc">
-                            <h3>{{ out("config_providers.html", "_('Configure Custom Torrent Providers')", [], False) }}</h3>
-                            <p>{{ out("config_providers.html", "_('Add and setup or remove custom RSS providers.')", [], False) }}</p>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+
+                <fieldset class="component-group-list">
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                            <label class="component-title">{{ out("config_providers.html", "_('Select provider')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                            <input
+                                id="newznab_string"
+                                type="hidden"
+                                name="newznab_string"
+                            >
+                            <select id="editANewznabProvider" class="form-control input-sm input200">
+                                <option value="addNewznab">{{ out("config_providers.html", "_('-- add new provider --')", [], False) }}</option>
+                            </select>
                         </div>
                     </div>
-                    <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
 
-                        <fieldset class="component-group-list">
+                    <div id="addNewznab" class="newznabProviderDiv">
 
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <label class="component-title">{{ out("config_providers.html", "_('Select provider')", [], False) }}</label>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <input type="hidden" name="torrent_rss_string" id="torrent_rss_string" />
-                                    <select id="editATorrentRssProvider" class="form-control input-sm input200">
-                                        <option value="addTorrentRss">{{ out("config_providers.html", "_('-- add new provider --')", [], False) }}</option>
-                                    </select>
-                                </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Provider name')", [], False) }}</label>
                             </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="newznab_name"
+                                    type="text"
+                                    class="form-control input-sm input200"
+                                    autocapitalize="off"
+                                    title="Provider name"
+                                >
+                            </div>
+                        </div>
 
-                            <div class="torrentRssProviderDiv" id="addTorrentRss">
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <label class="component-title">{{ out("config_providers.html", "_('Provider name')", [], False) }}</label>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="text" id="torrentrss_name" class="form-control input-sm input200" autocapitalize="off" />
-                                    </div>
-                                </div>
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <label class="component-title">{{ out("config_providers.html", "_('RSS URL')", [], False) }}</label>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="text" id="torrentrss_url" class="form-control input-sm input350" autocapitalize="off" />
-                                    </div>
-                                </div>
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <label class="component-title">{{ out("config_providers.html", "_('Cookies')", [], False) }}</label>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="text" id="torrentrss_cookies" class="form-control input-sm input350" autocapitalize="off" />
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label>eg. uid=xx;pass=yy</label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <label class="component-title">{{ out("config_providers.html", "_('Search element')", [], False) }}</label>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="text" id="torrentrss_titleTAG" class="form-control input-sm input200" value="title" autocapitalize="off" />
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <span class="component-desc">{{ out("config_providers.html", "_('eg: title')", [], False) }}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Site URL')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="newznab_url"
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                    title="Provider url"
+                                >
+                            </div>
+                        </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_providers.html", "_('API key')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <div id="torrentrss_add_div">
-                                            <input type="button" class="btn torrentrss_save" id="torrentrss_add" value="{{ out("config_providers.html", "_('Add')", [], False) }}" />
-                                        </div>
-                                        <div id="torrentrss_update_div" style="display: none;">
-                                            <input type="button" class="btn btn-danger torrentrss_delete" id="torrentrss_delete" value="{{ out("config_providers.html", "_('Delete')", [], False) }}" />
-                                        </div>
+                                        <input
+                                            id="newznab_key"
+                                            type="password"
+                                            class="form-control input-sm input350"
+                                            autocapitalize="off"
+                                        >
                                     </div>
                                 </div>
-
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label class="component-desc" for="newznab_key">(if not required, type 0)</label>
+                                    </div>
+                                </div>
                             </div>
-                        </fieldset>
+                        </div>
+
+                        <div id="newznabcapdiv" class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_providers.html", "_('Newznab search categories')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <select
+                                            id="newznab_cap"
+                                            style="min-width:12em; min-height:8em;"
+                                            multiple="multiple"
+                                            title="{{ out("config_providers.html", "_('Available categories')", [], False) }}"
+                                        ></select>
+                                        <select
+                                            id="newznab_cat"
+                                            style="min-width:12em; min-height:8em;"
+                                            multiple="multiple"
+                                            title="{{ out("config_providers.html", "_('Selected categories')", [], False) }}"
+                                        ></select>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label><b>{{ out("config_providers.html", "_('Select TV categories on the left, then click Update Categories. Don\\'t forget to save the form.')", [], False) }}</b></label>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="newznab_cat_fetch"
+                                            type="button"
+                                            class="btn"
+                                            disabled
+                                            value="{{ out("config_providers.html", "_('Fetch Categories')", [], False) }}"
+                                        >
+                                        <input
+                                            id="newznab_cat_update"
+                                            type="button"
+                                            class="btn newznab_cat_update"
+                                            disabled
+                                            value="{{ out("config_providers.html", "_('Update Categories')", [], False) }}"
+                                        >
+                                        <span class="updating_categories"></span>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label>{{ out("config_providers.html", "_('Saved category ids')", [], False) }}: <code id="newznab_categories_display"></code></label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div id="newznab_add_div">
+                                    <input
+                                        id="newznab_add"
+                                        type="button"
+                                        class="btn newznab_save"
+                                        value="{{ out("config_providers.html", "_('Add')", [], False) }}"
+                                    >
+                                </div>
+                                <div id="newznab_update_div" style="display: none;">
+                                    <input
+                                        id="newznab_delete"
+                                        type="button"
+                                        class="btn btn-danger newznab_delete"
+                                        value="{{ out("config_providers.html", "_('Delete')", [], False) }}"
+                                    >
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
+
+                </fieldset>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if py("config_providers.html", "settings.USE_TORRENTS") %}
+    <div id="custom-torrent" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <div class="component-group-desc">
+                    <h3>{{ out("config_providers.html", "_('Configure Custom Torrent Providers')", [], False) }}</h3>
+                    <p>{{ out("config_providers.html", "_('Add and setup or remove custom RSS providers.')", [], False) }}</p>
                 </div>
             </div>
-{% endif %}
-    </form>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+
+                <fieldset class="component-group-list">
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                            <label class="component-title">{{ out("config_providers.html", "_('Select provider')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                            <input
+                                id="torrent_rss_string"
+                                type="hidden"
+                                name="torrent_rss_string"
+                            >
+                            <select id="editATorrentRssProvider" class="form-control input-sm input200">
+                                <option value="addTorrentRss">{{ out("config_providers.html", "_('-- add new provider --')", [], False) }}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="addTorrentRss" class="torrentRssProviderDiv">
+
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Provider name')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="torrentrss_name"
+                                    type="text"
+                                    class="form-control input-sm input200"
+                                    autocapitalize="off"
+                                >
+                            </div>
+                        </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('RSS URL')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="torrentrss_url"
+                                    type="text"
+                                    class="form-control input-sm input350"
+                                    autocapitalize="off"
+                                >
+                            </div>
+                        </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Cookies')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="torrentrss_cookies"
+                                            type="text"
+                                            class="form-control input-sm input350"
+                                            autocapitalize="off"
+                                        >
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label>eg. uid=xx;pass=yy</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <label class="component-title">{{ out("config_providers.html", "_('Search element')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="torrentrss_titleTAG"
+                                            type="text"
+                                            class="form-control input-sm input200"
+                                            autocapitalize="off"
+                                            value="title"
+                                        >
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <span class="component-desc">{{ out("config_providers.html", "_('eg: title')", [], False) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div id="torrentrss_add_div">
+                                    <input
+                                        id="torrentrss_add"
+                                        type="button"
+                                        class="btn torrentrss_save"
+                                        value="{{ out("config_providers.html", "_('Add')", [], False) }}"
+                                    >
+                                </div>
+                                <div id="torrentrss_update_div" style="display: none;">
+                                    <input
+                                        id="torrentrss_delete"
+                                        type="button"
+                                        class="btn btn-danger torrentrss_delete"
+                                        value="{{ out("config_providers.html", "_('Delete')", [], False) }}"
+                                    >
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </fieldset>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</form>
 {% endblock %}

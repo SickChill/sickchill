@@ -86,6 +86,52 @@ const xoConfig = [
         },
     },
     {
+        // Jinja uses the same delimiters as Nunjucks. Quotes inside {{ out(...) }}
+        // are the message expression, not extra HTML attributes.
+        files: ['sickchill/gui/slick/views/**/*.html'],
+        rules: {
+            // These match the Mako pages. Changing them would change the text,
+            // layout, or control behavior those templates already shipped.
+            '@html-eslint/no-aria-hidden-on-focusable': 'off',
+            '@html-eslint/no-duplicate-attrs': 'off',
+            '@html-eslint/no-duplicate-id': 'off',
+            '@html-eslint/no-inline-styles': 'off',
+            '@html-eslint/no-invalid-attr-value': 'off',
+            '@html-eslint/no-multiple-h1': 'off',
+            '@html-eslint/no-nested-interactive': 'off',
+            '@html-eslint/no-obsolete-attrs': 'off',
+            '@html-eslint/no-skip-heading-levels': 'off',
+            '@html-eslint/require-closing-tags': 'off',
+            '@html-eslint/require-content': 'off',
+            '@html-eslint/require-explicit-size': 'off',
+            '@html-eslint/require-img-alt': 'off',
+            '@html-eslint/require-input-label': 'off',
+            '@html-eslint/require-li-container': 'off',
+            '@html-eslint/require-meta-description': 'off',
+            '@html-eslint/require-open-graph-protocol': 'off',
+            '@html-eslint/use-baseline': 'off',
+        },
+        languageOptions: {
+            parserOptions: {
+                templateEngineSyntax: [
+                    {open: '{{', close: '}}'},
+                    {
+                        open: '{%',
+                        close: '%}',
+                        branch: {
+                            start: /^\s*-?\s*if\b/,
+                            continue: /^\s*-?\s*(elif|else)\b/,
+                            end: /^\s*-?\s*endif\b/,
+                            blockOpen: /^\s*-?\s*(for|block|macro|call|set)\b/,
+                            blockClose: /^\s*-?\s*end(for|block|macro|call|set)\b/,
+                        },
+                    },
+                    {open: '{#', close: '#}', isComment: true},
+                ],
+            },
+        },
+    },
+    {
         files: 'package.json',
         rules: {
             // CommonJS/Grunt tree; "type": "module" would change load semantics.

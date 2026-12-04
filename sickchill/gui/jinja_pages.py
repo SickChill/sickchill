@@ -218,9 +218,18 @@ def _expression_is_raw(expr: str, filters: tuple[str, ...]) -> bool:
     return "n" in filters or "capture(" in expr
 
 
+def script_json(value) -> Markup:
+    """JSON for a ``<script>`` block. Quotes stay, and HTML delimiters are escaped."""
+    text = json.dumps(value, ensure_ascii=True)
+    text = text.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+    return Markup(text)
+
+
 def _bind_html_helpers(namespace: dict) -> dict:
     namespace[_MARKUP_NAME] = Markup
     namespace[_UNESCAPE_NAME] = html.unescape
+    namespace["html"] = html
+    namespace["script_json"] = script_json
     return namespace
 
 
@@ -309,11 +318,9 @@ class _AuthoredHtmlRewriter(ast.NodeTransformer):
         if _is_html_fragment(node.value):
             self.changed = True
             return self._markup_of(node)
-        if _HTML_ENTITY.search(node.value):
-            decoded = html.unescape(node.value)
-            if decoded != node.value:
-                self.changed = True
-                return ast.Constant(value=decoded)
+        # Entities in an ordinary operand stay literal. Decoding them makes
+        # `path == '/media/TV &amp; Film'` false. Gettext labels are decoded
+        # at the call, which is the presentation boundary.
         return node
 
     def visit_JoinedStr(self, node: ast.JoinedStr):
@@ -396,6 +403,8 @@ def _scan_until(source: str, i: int, token: str) -> tuple[str, int]:
     start = i
     quote = None
     triple = False
+    depth = 0
+    braces = token == "}"
     n = len(source)
     while i < n:
         if quote:
@@ -408,9 +417,19 @@ def _scan_until(source: str, i: int, token: str) -> tuple[str, int]:
                 continue
             i += 1
             continue
+        ch = source[i]
+        if braces and ch == "{":
+            depth += 1
+            i += 1
+            continue
+        if braces and ch == "}":
+            if depth:
+                depth -= 1
+                i += 1
+                continue
+            return source[start:i], i + len(token)
         if source.startswith(token, i):
             return source[start:i], i + len(token)
-        ch = source[i]
         if ch == "#":
             nl = source.find("\n", i)
             i = n if nl < 0 else nl
@@ -649,32 +668,45 @@ def _for_targets(target: str) -> list[str]:
     return _split_top_commas(target)
 
 
+_PY_LOOPS = (ast.For, ast.AsyncFor, ast.While)
+_NESTED_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+
+
 def _loop_controls(code: str) -> set[str]:
-    """Return ``continue`` / ``break`` used as statements, not inside a nested function."""
+    """Return jumps that belong to the surrounding template loop.
+
+    A ``break`` or ``continue`` inside a Python ``for`` or ``while``, or inside
+    a nested function, stays in that block.
+    """
     try:
         tree = ast.parse(code)
     except SyntaxError:
         return set()
     found: set[str] = set()
 
-    def walk(node: ast.AST, nested: bool) -> None:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+    def walk(node: ast.AST, nested: bool, in_py_loop: bool) -> None:
+        if isinstance(node, _NESTED_SCOPES):
             for child in ast.iter_child_nodes(node):
-                walk(child, True)
+                walk(child, True, False)
             return
-        if not nested and isinstance(node, ast.Continue):
-            found.add("continue")
-        elif not nested and isinstance(node, ast.Break):
-            found.add("break")
+        if isinstance(node, _PY_LOOPS):
+            for child in ast.iter_child_nodes(node):
+                walk(child, nested, True)
+            return
+        if not nested and not in_py_loop:
+            if isinstance(node, ast.Continue):
+                found.add("continue")
+            elif isinstance(node, ast.Break):
+                found.add("break")
         for child in ast.iter_child_nodes(node):
-            walk(child, nested)
+            walk(child, nested, in_py_loop)
 
-    walk(tree, False)
+    walk(tree, False, False)
     return found
 
 
 def _rewrite_loop_control(code: str) -> str:
-    """Turn loop jumps into exceptions so ``exec`` can report them to Jinja."""
+    """Turn template-loop jumps into exceptions so ``exec`` can report them to Jinja."""
     if not _loop_controls(code):
         return code
     tree = ast.parse(code)
@@ -682,6 +714,7 @@ def _rewrite_loop_control(code: str) -> str:
     class Rewrite(ast.NodeTransformer):
         def __init__(self) -> None:
             self.nested = 0
+            self.py_loops = 0
 
         def visit_FunctionDef(self, node):
             return self._nested(node)
@@ -696,14 +729,29 @@ def _rewrite_loop_control(code: str) -> str:
             self.nested -= 1
             return node
 
+        def visit_For(self, node):
+            return self._py_loop(node)
+
+        visit_AsyncFor = visit_For
+        visit_While = visit_For
+
+        def _py_loop(self, node):
+            self.py_loops += 1
+            self.generic_visit(node)
+            self.py_loops -= 1
+            return node
+
+        def _keep(self, node) -> bool:
+            return bool(self.nested or self.py_loops)
+
         def visit_Continue(self, node):
-            if self.nested:
+            if self._keep(node):
                 return node
             raised = ast.Raise(exc=ast.Name(id="_LoopContinue", ctx=ast.Load()), cause=None)
             return ast.copy_location(raised, node)
 
         def visit_Break(self, node):
-            if self.nested:
+            if self._keep(node):
                 return node
             raised = ast.Raise(exc=ast.Name(id="_LoopBreak", ctx=ast.Load()), cause=None)
             return ast.copy_location(raised, node)
@@ -772,8 +820,8 @@ def _emit(nodes: list, page: CompiledPage, name: str, loop_depth: int = 0) -> st
             keyword, arg = node[1], node[2]
             if keyword == "try":
                 try_nodes, except_spec, except_nodes, i = _split_try(nodes, i)
-                try_src = _emit(try_nodes, page, name)
-                except_src = _emit(except_nodes, page, name)
+                try_src = _embed_jinja(_emit(try_nodes, page, name))
+                except_src = _embed_jinja(_emit(except_nodes, page, name))
                 spec = except_spec or "Exception"
                 parts.append(f"{{{{ try_render({_jinja_str(try_src)}, {_jinja_str(except_src)}, {_jinja_str(spec)}) }}}}")
                 continue
@@ -935,7 +983,6 @@ def _load_html(name: str) -> CompiledPage:
     except OSError as error:
         raise CompileError(f"Cannot read template {name}: {error}") from error
     page = CompiledPage(name)
-    _COMPILED[name] = page
     match = _HEADER_RE.match(text)
     if match:
         payload = json.loads(base64.b64decode(match.group(1)))
@@ -952,6 +999,7 @@ def _load_html(name: str) -> CompiledPage:
         args = [(item[0], item[1]) for item in spec["args"]]
         page.def_specs.append(spec)
         page.def_functions[spec["name"]] = _make_def(name, args, spec["fragment"])
+    _COMPILED[name] = page
     return page
 
 
@@ -962,7 +1010,7 @@ def compile_template(name: str) -> CompiledPage:
         return cached
     if name.endswith(".html"):
         return _load_html(name)
-    return compile_mako(name)
+    raise CompileError(f"Missing HTML template {name}")
 
 
 def export_html_templates() -> list[str]:
@@ -1149,9 +1197,38 @@ def ensure(template_name: str):
     return Markup("")
 
 
+def _embed_jinja(source: str) -> str:
+    """Hide nested Jinja delimiters from the HTML parser.
+
+    ``{{ try_render("{{ ... }}") }}`` is one Jinja string, but the linter treats the
+    inner ``{{`` as a second template open. Placeholders round-trip in ``try_render``.
+    """
+    return (
+        source.replace("{{", "{[expr]")
+        .replace("}}", "[/expr]}")
+        .replace("{%", "{[stmt]")
+        .replace("%}", "[/stmt]}")
+        .replace("{#", "{[cmt]")
+        .replace("#}", "[/cmt]}")
+    )
+
+
+def _unwrap_embedded_jinja(source: str) -> str:
+    return (
+        source.replace("{[expr]", "{{")
+        .replace("[/expr]}", "}}")
+        .replace("{[stmt]", "{%")
+        .replace("[/stmt]}", "%}")
+        .replace("{[cmt]", "{#")
+        .replace("[/cmt]}", "#}")
+    )
+
+
 def try_render(try_source: str, except_source: str, spec: str):
     frames = _frames.get()
     depth = len(frames)
+    try_source = _unwrap_embedded_jinja(try_source)
+    except_source = _unwrap_embedded_jinja(except_source)
     try:
         return Markup(_environment().from_string(try_source).render())
     except Exception as error:

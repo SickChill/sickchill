@@ -3,23 +3,25 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 %%#}
 {% extends "layouts/main.html" %}
 
-
 {% block content %}{{ ensure("status.html") }}
-    {{ exec_py("status.html", "\nschedulerList = dict(sorted({\n    _('Daily Search'): 'dailySearchScheduler',\n    _('Backlog'): 'backlogSearchScheduler',\n    _('Show Update'): 'showUpdateScheduler',\n    _('Version Check'): 'versionCheckScheduler',\n    _('Show Queue'): 'showQueueScheduler',\n    _('Search Queue'): 'searchQueueScheduler',\n    _('Proper Finder'): 'properFinderScheduler',\n    _('Post Process - Auto'): 'autoPostProcessorScheduler',\n    _('Post Process'): 'postProcessorTaskScheduler',\n    _('Subtitles Finder'): 'subtitlesFinderScheduler',\n    _('Trakt Checker'): 'traktCheckerScheduler',\n}.items(), key=lambda item: item[0]))\n") }}
-    <div class="row">
-        <div class="col-md-12">
-{% if py("status.html", "not header is UNDEFINED") %}                <h1 class="header">{{ out("status.html", "header", [], False) }}</h1>
-{% else %}                <h1 class="title">{{ out("status.html", "title", [], False) }}</h1>
-{% endif %}        </div>
+{{ exec_py("status.html", "\nschedulerList = dict(sorted({\n    _('Daily Search'): 'dailySearchScheduler',\n    _('Backlog'): 'backlogSearchScheduler',\n    _('Show Update'): 'showUpdateScheduler',\n    _('Version Check'): 'versionCheckScheduler',\n    _('Show Queue'): 'showQueueScheduler',\n    _('Search Queue'): 'searchQueueScheduler',\n    _('Proper Finder'): 'properFinderScheduler',\n    _('Post Process - Auto'): 'autoPostProcessorScheduler',\n    _('Post Process'): 'postProcessorTaskScheduler',\n    _('Subtitles Finder'): 'subtitlesFinderScheduler',\n    _('Trakt Checker'): 'traktCheckerScheduler',\n}.items(), key=lambda item: item[0]))\n") }}
+<div class="row">
+    <div class="col-md-12">
+        {% if py("status.html", "not header is UNDEFINED") %}
+        <h1 class="header">{{ out("status.html", "header", [], False) }}</h1>
+        {% else %}
+        <h1 class="title">{{ out("status.html", "title", [], False) }}</h1>
+        {% endif %}
     </div>
-    <br/>
-    <div class="row">
-        <div class="col-md-12">
+</div>
+<br>
+<div class="row">
+    <div class="col-md-12">
 
-            <h2 class="header">{{ out("status.html", "_('Scheduler')", [], False) }}</h2>
-            <div class="horizontal-scroll">
-                <table id="schedulerStatusTable" class="tablesorter">
-                    <thead>
+        <h2 class="header">{{ out("status.html", "_('Scheduler')", [], False) }}</h2>
+        <div class="horizontal-scroll">
+            <table id="schedulerStatusTable" class="tablesorter">
+                <thead>
                     <tr>
                         <th>{{ out("status.html", "_('Scheduler')", [], False) }}</th>
                         <th>{{ out("status.html", "_('Alive')", [], False) }}</th>
@@ -31,97 +33,107 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                         <th>{{ out("status.html", "_('Last Run')", [], False) }}</th>
                         <th>{{ out("status.html", "_('Silent')", [], False) }}</th>
                     </tr>
-                    </thead>
-                    <tbody>
-{% for schedulerName, scheduler in py("status.html", "schedulerList.items()") %}{{ push_frame() }}{{ loop_bind(loop, schedulerName=schedulerName, scheduler=scheduler) }}                            {{ out("status.html", "scheduler_row(schedulerName, scheduler)", [], False) }}
-{{ pop_frame() }}{% endfor %}                    </tbody>
-                </table>
-            </div>
+                </thead>
+                <tbody>
+                    {% for schedulerName, scheduler in py("status.html", "schedulerList.items()") %}{{ push_frame() }}{{ loop_bind(loop, schedulerName=schedulerName, scheduler=scheduler) }} {{ out("status.html", "scheduler_row(schedulerName, scheduler)", [], False) }}
+                    {{ pop_frame() }}{% endfor %} </tbody>
+            </table>
         </div>
     </div>
-{% if py("status.html", "settings.showQueueScheduler.action") %}        <br/>
-        <div class="row">
-            <div class="col-md-12">
-                <h2 class="header">{{ out("status.html", "_('Show Queue')", [], False) }}</h2>
-                <div class="horizontal-scroll">
-                    <table id="queueStatusTable" class="tablesorter">
-                        <thead>
-                        <tr>
-                            <th>{{ out("status.html", "_('Show id')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Show name')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('In Progress')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Priority')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Added')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Queue type')", [], False) }}</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-{% if py("status.html", "settings.showQueueScheduler.action.currentItem is not None") %}                                {{ out("status.html", "show_queue_row(settings.showQueueScheduler.action.currentItem)", [], False) }}
-{% endif %}{% for item in py("status.html", "settings.showQueueScheduler.action.queue") %}{{ push_frame() }}{{ loop_bind(loop, item=item) }}                                                               {{ out("status.html", "show_queue_row(item)", [], False) }}
-{{ pop_frame() }}{% endfor %}                        </tbody>
-                    </table>
-                </div>
-            </div>
+</div>
+{% if py("status.html", "settings.showQueueScheduler.action") %} <br>
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="header">{{ out("status.html", "_('Show Queue')", [], False) }}</h2>
+        <div class="horizontal-scroll">
+            <table id="queueStatusTable" class="tablesorter">
+                <thead>
+                    <tr>
+                        <th>{{ out("status.html", "_('Show id')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Show name')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('In Progress')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Priority')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Added')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Queue type')", [], False) }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if py("status.html", "settings.showQueueScheduler.action.currentItem is not None") %} {{ out("status.html", "show_queue_row(settings.showQueueScheduler.action.currentItem)", [], False) }}
+                    {% endif %}{% for item in py("status.html", "settings.showQueueScheduler.action.queue") %}{{ push_frame() }}{{ loop_bind(loop, item=item) }} {{ out("status.html", "show_queue_row(item)", [], False) }}
+                    {{ pop_frame() }}{% endfor %} </tbody>
+            </table>
         </div>
-{% endif %}{% if py("status.html", "settings.postProcessorTaskScheduler.action") %}        <br/>
-        <div class="row">
-            <div class="col-md-12">
-                <h2 class="header">{{ out("status.html", "_('Post Processing Queue')", [], False) }}</h2>
-                <div class="horizontal-scroll">
-                    <table id="queueStatusTable" class="tablesorter">
-                        <thead>
-                        <tr>
-                            <th>{{ out("status.html", "_('Added')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Mode')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Path')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Release Name')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Method')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Priority')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Delete')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Mark Failures')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('Force')", [], False) }}</th>
-                            <th>{{ out("status.html", "_('In Progress')", [], False) }}</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-{% if py("status.html", "settings.postProcessorTaskScheduler.action.currentItem is not None") %}                                {{ out("status.html", "post_processor_task_row(settings.postProcessorTaskScheduler.action.currentItem)", [], False) }}
-{% endif %}{% for item in py("status.html", "settings.postProcessorTaskScheduler.action.queue") %}{{ push_frame() }}{{ loop_bind(loop, item=item) }}                                                               {{ out("status.html", "post_processor_task_row(item)", [], False) }}
-{{ pop_frame() }}{% endfor %}                        </tbody>
-                    </table>
-                </div>
-            </div>
+    </div>
+</div>
+{% endif %}{% if py("status.html", "settings.postProcessorTaskScheduler.action") %} <br>
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="header">{{ out("status.html", "_('Post Processing Queue')", [], False) }}</h2>
+        <div class="horizontal-scroll">
+            <table id="queueStatusTable" class="tablesorter">
+                <thead>
+                    <tr>
+                        <th>{{ out("status.html", "_('Added')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Mode')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Path')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Release Name')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Method')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Priority')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Delete')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Mark Failures')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('Force')", [], False) }}</th>
+                        <th>{{ out("status.html", "_('In Progress')", [], False) }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if py("status.html", "settings.postProcessorTaskScheduler.action.currentItem is not None") %} {{ out("status.html", "post_processor_task_row(settings.postProcessorTaskScheduler.action.currentItem)", [], False) }}
+                    {% endif %}{% for item in py("status.html", "settings.postProcessorTaskScheduler.action.queue") %}{{ push_frame() }}{{ loop_bind(loop, item=item) }} {{ out("status.html", "post_processor_task_row(item)", [], False) }}
+                    {{ pop_frame() }}{% endfor %} </tbody>
+            </table>
         </div>
-{% endif %}    <br/>
-    <div class="row">
-        <div class="col-md-12">
-            <h2 class="header">{{ out("status.html", "_('Disk Space')", [], False) }}</h2>
-            <div class="horizontal-scroll">
-                <table id="DFStatusTable" class="tablesorter">
-                    <thead>
+    </div>
+</div>
+{% endif %} <br>
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="header">{{ out("status.html", "_('Disk Space')", [], False) }}</h2>
+        <div class="horizontal-scroll">
+            <table id="DFStatusTable" class="tablesorter">
+                <thead>
                     <tr>
                         <th>{{ out("status.html", "_('Type')", [], False) }}</th>
                         <th>{{ out("status.html", "_('Location')", [], False) }}</th>
                         <th>{{ out("status.html", "_('Free space')", [], False) }}</th>
                     </tr>
-                    </thead>
-                    <tbody>
-{% if py("status.html", "settings.TV_DOWNLOAD_DIR") %}                            <tr>
-                                <td>{{ out("status.html", "_('TV Download Directory')", [], False) }}</td>
-                                <td>{{ out("status.html", "settings.TV_DOWNLOAD_DIR", [], False) }}</td>
-{% if py("status.html", "tvdirFree is not False") %}                                    <td>{{ out("status.html", "tvdirFree", [], False) }}</td>
-{% else %}                                    <td><i>{{ out("status.html", "_('Missing')", [], False) }}</i></td>
-{% endif %}                            </tr>
-{% endif %}                    <tr>
+                </thead>
+                <tbody>
+                    {% if py("status.html", "settings.TV_DOWNLOAD_DIR") %}
+                    <tr>
+                        <td>{{ out("status.html", "_('TV Download Directory')", [], False) }}</td>
+                        <td>{{ out("status.html", "settings.TV_DOWNLOAD_DIR", [], False) }}</td>
+                        {% if py("status.html", "tvdirFree is not False") %}
+                        <td>{{ out("status.html", "tvdirFree", [], False) }}</td>
+                        {% else %}
+                        <td><i>{{ out("status.html", "_('Missing')", [], False) }}</i></td>
+                        {% endif %}
+                    </tr>
+                    {% endif %}
+                    <tr>
                         <td rowspan={{ out("status.html", "len(rootDir)", [], False) }}>{{ out("status.html", "_('Media Root Directories')", [], False) }}</td>
-{% for cur_dir in py("status.html", "rootDir") %}{{ push_frame() }}{{ loop_bind(loop, cur_dir=cur_dir) }}                            <td>{{ out("status.html", "cur_dir", [], False) }}</td>
-{% if py("status.html", "rootDir[cur_dir] is not False") %}                            <td>{{ out("status.html", "rootDir[cur_dir]", [], False) }}</td>
-{% else %}                            <td><i>{{ out("status.html", "_('Missing')", [], False) }}</i></td>
-{% endif %}                        </tr>
-{{ pop_frame() }}{% endfor %}                    </tbody>
-                </table>
-            </div>
+                        {% for cur_dir in py("status.html", "rootDir") %}{{ push_frame() }}{{ loop_bind(loop, cur_dir=cur_dir) }}
+                        <td>{{ out("status.html", "cur_dir", [], False) }}</td>
+                        {% if py("status.html", "rootDir[cur_dir] is not False") %}
+                        <td>{{ out("status.html", "rootDir[cur_dir]", [], False) }}</td>
+                        {% else %}
+                        <td><i>{{ out("status.html", "_('Missing')", [], False) }}</i></td>
+                        {% endif %}
+                    </tr>
+                    {{ pop_frame() }}{% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
+</div>
 {% endblock %}
 
 

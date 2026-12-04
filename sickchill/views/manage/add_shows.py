@@ -252,7 +252,8 @@ class AddShows(Home):
                 cur_dir = {
                     "dir": cur_path,
                     "existing_info": (None, None, None),
-                    "display_dir": "<b>" + os.path.dirname(cur_path) + os.sep + "</b>" + os.path.basename(cur_path),
+                    "display_parent": os.path.dirname(cur_path) + os.sep,
+                    "display_name": os.path.basename(cur_path),
                 }
 
                 dir_results = main_db_con.select("SELECT indexer_id FROM tv_shows WHERE location = ? LIMIT 1", [cur_path])

@@ -4,8 +4,8 @@
     <h1 class="header">Listing Shows</h1>
     {% for show in shows %}
         <div class="show">
-            <p><a href="{{ web_root }}/shows/{{ show.indexer_id }}/">{{ show.name }}</a> ({{ show.start_year }})</p>
-            <p>tvdb: {{ show.indexer_id }}</p>
+            <p>{% if show.indexer_id %}<a href="{{ web_root }}/shows/{{ show.indexer_id }}/">{{ show.name }}</a>{% else %}{{ show.name }}{% endif %}{% if show.start_year %} ({{ show.start_year }}){% endif %}</p>
+            <p>tvdb: {{ show.indexer_id or "" }}</p>
             <p>imdb: {{ show.imdb_id }}</p>
             <p>{{ show.network }}</p>
             <p>{{ show.status }}</p>

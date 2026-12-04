@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import ast
 import html
 import json
 import os
 
+import pytest
 from markupsafe import Markup
 
 from sickchill.gui import jinja_pages
@@ -63,6 +63,8 @@ def test_preescaped_entities_are_escaped_once():
     assert str(kept) == "Help &amp; Info"
     path = jinja_pages._format_value("/media/TV &amp; Film", (), False)
     assert str(path) == "/media/TV &amp;amp; Film"
+    same, _rewritten = _eval_expr("path == '/media/TV &amp; Film'", {"path": "/media/TV &amp; Film"})
+    assert same is True
     folder, rewritten = _eval_expr("provided_show_dir", {"provided_show_dir": "/media/TV &amp; Film"})
     assert rewritten == "provided_show_dir"
     assert str(jinja_pages._format_value(folder, (), False)) == "/media/TV &amp;amp; Film"
@@ -124,8 +126,8 @@ def test_code_block_does_not_trust_assigned_strings():
         assert str(namespace["tip"]) == '<span title="room &#34;a&#34; &lt;b&gt;" class="addQTip">&lt;script&gt;</span>'
         assert str(namespace["percent"]) == '(<span class="footerhighlight">&lt;script&gt;%</span>)'
         assert str(namespace["rating_tip"]) == "&lt;script&gt; / 10<br>votes"
-        assert namespace["line"] == "\r<script>"
-        assert str(jinja_pages._format_value(namespace["line"], (), False)) == "\r&lt;script&gt;"
+        assert namespace["line"] == "&#013;<script>"
+        assert str(jinja_pages._format_value(namespace["line"], (), False)) == "&amp;#013;&lt;script&gt;"
     finally:
         jinja_pages._frames.reset(token)
         jinja_pages._render_kwargs.reset(kwargs)
@@ -188,7 +190,7 @@ def _template_calls(text: str):
 
     index = 0
     while True:
-        positions = [(text.find(name + "(", index), name) for name in ("out", "exec_py", "try_render")]
+        positions = [(text.find(name + "(", index), name) for name in ("out", "exec_py", "try_render", "py")]
         positions = [(pos, name) for pos, name in positions if pos >= 0]
         if not positions:
             return
@@ -209,17 +211,25 @@ def test_rewritten_template_code_still_parses():
     """Every stored expression and code block still compiles after the rewrite."""
     from sickchill.gui.jinja_pages import views_dir
 
+    clear_cache()
     root_text = []
     for name in iter_template_names():
         with open(os.path.join(views_dir(), name), encoding="utf-8") as handle:
-            root_text.append(handle.read())
+            source = handle.read()
+        if "w300_and_h450_bestv2" in source:
+            assert "f'" not in source
+        root_text.append(source)
+        for spec in compile_template(name).def_specs:
+            fragment = spec.get("fragment")
+            if isinstance(fragment, str):
+                root_text.append(fragment)
     pending = list(root_text)
     seen = 0
     while pending:
         blob = pending.pop()
         for name, args in _template_calls(blob):
             if name == "try_render":
-                pending.extend(arg for arg in args[:2] if isinstance(arg, str))
+                pending.extend(jinja_pages._unwrap_embedded_jinja(arg) for arg in args[:2] if isinstance(arg, str))
                 continue
             if len(args) < 2 or not isinstance(args[1], str):
                 continue
@@ -227,9 +237,98 @@ def test_rewritten_template_code_still_parses():
             if name == "exec_py":
                 source = jinja_pages._rewrite_loop_control(source)
             rewritten = jinja_pages._rewrite_authored_html(source)
-            mode = "eval" if name == "out" else "exec"
-            ast.parse(rewritten, mode=mode)
+            mode = "eval" if name in {"out", "py"} else "exec"
+            filename = args[0] if isinstance(args[0], str) else "<template>"
+            try:
+                compile(rewritten, filename, mode)
+            except SyntaxError as error:
+                raise AssertionError(f"{filename} {name}: {error}") from error
             if name == "exec_py" and "&#013;" in args[1]:
-                assert "&#013;" not in rewritten
+                assert "&#013;" in rewritten
             seen += 1
     assert seen > 100
+
+
+def test_try_render_unwraps_linter_placeholders():
+    """Nested delimiters are stored so the HTML linter can see one {{ try_render }}."""
+    clear_cache()
+    embedded = jinja_pages._embed_jinja("{{ 7 }}")
+    assert "{{" not in embedded and "{%" not in embedded
+    token = jinja_pages._frames.set([{}])
+    kwargs = jinja_pages._render_kwargs.set({})
+    try:
+        rendered = jinja_pages.try_render(embedded, "fallback", "Exception")
+        assert str(rendered) == "7"
+        plain = jinja_pages.try_render("{{ 8 }}", "fallback", "Exception")
+        assert str(plain) == "8"
+    finally:
+        jinja_pages._frames.reset(token)
+        jinja_pages._render_kwargs.reset(kwargs)
+
+
+def test_nested_braces_close_the_interpolation():
+    nodes, _end = jinja_pages._parse("${{'a': 1}['a']}")
+    assert nodes == [("expr", "{'a': 1}['a']")]
+    nodes, _end = jinja_pages._parse("${name}")
+    assert nodes == [("expr", "name")]
+
+
+def test_python_loop_break_stays_in_python():
+    token = jinja_pages._frames.set([{}])
+    kwargs = jinja_pages._render_kwargs.set({})
+    try:
+        jinja_pages.exec_py("config_subtitles.html", "for item in [1]:\n    break\nfinished = 1")
+        frame = jinja_pages._frames.get()[-1]
+        assert frame["finished"] == 1
+        assert frame["_mako_loop_control"] == ""
+    finally:
+        jinja_pages._frames.reset(token)
+        jinja_pages._render_kwargs.reset(kwargs)
+
+
+def test_script_json_escapes_html_and_keeps_quotes():
+    rendered = jinja_pages.script_json({"a": "<script>&"})
+    assert isinstance(rendered, Markup)
+    assert str(rendered) == '{"a": "\\u003cscript\\u003e\\u0026"}'
+
+
+def test_attribute_tuples_keep_the_original_branch():
+    nobg, _rewritten = _eval_expr("('nobg', '')[layout == 'poster']", {"layout": "banner"})
+    assert nobg == "nobg"
+    span, _rewritten = _eval_expr("('1', '3')[layout == 'poster']", {"layout": "poster"})
+    assert span == "3"
+    padded, _rewritten = _eval_expr("('', 'padding-left: 15px;')[label.endswith('0p')]", {"label": "720p"})
+    assert padded == "padding-left: 15px;"
+    plain, _rewritten = _eval_expr("('', 'padding-left: 15px;')[label.endswith('0p')]", {"label": "HD"})
+    assert plain == ""
+
+
+def test_failed_html_load_is_not_cached(tmp_path, monkeypatch):
+    from sickchill import settings
+
+    views = tmp_path / "gui" / "slick" / "views"
+    views.mkdir(parents=True)
+    (views / "broken.html").write_text("{#%%\nAAAA\n%%#}\n", encoding="utf-8")
+    monkeypatch.setattr(settings, "PROG_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "GUI_NAME", "slick")
+    clear_cache()
+    try:
+        with pytest.raises(json.JSONDecodeError):
+            compile_template("broken.html")
+        assert "broken.html" not in jinja_pages._COMPILED
+    finally:
+        clear_cache()
+
+
+def test_missing_mako_name_is_rejected():
+    with pytest.raises(jinja_pages.CompileError, match="Missing HTML template"):
+        compile_template("does-not-exist.mako")
+
+
+def test_html_extractor_sees_the_backup_prompt():
+    from sickchill.gui.html_extract import extract_html
+    from sickchill.gui.jinja_pages import views_dir
+
+    with open(os.path.join(views_dir(), "config_backuprestore.html"), "rb") as handle:
+        messages = [item[2] for item in extract_html(handle, ["_"], [], {"encoding": "utf-8"})]
+    assert ["Select the folder you wish to save your backup file to"] in messages

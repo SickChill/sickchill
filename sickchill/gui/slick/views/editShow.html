@@ -3,541 +3,720 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5n
 %%#}
 {% extends "layouts/main.html" %}
 
-
-
 {% block metas %}{{ ensure("editShow.html") }}
-    <meta data-var="show.is_anime" data-content="{{ out("editShow.html", "show.is_anime", [], False) }}">
+<meta data-content="{{ out("editShow.html", "show.is_anime", [], False) }}" data-var="show.is_anime">
 {% endblock %}
 {% block css %}{{ ensure("editShow.html") }}
-    <link rel="stylesheet" type="text/css" href="{{ out("editShow.html", "static_url('css/imageSelector.css')", [], False) }}" />
+<link
+    
+    href="{{ out("editShow.html", "static_url('css/imageSelector.css')", [], False) }}"
+    rel="stylesheet"
+>
 {% endblock %}
 {% block scripts %}{{ ensure("editShow.html") }}
-    <script type="text/javascript" src="{{ out("editShow.html", "static_url('js/lib/bootstrap-formhelpers.min.js')", [], False) }}"></script>
-    <script type="text/javascript" src="{{ out("editShow.html", "static_url('js/blackwhite.js')", [], False) }}"></script>
-    <script type="text/javascript" src="{{ out("editShow.html", "static_url('js/imageSelector.js')", [], False) }}"></script>
+<script src="{{ out("editShow.html", "static_url('js/lib/bootstrap-formhelpers.min.js')", [], False) }}"></script>
+<script src="{{ out("editShow.html", "static_url('js/blackwhite.js')", [], False) }}"></script>
+<script src="{{ out("editShow.html", "static_url('js/imageSelector.js')", [], False) }}"></script>
 {% endblock %}
 
 {% block content %}{{ ensure("editShow.html") }}
-    <div class="image-selector-dialog" style="display:none">
-        <div class="image-provider-container">
-            <select id="images-provider" name="provider" data-default="{{ out("editShow.html", "show.indexer", [], False) }}">
-                <option value="-1">Upload</option>
-                <option value="{{ out("editShow.html", "show_indexer.FANART", [], False) }}">Fanart</option>
-                <option value="{{ out("editShow.html", "show_indexer.TMDB", [], False) }}">TMDB</option>
-{% for index, indexer in py("editShow.html", "show_indexer") %}{{ push_frame() }}{{ loop_bind(loop, index=index, indexer=indexer) }}                <option value="{{ out("editShow.html", "index", [], False) }}" {{ out("editShow.html", "selected(show.indexer == index)", [], False) }}>
-                    {{ out("editShow.html", "indexer.name", [], False) }}
-                </option>
-{{ pop_frame() }}{% endfor %}            </select>
-        </div>
-        <div class="upload" hidden>
-            <input type="file" id="upload-image-input" accept="image/*" multiple/>
-        </div>
-        <div class="error ui-state-error" hidden></div>
-        <div class="images ui-dialog-scrollable-child"></div>
+<div class="image-selector-dialog" style="display:none">
+    <div class="image-provider-container">
+        <select
+            id="images-provider"
+            data-default="{{ out("editShow.html", "show.indexer", [], False) }}"
+            name="provider"
+        >
+            <option value="-1">Upload</option>
+            <option value="{{ out("editShow.html", "show_indexer.FANART", [], False) }}">Fanart</option>
+            <option value="{{ out("editShow.html", "show_indexer.TMDB", [], False) }}">TMDB</option>
+            {% for index, indexer in py("editShow.html", "show_indexer") %}{{ push_frame() }}{{ loop_bind(loop, index=index, indexer=indexer) }}
+            <option value="{{ out("editShow.html", "index", [], False) }}" {{ out("editShow.html", "selected(show.indexer == index)", [], False) }}>
+                {{ out("editShow.html", "indexer.name", [], False) }}
+            </option>
+            {{ pop_frame() }}{% endfor %}
+        </select>
     </div>
+    <div class="upload" hidden>
+        <input
+            id="upload-image-input"
+            type="file"
+            accept="image/*"
+            multiple
+        >
+    </div>
+    <div class="error ui-state-error" hidden></div>
+    <div class="images ui-dialog-scrollable-child"></div>
+</div>
 
-    <div id="config">
-        <div class="row">
-            <div class="col-md-12">
-{% if py("editShow.html", "not header is UNDEFINED") %}                    <h1 class="header">{{ out("editShow.html", "header", [], False) }}</h1>
-{% else %}                    <h1 class="title">{{ out("editShow.html", "title", [], False) }}</h1>
-{% endif %}            </div>
+<div id="config">
+    <div class="row">
+        <div class="col-md-12">
+            {% if py("editShow.html", "not header is UNDEFINED") %}
+            <h1 class="header">{{ out("editShow.html", "header", [], False) }}</h1>
+            {% else %}
+            <h1 class="title">{{ out("editShow.html", "title", [], False) }}</h1>
+            {% endif %}
         </div>
-        <div class="row">
-            <div class="col-md-12">
-                <form action="editShow" method="post" accept-charset="utf-8">
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <form
+                accept-charset="utf-8"
+                action="editShow"
+                method="post"
+            >
 
-                    <div id="config-components">
-                        <!-- Tabs -->
-                        <ul>
-                            <li><a href="#main">{{ out("editShow.html", "_('Main')", [], False) }}</a></li>
-                            <li><a href="#format">{{ out("editShow.html", "_('Format')", [], False) }}</a></li>
-                            <li><a href="#advanced">{{ out("editShow.html", "_('Advanced')", [], False) }}</a></li>
-                            <li><a href="#customize">{{ out("editShow.html", "_('Customize')", [], False) }}</a></li>
-                        </ul>
+                <div id="config-components">
+                    <!-- Tabs -->
+                    <ul>
+                        <li><a href="#main">{{ out("editShow.html", "_('Main')", [], False) }}</a></li>
+                        <li><a href="#format">{{ out("editShow.html", "_('Format')", [], False) }}</a></li>
+                        <li><a href="#advanced">{{ out("editShow.html", "_('Advanced')", [], False) }}</a></li>
+                        <li><a href="#customize">{{ out("editShow.html", "_('Customize')", [], False) }}</a></li>
+                    </ul>
 
-                        <!-- Main -->
-                        <div id="main">
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <h3>{{ out("editShow.html", "_('Main Settings')", [], False) }}</h3>
-                                </div>
+                    <!-- Main -->
+                    <div id="main">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <h3>{{ out("editShow.html", "_('Main Settings')", [], False) }}</h3>
                             </div>
-                            <fieldset class="component-group-list">
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Show Location')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="hidden" name="show" id="showID" value="{{ out("editShow.html", "show.indexerid", [], False) }}" />
-                                        <input type="text" name="location" id="location" value="{{ out("editShow.html", "show.get_location", [], False) }}"
-                                            class="form-control input-sm input350"
-                                            autocapitalize="off" title="Location" />
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Preferred Quality')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        {{ exec_py("editShow.html", "anyQualities, bestQualities = common.Quality.splitQuality(int(show.quality)) ") }}
-                                        {% include "inc_qualityChooser.html" %}
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Default Episode Status')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <select name="defaultEpStatus" id="defaultEpStatusSelect" class="form-control input-sm input100" title="defaultEpStatus">
-{% for curStatus in py("editShow.html", "[WANTED, SKIPPED, IGNORED]") %}{{ push_frame() }}{{ loop_bind(loop, curStatus=curStatus) }}                                                        <option value="{{ out("editShow.html", "curStatus", [], False) }}" {{ out("editShow.html", "selected(curStatus == show.default_ep_status)", [], False) }}>{{ out("editShow.html", "statusStrings[curStatus]", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label for="defaultEpStatus">{{ out("editShow.html", "_('this will set the status for future episodes.')", [], False) }}</label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Info Language')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <select name="indexerLang" id="indexerLangSelect"
-                                                    class="form-control input-sm input150 bfh-languages"
-                                                    data-language="{{ out("editShow.html", "show.lang", [], False) }}"
-                                                    data-available="{{ out("editShow.html", "','.join(show_indexer.languages())", [], False) }}" title="indexerLang">
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label for="indexerLang">{{ out("editShow.html", "_('this only applies to episode file names and the contents of metadata files.')", [], False) }}</label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Subtitles')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="checkbox" class="enabler" id="subtitles" name="subtitles" {{ out("editShow.html", "checked(show.subtitles and settings.USE_SUBTITLES)", [], False) }} {{ out("editShow.html", "disabled(settings.USE_SUBTITLES)", [], False) }}/>
-                                        <label for="subtitles">{{ out("editShow.html", "_('search for subtitles')", [], False) }}</label>
-                                    </div>
-                                </div>
-                                <div id="content_subtitles" {{ out("editShow.html", "hidden(show.subtitles and settings.USE_SUBTITLES)", [], False) }}>
-                                    <div class="field-pair row">
-                                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                            <span class="component-title">{{ out("editShow.html", "_('Use SC Metadata')", [], False) }}</span>
-                                        </div>
-                                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                            <input type="checkbox" id="subtitles_sc_metadata" name="subtitles_sc_metadata" {{ out("editShow.html", "checked(show.subtitles_sc_metadata)", [], False) }} />
-                                            <label for="subtitles_sc_metadata">{{ out("editShow.html", "_('use SickChill metadata when searching for subtitle, this will override the autodiscovered metadata')", [], False) }}</label>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Paused')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="checkbox" id="paused" name="paused" {{ out("editShow.html", "checked(show.paused)", [], False) }}  title="paused" />
-                                        <label for="paused">{{ out("editShow.html", "_('pause this show (SickChill will not download episodes)')", [], False) }}</label>
-                                    </div>
-                                </div>
-
-                            </fieldset>
                         </div>
+                        <fieldset class="component-group-list">
 
-                        <!-- Format -->
-                        <div id="format">
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <h3>{{ out("editShow.html", "_('Format Settings')", [], False) }}</h3>
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Show Location')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <input
+                                        id="showID"
+                                        type="hidden"
+                                        name="show"
+                                        value="{{ out("editShow.html", "show.indexerid", [], False) }}"
+                                    >
+                                    <input
+                                        id="location"
+                                        type="text"
+                                        class="form-control input-sm input350"
+                                        autocapitalize="off"
+                                        name="location"
+                                        title="Location"
+                                        value="{{ out("editShow.html", "show.get_location", [], False) }}"
+                                    >
                                 </div>
                             </div>
-                            <fieldset class="component-group-list">
 
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Air by date')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="checkbox" id="airbydate" name="air_by_date" {{ out("editShow.html", "checked(show.air_by_date)", [], False) }} />
-                                                <label for="airbydate">{{ out("editShow.html", "_('check if the show is released as Show.03.02.2010 rather than Show.S02E03.')", [], False) }}</label>
-                                            </div>
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Preferred Quality')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    {{ exec_py("editShow.html", "anyQualities, bestQualities = common.Quality.splitQuality(int(show.quality)) ") }}
+                                    {% include "inc_qualityChooser.html" %}
+                                </div>
+                            </div>
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Default Episode Status')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <select
+                                                id="defaultEpStatusSelect"
+                                                class="form-control input-sm input100"
+                                                name="defaultEpStatus"
+                                                title="defaultEpStatus"
+                                            >
+                                                {% for curStatus in py("editShow.html", "[WANTED, SKIPPED, IGNORED]") %}{{ push_frame() }}{{ loop_bind(loop, curStatus=curStatus) }}
+                                                <option value="{{ out("editShow.html", "curStatus", [], False) }}" {{ out("editShow.html", "selected(curStatus == show.default_ep_status)", [], False) }}>{{ out("editShow.html", "statusStrings[curStatus]", [], False) }}</option>
+                                                {{ pop_frame() }}{% endfor %}
+                                            </select>
                                         </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label for="airbydate" style="color:red">{{ out("editShow.html", "_('in case of an air date conflict between regular and special episodes, the later will be ignored.')", [], False) }}</label>
-                                            </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="defaultEpStatus">{{ out("editShow.html", "_('this will set the status for future episodes.')", [], False) }}</label>
                                         </div>
                                     </div>
                                 </div>
+                            </div>
 
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Info Language')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <select
+                                                id="indexerLangSelect"
+                                                class="form-control input-sm input150 bfh-languages"
+                                                data-available="{{ out("editShow.html", "','.join(show_indexer.languages())", [], False) }}"
+                                                data-language="{{ out("editShow.html", "show.lang", [], False) }}"
+                                                name="indexerLang"
+                                                title="indexerLang"
+                                            >
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="indexerLang">{{ out("editShow.html", "_('this only applies to episode file names and the contents of metadata files.')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Subtitles')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <input
+                                        id="subtitles"
+                                        type="checkbox"
+                                        class="enabler"
+                                        name="subtitles"
+                                        {{ out("editShow.html", "checked(show.subtitles and settings.USE_SUBTITLES)", [], False) }}
+                                        {{ out("editShow.html", "disabled(settings.USE_SUBTITLES)", [], False) }}
+                                    >
+                                    <label for="subtitles">{{ out("editShow.html", "_('search for subtitles')", [], False) }}</label>
+                                </div>
+                            </div>
+                            <div id="content_subtitles" {{ out("editShow.html", "hidden(show.subtitles and settings.USE_SUBTITLES)", [], False) }}>
                                 <div class="field-pair row">
                                     <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Anime')", [], False) }}</span>
+                                        <span class="component-title">{{ out("editShow.html", "_('Use SC Metadata')", [], False) }}</span>
                                     </div>
                                     <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="checkbox" id="anime" name="anime" {{ out("editShow.html", "checked(show.is_anime)", [], False) }}>
-                                                <label for="anime">{{ out("editShow.html", "_('check if the show is Anime')", [], False) }}</label>
-                                            </div>
+                                        <input
+                                            id="subtitles_sc_metadata"
+                                            type="checkbox"
+                                            name="subtitles_sc_metadata"
+                                            {{ out("editShow.html", "checked(show.subtitles_sc_metadata)", [], False) }}
+                                        >
+                                        <label for="subtitles_sc_metadata">{{ out("editShow.html", "_('use SickChill metadata when searching for subtitle, this will override the autodiscovered metadata')", [], False) }}</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Paused')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <input
+                                        id="paused"
+                                        type="checkbox"
+                                        name="paused"
+                                        {{ out("editShow.html", "checked(show.paused)", [], False) }}
+                                        title="paused"
+                                    >
+                                    <label for="paused">{{ out("editShow.html", "_('pause this show (SickChill will not download episodes)')", [], False) }}</label>
+                                </div>
+                            </div>
+
+                        </fieldset>
+                    </div>
+
+                    <!-- Format -->
+                    <div id="format">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <h3>{{ out("editShow.html", "_('Format Settings')", [], False) }}</h3>
+                            </div>
+                        </div>
+                        <fieldset class="component-group-list">
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Air by date')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="airbydate"
+                                                type="checkbox"
+                                                name="air_by_date"
+                                                {{ out("editShow.html", "checked(show.air_by_date)", [], False) }}
+                                            >
+                                            <label for="airbydate">{{ out("editShow.html", "_('check if the show is released as Show.03.02.2010 rather than Show.S02E03.')", [], False) }}</label>
                                         </div>
-                                        <div id="anime-extras" {{ out("editShow.html", "('', 'style=\"display:none;\"')[not show.is_anime]", [], False) }}>
-                                            <div id="anime-numbering">
-                                                <div class="row">
-                                                    <div class="col-md-12" style="padding-left: 1.5em;">
-                                                        <input type="radio" name="anime_numbering" id="anime_absolute" value="{{ out("editShow.html", "common.ANIME_ABSOLUTE", [], False) }}" {{ out("editShow.html", "checked(int(show.anime or 0) != common.ANIME_SEASON_EPISODE)", [], False) }} />
-                                                        <label for="anime_absolute">{{ out("editShow.html", "_('Absolute numbering (Show.265 rather than Show.S02E03)')", [], False) }}</label>
-                                                    </div>
-                                                </div>
-                                                <div class="row">
-                                                    <div class="col-md-12" style="padding-left: 1.5em;">
-                                                        <input type="radio" name="anime_numbering" id="anime_season" value="{{ out("editShow.html", "common.ANIME_SEASON_EPISODE", [], False) }}" {{ out("editShow.html", "checked(int(show.anime or 0) == common.ANIME_SEASON_EPISODE)", [], False) }} />
-                                                        <label for="anime_season">{{ out("editShow.html", "_('Season/episode numbering (Show.S02E03, still search anime providers)')", [], False) }}</label>
-                                                    </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label style="color:red" for="airbydate">{{ out("editShow.html", "_('in case of an air date conflict between regular and special episodes, the later will be ignored.')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Anime')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="anime"
+                                                type="checkbox"
+                                                name="anime"
+                                                {{ out("editShow.html", "checked(show.is_anime)", [], False) }}
+                                            >
+                                            <label for="anime">{{ out("editShow.html", "_('check if the show is Anime')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                    <div id="anime-extras" style="{{ out("editShow.html", "('', 'display:none;')[not show.is_anime]", [], False) }}">
+                                        <div id="anime-numbering">
+                                            <div class="row">
+                                                <div class="col-md-12" style="padding-left: 1.5em;">
+                                                    <input
+                                                        id="anime_absolute"
+                                                        type="radio"
+                                                        name="anime_numbering"
+                                                        value="{{ out("editShow.html", "common.ANIME_ABSOLUTE", [], False) }}"
+                                                        {{ out("editShow.html", "checked(int(show.anime or 0) != common.ANIME_SEASON_EPISODE)", [], False) }}
+                                                    >
+                                                    <label for="anime_absolute">{{ out("editShow.html", "_('Absolute numbering (Show.265 rather than Show.S02E03)')", [], False) }}</label>
                                                 </div>
                                             </div>
                                             <div class="row">
-                                                <div class="col-md-12">
-                                                    {% include "inc_blackwhitelist.html" %}
+                                                <div class="col-md-12" style="padding-left: 1.5em;">
+                                                    <input
+                                                        id="anime_season"
+                                                        type="radio"
+                                                        name="anime_numbering"
+                                                        value="{{ out("editShow.html", "common.ANIME_SEASON_EPISODE", [], False) }}"
+                                                        {{ out("editShow.html", "checked(int(show.anime or 0) == common.ANIME_SEASON_EPISODE)", [], False) }}
+                                                    >
+                                                    <label for="anime_season">{{ out("editShow.html", "_('Season/episode numbering (Show.S02E03, still search anime providers)')", [], False) }}</label>
                                                 </div>
                                             </div>
                                         </div>
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Sports')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                         <div class="row">
                                             <div class="col-md-12">
-                                                <input type="checkbox" id="sports" name="sports" {{ out("editShow.html", "checked(show.sports)", [], False) }}/>
-                                                <label>{{ out("editShow.html", "_('check if the show is a sporting or MMA event released as Show.03.02.2010 rather than Show.S02E03')", [], False) }}</label>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label for="sports" style="color:red">{{ out("editShow.html", "_('in case of an air date conflict between regular and special episodes, the later will be ignored.')", [], False) }}</label>
+                                                {% include "inc_blackwhitelist.html" %}
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Season folders')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="checkbox" id="season_folders" name="season_folders" title="season_folders" {{ out("editShow.html", "checked(show.season_folders or settings.NAMING_FORCE_FOLDERS)", [], False) }} {{ out("editShow.html", "disabled(not settings.NAMING_FORCE_FOLDERS)", [], False) }} />
-                                        <label for="season_folders">{{ out("editShow.html", "_('group episodes by season folder (uncheck to store in a single folder)')", [], False) }}</label>
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Scene Numbering')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="checkbox" id="scene" name="scene" {{ out("editShow.html", "checked(show.scene)", [], False) }} />
-                                        <label for="scene">{{ out("editShow.html", "_('search by scene numbering (uncheck to search by indexer numbering)')", [], False) }}</label>
-                                    </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Season Order')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                {{ exec_py("editShow.html", "\ncurrent_order = getattr(show, 'resolved_seasons_order', None) or getattr(show, 'seasons_order', None) or ('dvd' if show.dvdorder else 'default')\nif current_order == 'official':\n    current_order = 'default'\ntype_options = season_order_types if season_order_types else [{'slug': 'default', 'name': 'Aired Order'}, {'slug': 'dvd', 'name': 'DVD Order'}]\n") }}
-                                                <select name="seasons_order" id="seasons_order" class="form-control input-sm" style="max-width: 22em;">
-{% for opt in py("editShow.html", "type_options") %}{{ push_frame() }}{{ loop_bind(loop, opt=opt) }}                                                        <option value="{{ out("editShow.html", "opt['slug']", [], False) }}" {{ out("editShow.html", "selected(opt['slug'] == current_order)", [], False) }}>{{ out("editShow.html", "opt['name']", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}{% if py("editShow.html", "current_order not in [o['slug'] for o in type_options]") %}                                                        <option value="{{ out("editShow.html", "current_order", [], False) }}" {{ out("editShow.html", "selected(True)", [], False) }}>{{ out("editShow.html", "current_order", [], False) }}</option>
-{% endif %}                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label for="seasons_order">{{ out("editShow.html", "_('Episode numbering from TheTVDB for this series. Labels are TVDB names for this show (e.g. Aired Order, Absolute Order, or a platform name when TVDB provides one). The stored value is the type slug (default, absolute, alternate, …). Changing this runs a full update and reloads the show page.')", [], False) }}</label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                            </fieldset>
-
-                        </div>
-
-                        <!-- Advanced -->
-                        <div id="advanced">
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <h3>{{ out("editShow.html", "_('Advanced Settings')", [], False) }}</h3>
                                 </div>
                             </div>
 
-                            <fieldset class="component-group-list">
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Ignored Words')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="text" id="rls_ignore_words"
-                                                    name="rls_ignore_words" value="{{ out("editShow.html", "show.rls_ignore_words", [], False) }}"
-                                                    class="form-control input-sm input350" autocapitalize="off" />
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label for="rls_ignore_words">{{ out("editShow.html", "_('comma-separated <i>e.g. \"word1,word2,word3</i>\"')", [], True) }}</label>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label>{{ out("editShow.html", "_('search results with one or more words from this list will be ignored.')", [], False) }}<br>
-                                                    <b>{{ out("editShow.html", "_('note')", [], False) }}:</b> {{ out("editShow.html", "_('this option adds to the globally ignored words!')", [], False) }}</label>
-                                            </div>
-                                        </div>
-                                    </div>
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Sports')", [], False) }}</span>
                                 </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Preferred Words')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="text" id="rls_prefer_words" name="rls_prefer_words"
-                                                    value="{{ out("editShow.html", "show.rls_prefer_words", [], False) }}" autocapitalize="off"
-                                                    class="form-control input-sm input350" />
-                                                <br/>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label for="rls_prefer_words">{{ out("editShow.html", "_('comma-separated <i>e.g. \"word1,word2,word3</i>\"')", [], True) }}</label>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label>{{ out("editShow.html", "_('search results with these words will be preferred in this order.')", [], False) }}<br>
-                                                    <b>{{ out("editShow.html", "_('note')", [], False) }}:</b> {{ out("editShow.html", "_('this option overrides the globally preferred words!')", [], False) }}</label>
-                                            </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="sports"
+                                                type="checkbox"
+                                                name="sports"
+                                                {{ out("editShow.html", "checked(show.sports)", [], False) }}
+                                            >
+                                            <label>{{ out("editShow.html", "_('check if the show is a sporting or MMA event released as Show.03.02.2010 rather than Show.S02E03')", [], False) }}</label>
                                         </div>
                                     </div>
-                                </div>
-
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Required Words')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="text" id="rls_require_words" name="rls_require_words"
-                                                    value="{{ out("editShow.html", "show.rls_require_words", [], False) }}" autocapitalize="off"
-                                                    class="form-control input-sm input350" />
-                                                <br/>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label for="rls_require_words">{{ out("editShow.html", "_('comma-separated <i>e.g. \"word1,+word2,word3</i>\"')", [], True) }}</label>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label>{{ out("editShow.html", "_('search results with no words from this list will be ignored.')", [], False) }}<br>
-                                                    {{ out("editShow.html", "_('words starting with a plus sign must all be present.')", [], False) }}<br>
-                                                    <b>{{ out("editShow.html", "_('note')", [], False) }}:</b> {{ out("editShow.html", "_('this option overrides the globally required words!')", [], False) }}</label>
-                                            </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label style="color:red" for="sports">{{ out("editShow.html", "_('in case of an air date conflict between regular and special episodes, the later will be ignored.')", [], False) }}</label>
                                         </div>
                                     </div>
-                                </div>
-
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Scene Exception')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="text" id="SceneName" class="form-control input-sm input250" autocapitalize="off" />
-                                                <select id="SceneSeason" class="form-control input-sm" style="width: 95px">
-{% for season in py("editShow.html", "range(0, len(seasonResults) + 1)") %}{{ push_frame() }}{{ loop_bind(loop, season=season) }}{% if py("editShow.html", "season == 0") %}                                                            {{ exec_py("editShow.html", "season = -1 ") }}
-{% endif %}                                                        <option data-season="{{ out("editShow.html", "season", [], False) }}">{{ out("editShow.html", "_('Show') if season == -1 else _('Season ') + str(season)", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                                                </select>
-                                                <input class="btn btn-inline" type="button" value="{{ out("editShow.html", "_('Add')", [], False) }}" id="addSceneName" />
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <input type="hidden" id="exceptions" name="exceptions_list" />
-                                                <select id="exceptions_list" multiple
-                                                        style="height:200px;" class="form-control input350 exceptions_list" title="exceptions_list">
-{% for season in py("editShow.html", "range(0, len(seasonResults) + 1)") %}{{ push_frame() }}{{ loop_bind(loop, season=season) }}{% if py("editShow.html", "season == 0") %}                                                            {{ exec_py("editShow.html", "season = -1 ") }}
-{% endif %}                                                        <optgroup data-season="{{ out("editShow.html", "season", [], False) }}" label="{{ out("editShow.html", "_('Show') if season == -1 else _('Season ') + str(season)", [], False) }}">
-{% if py("editShow.html", "season in scene_exceptions") %}{% for exception in py("editShow.html", "scene_exceptions[season]") %}{{ push_frame() }}{{ loop_bind(loop, exception=exception) }}                                                                    <option {{ out("editShow.html", "disabled(exception[\"custom\"])", [], False) }} value="{{ out("editShow.html", "exception[\"show_name\"]", [], False) }}">
-                                                                        {{ out("editShow.html", "exception[\"show_name\"]", [], False) }}
-                                                                    </option>
-{{ pop_frame() }}{% endfor %}{% else %}                                                            <option class="empty" disabled>{{ out("editShow.html", "_('None')", [], False) }}</option>
-{% endif %}                                                        </optgroup>
-{{ pop_frame() }}{% endfor %}                                                </select>
-                                                <div>
-                                                    <input id="removeSceneName" value="{{ out("editShow.html", "_('Remove')", [], False) }}" class="btn float-left" type="button" style="margin-top: 10px;" />
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label>{{ out("editShow.html", "_('this will affect episode search on NZB and torrent providers.')", [], False) }}</label>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label>{{ out("editShow.html", "_('this list appends to the original show name.')", [], False) }}</label>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <label>{{ out("editShow.html", "_('disabled entries come from a central file on github,')", [], False) }}<br>
-                                                    {{ out("editShow.html", "_('if you think something is wrong please go to <a href=\"https://discord.com/channels/502612977271439372/502612977803984898\">Discord Chat</a>.')", [], True) }}</label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                            </fieldset>
-                        </div>
-
-                        <!-- Customize -->
-                        <div id="customize">
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <h3>{{ out("editShow.html", "_('Customize Settings')", [], False) }}</h3>
                                 </div>
                             </div>
 
-                            <fieldset class="component-group-list">
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Season folders')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <input
+                                        id="season_folders"
+                                        type="checkbox"
+                                        name="season_folders"
+                                        title="season_folders"
+                                        {{ out("editShow.html", "checked(show.season_folders or settings.NAMING_FORCE_FOLDERS)", [], False) }}
+                                        {{ out("editShow.html", "disabled(not settings.NAMING_FORCE_FOLDERS)", [], False) }}
+                                    >
+                                    <label for="season_folders">{{ out("editShow.html", "_('group episodes by season folder (uncheck to store in a single folder)')", [], False) }}</label>
+                                </div>
+                            </div>
 
-                                <!-- Name -->
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Name')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <input type="text" name="custom_name" id="custom_name" placeholder="{{ out("editShow.html", "show.show_name", [], False) }}" value="{{ out("editShow.html", "show.custom_name", [], False) }}"
-                                            list="scene_exceptions"
-                                            class="form-control input-sm input350"
-                                            autocapitalize="off" title="Name" />
-                                    </div>
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Scene Numbering')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <input
+                                        id="scene"
+                                        type="checkbox"
+                                        name="scene"
+                                        {{ out("editShow.html", "checked(show.scene)", [], False) }}
+                                    >
+                                    <label for="scene">{{ out("editShow.html", "_('search by scene numbering (uncheck to search by indexer numbering)')", [], False) }}</label>
+                                </div>
+                            </div>
 
-{% if py("editShow.html", "-1 in scene_exceptions") %}                                    <datalist id="scene_exceptions">
-{% for exception in py("editShow.html", "scene_exceptions[-1]") %}{{ push_frame() }}{{ loop_bind(loop, exception=exception) }}                                            <option>{{ out("editShow.html", "exception[\"show_name\"]", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                                    </datalist>
-{% endif %}                                </div>
-
-                                <!-- Poster -->
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Poster')", [], False) }}</span>
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Season Order')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            {{ exec_py("editShow.html", "\ncurrent_order = getattr(show, 'resolved_seasons_order', None) or getattr(show, 'seasons_order', None) or ('dvd' if show.dvdorder else 'default')\nif current_order == 'official':\n    current_order = 'default'\ntype_options = season_order_types if season_order_types else [{'slug': 'default', 'name': 'Aired Order'}, {'slug': 'dvd', 'name': 'DVD Order'}]\n") }}
+                                            <select
+                                                id="seasons_order"
+                                                class="form-control input-sm"
+                                                style="max-width: 22em;"
+                                                name="seasons_order"
+                                            >
+                                                {% for opt in py("editShow.html", "type_options") %}{{ push_frame() }}{{ loop_bind(loop, opt=opt) }}
+                                                <option value="{{ out("editShow.html", "opt['slug']", [], False) }}" {{ out("editShow.html", "selected(opt['slug'] == current_order)", [], False) }}>{{ out("editShow.html", "opt['name']", [], False) }}</option>
+                                                {{ pop_frame() }}{% endfor %}{% if py("editShow.html", "current_order not in [o['slug'] for o in type_options]") %}
+                                                <option value="{{ out("editShow.html", "current_order", [], False) }}" {{ out("editShow.html", "selected(True)", [], False) }}>{{ out("editShow.html", "current_order", [], False) }}</option>
+                                                {% endif %}
+                                            </select>
+                                        </div>
                                     </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <div class="poster-container">
-                                                    <input type="hidden" name="poster" />
-                                                    <img src="{{ out("editShow.html", "static_url(show.show_image_url('poster'))", [], False) }}?t={{ out("editShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
-                                                        data-image-type="poster"
-                                                        class="custom-image tvshowImg" alt="{{ out("editShow.html", "_('Poster for')", [], False) }} {{ out("editShow.html", "show.name", [], False) }}"
-                                                    />
-                                                </div>
-                                            </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="seasons_order">{{ out("editShow.html", "_('Episode numbering from TheTVDB for this series. Labels are TVDB names for this show (e.g. Aired Order, Absolute Order, or a platform name when TVDB provides one). The stored value is the type slug (default, absolute, alternate, …). Changing this runs a full update and reloads the show page.')", [], False) }}</label>
                                         </div>
                                     </div>
                                 </div>
+                            </div>
 
-                                <!-- Banner -->
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Banner')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <div class="banner-container">
-                                                    <input type="hidden" name="banner" />
-                                                    <img src="{{ out("editShow.html", "static_url(show.show_image_url('banner'))", [], False) }}?t={{ out("editShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
-                                                         data-image-type="banner"
-                                                         class="custom-image banner" alt="{{ out("editShow.html", "_('Banner for')", [], False) }} {{ out("editShow.html", "show.name", [], False) }}"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                        </fieldset>
 
-                                <!-- Fanart -->
-                                <div class="field-pair row">
-                                    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <span class="component-title">{{ out("editShow.html", "_('Background')", [], False) }}</span>
-                                    </div>
-                                    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <div class="fanart-container">
-                                                    <input type="hidden" name="fanart" />
-                                                    <img src="{{ out("editShow.html", "static_url(show.show_image_url('fanart'))", [], False) }}?t={{ out("editShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
-                                                        data-image-type="fanart"
-                                                        class="custom-image tvshowImg" alt="{{ out("editShow.html", "_('Fanart for')", [], False) }} {{ out("editShow.html", "show.name", [], False) }}"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </fieldset>
-                        </div>
                     </div>
 
-                    <br/>
-                    <div class="row">
-                        <div class="col-lg-2 col-md-2 col-sm-2 col-xs-12">
-                            <input type="submit" id="submit" class="btn pull-left config_submitter button" value="{{ out("editShow.html", "_('Save Changes')", [], False) }}" />
+                    <!-- Advanced -->
+                    <div id="advanced">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <h3>{{ out("editShow.html", "_('Advanced Settings')", [], False) }}</h3>
+                            </div>
                         </div>
+
+                        <fieldset class="component-group-list">
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Ignored Words')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="rls_ignore_words"
+                                                type="text"
+                                                class="form-control input-sm input350"
+                                                autocapitalize="off"
+                                                name="rls_ignore_words"
+                                                value="{{ out("editShow.html", "show.rls_ignore_words", [], False) }}"
+                                            >
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="rls_ignore_words">{{ out("editShow.html", "_('comma-separated <i>e.g. \"word1,word2,word3</i>\"')", [], True) }}</label>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label>{{ out("editShow.html", "_('search results with one or more words from this list will be ignored.')", [], False) }}<br>
+                                                <b>{{ out("editShow.html", "_('note')", [], False) }}:</b> {{ out("editShow.html", "_('this option adds to the globally ignored words!')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Preferred Words')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="rls_prefer_words"
+                                                type="text"
+                                                class="form-control input-sm input350"
+                                                autocapitalize="off"
+                                                name="rls_prefer_words"
+                                                value="{{ out("editShow.html", "show.rls_prefer_words", [], False) }}"
+                                            >
+                                            <br>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="rls_prefer_words">{{ out("editShow.html", "_('comma-separated <i>e.g. \"word1,word2,word3</i>\"')", [], True) }}</label>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label>{{ out("editShow.html", "_('search results with these words will be preferred in this order.')", [], False) }}<br>
+                                                <b>{{ out("editShow.html", "_('note')", [], False) }}:</b> {{ out("editShow.html", "_('this option overrides the globally preferred words!')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Required Words')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="rls_require_words"
+                                                type="text"
+                                                class="form-control input-sm input350"
+                                                autocapitalize="off"
+                                                name="rls_require_words"
+                                                value="{{ out("editShow.html", "show.rls_require_words", [], False) }}"
+                                            >
+                                            <br>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="rls_require_words">{{ out("editShow.html", "_('comma-separated <i>e.g. \"word1,+word2,word3</i>\"')", [], True) }}</label>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label>{{ out("editShow.html", "_('search results with no words from this list will be ignored.')", [], False) }}<br>
+                                                {{ out("editShow.html", "_('words starting with a plus sign must all be present.')", [], False) }}<br>
+                                                <b>{{ out("editShow.html", "_('note')", [], False) }}:</b> {{ out("editShow.html", "_('this option overrides the globally required words!')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Scene Exception')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="SceneName"
+                                                type="text"
+                                                class="form-control input-sm input250"
+                                                autocapitalize="off"
+                                            >
+                                            <select
+                                                id="SceneSeason"
+                                                class="form-control input-sm"
+                                                style="width: 95px"
+                                            >
+                                                {% for season in py("editShow.html", "range(0, len(seasonResults) + 1)") %}{{ push_frame() }}{{ loop_bind(loop, season=season) }}{% if py("editShow.html", "season == 0") %} {{ exec_py("editShow.html", "season = -1 ") }}
+                                                {% endif %}
+                                                <option data-season="{{ out("editShow.html", "season", [], False) }}">{{ out("editShow.html", "_('Show') if season == -1 else _('Season ') + str(season)", [], False) }}</option>
+                                                {{ pop_frame() }}{% endfor %}
+                                            </select>
+                                            <input
+                                                id="addSceneName"
+                                                type="button"
+                                                class="btn btn-inline"
+                                                value="{{ out("editShow.html", "_('Add')", [], False) }}"
+                                            >
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="exceptions"
+                                                type="hidden"
+                                                name="exceptions_list"
+                                            >
+                                            <select
+                                                id="exceptions_list"
+                                                class="form-control input350 exceptions_list"
+                                                style="height:200px;"
+                                                multiple
+                                                title="exceptions_list"
+                                            >
+                                                {% for season in py("editShow.html", "range(0, len(seasonResults) + 1)") %}{{ push_frame() }}{{ loop_bind(loop, season=season) }}{% if py("editShow.html", "season == 0") %} {{ exec_py("editShow.html", "season = -1 ") }}
+                                                {% endif %}
+                                                <optgroup data-season="{{ out("editShow.html", "season", [], False) }}" label="{{ out("editShow.html", "_('Show') if season == -1 else _('Season ') + str(season)", [], False) }}">
+                                                    {% if py("editShow.html", "season in scene_exceptions") %}{% for exception in py("editShow.html", "scene_exceptions[season]") %}{{ push_frame() }}{{ loop_bind(loop, exception=exception) }}
+                                                    <option {{ out("editShow.html", "disabled(exception[\"custom\"])", [], False) }} value="{{ out("editShow.html", "exception[\"show_name\"]", [], False) }}">
+                                                        {{ out("editShow.html", "exception[\"show_name\"]", [], False) }}
+                                                    </option>
+                                                    {{ pop_frame() }}{% endfor %}{% else %}
+                                                    <option class="empty" disabled>{{ out("editShow.html", "_('None')", [], False) }}</option>
+                                                    {% endif %}
+                                                </optgroup>
+                                                {{ pop_frame() }}{% endfor %}
+                                            </select>
+                                            <div>
+                                                <input
+                                                    id="removeSceneName"
+                                                    type="button"
+                                                    class="btn float-left"
+                                                    style="margin-top: 10px;"
+                                                    value="{{ out("editShow.html", "_('Remove')", [], False) }}"
+                                                >
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label>{{ out("editShow.html", "_('this will affect episode search on NZB and torrent providers.')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label>{{ out("editShow.html", "_('this list appends to the original show name.')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label>{{ out("editShow.html", "_('disabled entries come from a central file on github,')", [], False) }}<br>
+                                                {{ out("editShow.html", "_('if you think something is wrong please go to <a href=\"https://discord.com/channels/502612977271439372/502612977803984898\">Discord Chat</a>.')", [], True) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </fieldset>
                     </div>
 
-                </form>
-            </div>
+                    <!-- Customize -->
+                    <div id="customize">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <h3>{{ out("editShow.html", "_('Customize Settings')", [], False) }}</h3>
+                            </div>
+                        </div>
+
+                        <fieldset class="component-group-list">
+
+                            <!-- Name -->
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Name')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <input
+                                        id="custom_name"
+                                        type="text"
+                                        class="form-control input-sm input350"
+                                        autocapitalize="off"
+                                        list="scene_exceptions"
+                                        name="custom_name"
+                                        placeholder="{{ out("editShow.html", "show.show_name", [], False) }}"
+                                        title="Name"
+                                        value="{{ out("editShow.html", "show.custom_name", [], False) }}"
+                                    >
+                                </div>
+
+                                {% if py("editShow.html", "-1 in scene_exceptions") %}
+                                <datalist id="scene_exceptions">
+                                    {% for exception in py("editShow.html", "scene_exceptions[-1]") %}{{ push_frame() }}{{ loop_bind(loop, exception=exception) }}
+                                    <option>{{ out("editShow.html", "exception[\"show_name\"]", [], False) }}</option>
+                                    {{ pop_frame() }}{% endfor %}
+                                </datalist>
+                                {% endif %}
+                            </div>
+
+                            <!-- Poster -->
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Poster')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="poster-container">
+                                                <input type="hidden" name="poster">
+                                                <img
+                                                    class="custom-image tvshowImg"
+                                                    alt="{{ out("editShow.html", "_('Poster for')", [], False) }} {{ out("editShow.html", "show.name", [], False) }}"
+                                                    data-image-type="poster"
+                                                    src="{{ out("editShow.html", "static_url(show.show_image_url('poster'))", [], False) }}?t={{ out("editShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
+                                                >
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Banner -->
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Banner')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="banner-container">
+                                                <input type="hidden" name="banner">
+                                                <img
+                                                    class="custom-image banner"
+                                                    alt="{{ out("editShow.html", "_('Banner for')", [], False) }} {{ out("editShow.html", "show.name", [], False) }}"
+                                                    data-image-type="banner"
+                                                    src="{{ out("editShow.html", "static_url(show.show_image_url('banner'))", [], False) }}?t={{ out("editShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
+                                                >
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Fanart -->
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <span class="component-title">{{ out("editShow.html", "_('Background')", [], False) }}</span>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="fanart-container">
+                                                <input type="hidden" name="fanart">
+                                                <img
+                                                    class="custom-image tvshowImg"
+                                                    alt="{{ out("editShow.html", "_('Fanart for')", [], False) }} {{ out("editShow.html", "show.name", [], False) }}"
+                                                    data-image-type="fanart"
+                                                    src="{{ out("editShow.html", "static_url(show.show_image_url('fanart'))", [], False) }}?t={{ out("editShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
+                                                >
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
+                </div>
+
+                <br>
+                <div class="row">
+                    <div class="col-lg-2 col-md-2 col-sm-2 col-xs-12">
+                        <input
+                            id="submit"
+                            type="submit"
+                            class="btn pull-left config_submitter button"
+                            value="{{ out("editShow.html", "_('Save Changes')", [], False) }}"
+                        >
+                    </div>
+                </div>
+
+            </form>
         </div>
     </div>
+</div>
 
 {% endblock %}

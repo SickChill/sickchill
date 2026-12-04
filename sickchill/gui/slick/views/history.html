@@ -3,139 +3,248 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3MucGF0aFxuaW1wb3J0IGRhdGV0aW1lXG5cbmZyb20gc2lja2No
 %%#}
 {% extends "layouts/main.html" %}
 
-
 {% block content %}{{ ensure("history.html") }}
-    {{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
-    <div class="row">
-        <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12 pull-right">
-            <div class="pull-right">
-                <label>
-                    <span>{{ out("history.html", "_('Limit')", [], False) }}:</span>
-                    <select name="history_limit" id="history_limit" class="form-control form-control-inline input-sm" title="Limit">
-{% for val in py("history.html", "[10, 25, 50, 100, 250, 500, 750, 1000, 0]") %}{{ push_frame() }}{{ loop_bind(loop, val=val) }}                            <option value="{{ out("history.html", "val", [], False) }}" {{ out("history.html", "selected(limit == val)", [], False) }}>{{ out("history.html", "(val, _(\"All\"))[val == 0]", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                    </select>
-                    &nbsp
-                </label>
-                <label>
-                    <span> {{ out("history.html", "_('Layout')", [], False) }}:</span>
-                    <select id="layout" class="form-control form-control-inline input-sm">
-{% for layout in py("history.html", "['compact', 'detailed']") %}{{ push_frame() }}{{ loop_bind(loop, layout=layout) }}                            <option class="text-capitalize" value="{{ out("history.html", "scRoot", [], False) }}/setHistoryLayout/?layout={{ out("history.html", "layout", [], False) }}" {{ out("history.html", "selected(layout == settings.HISTORY_LAYOUT)", [], False) }}>{{ out("history.html", "_(layout)", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                    </select>
-                </label>
-            </div>
-        </div>
-        <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
-{% if py("history.html", "not header is UNDEFINED") %}                <h1 class="header">{{ out("history.html", "header", [], False) }}</h1>
-{% else %}                <h1 class="title">{{ out("history.html", "title", [], False) }}</h1>
-{% endif %}        </div>
-    </div>
-    <div class="row">
-        <div class="col-md-12">
-            <div class="horizontal-scroll">
-                <table id="historyTable" class="sickchillTable tablesorter">
-{% if py("history.html", "settings.HISTORY_LAYOUT == 'detailed'") %}                        <thead>
-                        <tr>
-                            <th class="nowrap">{{ out("history.html", "_('Time')", [], False) }}</th>
-                            <th>{{ out("history.html", "_('Episode')", [], False) }}</th>
-                            <th>{{ out("history.html", "_('Action')", [], False) }}</th>
-                            <th>{{ out("history.html", "_('Provider')", [], False) }}</th>
-                            <th>{{ out("history.html", "_('Quality')", [], False) }}</th>
-                            <th class="col-checkbox"><input type="checkbox" class="bulkCheck" id="removeCheck" aria-label="column check" /></th>
-                        </tr>
-                        </thead>
-                        <tbody>
-{% for hItem in py("history.html", "historyResults") %}{{ push_frame() }}{{ loop_bind(loop, hItem=hItem) }}                                {{ exec_py("history.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(hItem['action'])) ") }}
-                                <tr>
-                                    <td class="text-center align-middle">
-                                        {{ exec_py("history.html", "\n# noinspection PyCallByClass\nair_date = scdatetime.scdatetime.scfdatetime(datetime.datetime.strptime(str(hItem['date']), History.date_format), show_seconds=True)\nisoDate = datetime.datetime.strptime(str(hItem['date']), History.date_format).isoformat()\n") }}
-                                        <time datetime="{{ out("history.html", "isoDate", [], False) }}" class="date">{{ out("history.html", "air_date", [], False) }}</time>
-                                    </td>
-                                    <td class="tvShow text-center align-middle col-md-3"><a href="{{ out("history.html", "scRoot", [], False) }}/home/displayShow?show={{ out("history.html", "hItem['show_id']", [], False) }}#S{{ out("history.html", "hItem['season']", [], False) }}E{{ out("history.html", "hItem['episode']", [], False) }}">
-                                        {{ out("history.html", "\"{} - S{:02}E{:02}\".format(hItem['show_name'], int(hItem['season']), int(hItem['episode']))", [], False) }} {{ out("history.html", "('', '<span class=\"quality Proper\">Proper</span>')[\"proper\" in hItem['resource'].lower() or \"repack\" in hItem['resource'].lower()]", [], True) }}
-                                    </a></td>
-                                    <td class="text-center align-middle" {{ out("history.html", "('', 'class=\"subtitles_column\"')[curStatus == SUBTITLED]", [], False) }}>
-{% if py("history.html", "curStatus == SUBTITLED") %}                                            <img width="16" height="11" class="align-middle text-center" src="{{ out("history.html", "static_url('images/subtitles/flags/' + hItem['resource'] + '.png')", [], False) }}" onError="this.onerror=null;this.src='{{ out("history.html", "static_url('images/flags/unknown.png')", [], False) }}';">
-{% endif %}                                        <span style="cursor: help; vertical-align:middle;" title="{{ out("history.html", "os.path.basename(hItem['resource'])", [], False) }}">{{ out("history.html", "statusStrings[curStatus]", [], False) }}</span>
-                                    </td>
-                                    <td class="text-center align-middle">
-{% if py("history.html", "curStatus in [DOWNLOADED, ARCHIVED]") %}{% if py("history.html", "hItem['provider'] != '-1'") %}                                                <span class="align-middle text-center"><i>{{ out("history.html", "hItem['provider']", [], False) }}</i></span>
-{% else %}                                                <span class="align-middle text-center"><i>{{ out("history.html", "_('Unknown')", [], False) }}</i></span>
-{% endif %}{% elif py("history.html", "hItem['provider'] and curStatus in [SNATCHED, FAILED]") %}                                            {{ exec_py("history.html", "provider = providers.getProviderClass(GenericProvider.make_id(hItem['provider'])) ") }}
-{% if py("history.html", "provider is not None") %}                                                <img src="{{ out("history.html", "static_url('images/providers/' + provider.image_name())", [], False) }}" width="16" height="16" class="align-middle text-center" /> <span class="align-middle text-center">{{ out("history.html", "provider.name", [], False) }}</span>
-{% else %}                                                <img src="{{ out("history.html", "static_url('images/providers/missing.png')", [], False) }}" width="16" height="16" class="align-middle text-center" title="missing provider" /> <span class="align-middle text-center">{{ out("history.html", "_('Missing Provider')", [], False) }}</span>
-{% endif %}{% else %}                                            <img src="{{ out("history.html", "static_url('images/subtitles/' + hItem['provider'] + '.png')", [], False) }}" width="16" height="16" class="align-middle text-center" /> <span class="align-middle text-center text-capitalize">{{ out("history.html", "hItem['provider']", [], False) }}</span>
-{% endif %}                                    </td>
-                                    <td class="text-center align-top col-md-1 word-wrap">
-                                        {{ out("history.html", "renderQualityPill(curQuality)", [], False) }}
-                                    </td>
-                                    <td class="text-center align-middle">
-                                        {{ exec_py("history.html", "uniqueid = '-'.join([str(hItem['date']), str(hItem['show_id']), str(hItem['season']), str(hItem['episode'])]) ") }}
-                                        <input type="checkbox" class="removeCheck text-center align-middle" id="remove-{{ out("history.html", "uniqueid", [], False) }}" />
-                                    </td>
-                                </tr>
-{{ pop_frame() }}{% endfor %}                        </tbody>
-                        <tfoot>
-                        <tr>
-                            <th class="nowrap" colspan="6">&nbsp;</th>
-                        </tr>
-                        </tfoot>
-{% else %}                        <thead>
-                        <tr>
-                            <th class="nowrap">{{ out("history.html", "_('Time')", [], False) }}</th>
-                            <th>{{ out("history.html", "_('Episode')", [], False) }}</th>
-                            <th>{{ out("history.html", "_('Snatched')", [], False) }}</th>
-                            <th>{{ out("history.html", "_('Downloaded')", [], False) }}</th>
-{% if py("history.html", "settings.USE_SUBTITLES") %}                                <th>{{ out("history.html", "_('Subtitled')", [], False) }}</th>
-{% endif %}                            <th>{{ out("history.html", "_('Quality')", [], False) }}</th>
-                            <th class="col-checkbox" class="text-center align-middle"><input type="checkbox" class="bulkCheck" id="removeCheck" /></th>
-                        </tr>
-                        </thead>
-                        <tbody>
-{% for hItem in py("history.html", "compactResults") %}{{ push_frame() }}{{ loop_bind(loop, hItem=hItem) }}                                <tr>
-                                    <td class="text-center align-middle">
-                                        {{ exec_py("history.html", "\n# noinspection PyCallByClass\nair_date = scdatetime.scdatetime.scfdatetime(datetime.datetime.strptime(str(hItem['actions'][0]['time']), History.date_format), show_seconds=True)\nisoDate = datetime.datetime.strptime(str(hItem['actions'][0]['time']), History.date_format).isoformat('T')\n") }}
-                                        <time datetime="{{ out("history.html", "isoDate", [], False) }}" class="date">{{ out("history.html", "air_date", [], False) }}</time>
-                                    </td>
-                                    <td class="tvShow align-middle text-center col-md-3">
-                                        <span>
-                                            <a href="{{ out("history.html", "scRoot", [], False) }}/home/displayShow?show={{ out("history.html", "hItem['show_id']", [], False) }}#season-{{ out("history.html", "hItem['season']", [], False) }}">
-                                                {{ out("history.html", "\"{} - S{:02}E{:02}\".format(hItem['show_name'], int(hItem['season']), int(hItem['episode']))", [], False) }}{{ out("history.html", "('', ' <span class=\"quality Proper\">Proper</span>')['proper' in hItem['resource'].lower() or 'repack' in hItem['resource'].lower()]", [], True) }}
-                                            </a>
-                                        </span>
-                                    </td>
-                                    <td class="text-center align-middle">
-{% for action in py("history.html", "sorted(hItem['actions'], key=itemgetter('provider'))") %}{{ push_frame() }}{{ loop_bind(loop, action=action) }}                                            {{ exec_py("history.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(action['action'])) ") }}
-{% if py("history.html", "curStatus in [SNATCHED, FAILED, DOWNLOADED, ARCHIVED]") %}                                                {{ exec_py("history.html", "provider = providers.getProviderClass(GenericProvider.make_id(action['provider'])) ") }}
-{% if py("history.html", "provider is not None") %}                                                    <img src="{{ out("history.html", "static_url('images/providers/' + provider.image_name())", [], False) }}" width="16" height="16"
-                                                         class="align-middle text-center" alt="{{ out("history.html", "provider.name", [], False) }}" style="cursor: help;" title="{{ out("history.html", "provider.name", [], False) }}: {{ out("history.html", "os.path.basename(action['resource'])", [], False) }}" />
-{% else %}                                                    <img src="{{ out("history.html", "static_url('images/providers/missing.png')", [], False) }}" width="16" height="16"
-                                                         class="align-middle text-center"  alt="{{ out("history.html", "_('missing provider')", [], False) }}" title="{{ out("history.html", "_('missing provider')", [], False) }}" />
-{% endif %}{% endif %}{{ pop_frame() }}{% endfor %}                                    </td>
-                                    <td class="text-center align-middle">
-{% for action in py("history.html", "sorted(hItem['actions'], key=itemgetter('provider'))") %}{{ push_frame() }}{{ loop_bind(loop, action=action) }}                                            {{ exec_py("history.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(action['action'])) ") }}
-{% if py("history.html", "curStatus in [DOWNLOADED, ARCHIVED]") %}{% if py("history.html", "action['provider'] != '-1'") %}                                                    <span style="cursor: help;" title="{{ out("history.html", "os.path.basename(action['resource'])", [], False) }}"><i>{{ out("history.html", "action['provider']", [], False) }}</i></span>
-{% else %}                                                    <span style="cursor: help;" title="{{ out("history.html", "os.path.basename(action['resource'])", [], False) }}"><i>{{ out("history.html", "_('Unknown')", [], False) }}</i></span>
-{% endif %}{% endif %}{{ pop_frame() }}{% endfor %}                                    </td>
-{% if py("history.html", "settings.USE_SUBTITLES") %}                                        <td class="text-center align-middle">
-{% for action in py("history.html", "sorted(hItem['actions'], key=itemgetter('provider'))") %}{{ push_frame() }}{{ loop_bind(loop, action=action) }}                                                {{ exec_py("history.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(action['action'])) ") }}
-{% if py("history.html", "curStatus == SUBTITLED") %}                                                    <img src="{{ out("history.html", "static_url('images/subtitles/' + action['provider'] + '.png')", [], False) }}" width="16" height="16"
-                                                         class="align-middle text-center text-capitalize" alt="{{ out("history.html", "action['provider']", [], False) }}" title="{{ out("history.html", "action['provider']", [], False) }}: {{ out("history.html", "os.path.basename(action['resource'])", [], False) }}" />
-                                                    <span class="align-middle text-center"> / </span>
-                                                    <img width="16" height="11" style="vertical-align:middle !important;" src="{{ out("history.html", "static_url('images/subtitles/flags/' + action['resource'] + '.png')", [], False) }}" onError="this.onerror=null;this.src='{{ out("history.html", "static_url('images/flags/unknown.png')", [], False) }}';">
-                                                    &nbsp;
-{% endif %}{{ pop_frame() }}{% endfor %}                                        </td>
-{% endif %}                                    <td class="text-center align-top col-md-1 word-wrap">{{ out("history.html", "renderQualityPill(curQuality)", [], False) }}</td>
-                                    {{ exec_py("history.html", "\ndates = str(hItem['actions'][0]['time'])\nfor action in hItem['actions'][1:]:\n    dates = '$'.join([dates, str(action['time'])])\nuniqueid = '-'.join([dates, str(hItem['show_id']), str(hItem['season']), str(hItem['episode'])])\n") }}
-                                    <td class="text-center align-middle"><input type="checkbox" class="removeCheck" id="remove-{{ out("history.html", "uniqueid", [], False) }}" aria-label="remove checkbox" /></td>
-                                </tr>
-{{ pop_frame() }}{% endfor %}                        </tbody>
-                        <tfoot>
-                        <tr>
-                            <th class="nowrap" colspan="{{ out("history.html", "('6', '7')[settings.USE_SUBTITLES]", [], False) }}">&nbsp;</th>
-                        </tr>
-                        </tfoot>
-{% endif %}                </table>
-            </div>
+{{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
+<div class="row">
+    <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12 pull-right">
+        <div class="pull-right">
+            <label>
+                <span>{{ out("history.html", "_('Limit')", [], False) }}:</span>
+                <select
+                    id="history_limit"
+                    class="form-control form-control-inline input-sm"
+                    name="history_limit"
+                    title="Limit"
+                >
+                    {% for val in py("history.html", "[10, 25, 50, 100, 250, 500, 750, 1000, 0]") %}{{ push_frame() }}{{ loop_bind(loop, val=val) }}
+                    <option value="{{ out("history.html", "val", [], False) }}" {{ out("history.html", "selected(limit == val)", [], False) }}>{{ out("history.html", "(val, _(\"All\"))[val == 0]", [], False) }}</option>
+                    {{ pop_frame() }}{% endfor %}
+                </select>
+                &nbsp
+            </label>
+            <label>
+                <span> {{ out("history.html", "_('Layout')", [], False) }}:</span>
+                <select id="layout" class="form-control form-control-inline input-sm">
+                    {% for layout in py("history.html", "['compact', 'detailed']") %}{{ push_frame() }}{{ loop_bind(loop, layout=layout) }}
+                    <option
+                        class="text-capitalize"
+                        value="{{ out("history.html", "scRoot", [], False) }}/setHistoryLayout/?layout={{ out("history.html", "layout", [], False) }}"
+                        {{ out("history.html", "selected(layout == settings.HISTORY_LAYOUT)", [], False) }}
+                    >{{ out("history.html", "_(layout)", [], False) }}</option>
+                    {{ pop_frame() }}{% endfor %}
+                </select>
+            </label>
         </div>
     </div>
+    <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+        {% if py("history.html", "not header is UNDEFINED") %}
+        <h1 class="header">{{ out("history.html", "header", [], False) }}</h1>
+        {% else %}
+        <h1 class="title">{{ out("history.html", "title", [], False) }}</h1>
+        {% endif %}
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="horizontal-scroll">
+            <table id="historyTable" class="sickchillTable tablesorter">
+                {% if py("history.html", "settings.HISTORY_LAYOUT == 'detailed'") %}
+                <thead>
+                    <tr>
+                        <th class="nowrap">{{ out("history.html", "_('Time')", [], False) }}</th>
+                        <th>{{ out("history.html", "_('Episode')", [], False) }}</th>
+                        <th>{{ out("history.html", "_('Action')", [], False) }}</th>
+                        <th>{{ out("history.html", "_('Provider')", [], False) }}</th>
+                        <th>{{ out("history.html", "_('Quality')", [], False) }}</th>
+                        <th class="col-checkbox">
+                            <input
+                                id="removeCheck"
+                                type="checkbox"
+                                class="bulkCheck"
+                                aria-label="column check"
+                            >
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for hItem in py("history.html", "historyResults") %}{{ push_frame() }}{{ loop_bind(loop, hItem=hItem) }} {{ exec_py("history.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(hItem['action'])) ") }}
+                    <tr>
+                        <td class="text-center align-middle">
+                            {{ exec_py("history.html", "\n# noinspection PyCallByClass\nair_date = scdatetime.scdatetime.scfdatetime(datetime.datetime.strptime(str(hItem['date']), History.date_format), show_seconds=True)\nisoDate = datetime.datetime.strptime(str(hItem['date']), History.date_format).isoformat()\n") }}
+                            <time class="date" datetime="{{ out("history.html", "isoDate", [], False) }}">{{ out("history.html", "air_date", [], False) }}</time>
+                        </td>
+                        <td class="tvShow text-center align-middle col-md-3"><a href="{{ out("history.html", "scRoot", [], False) }}/home/displayShow?show={{ out("history.html", "hItem['show_id']", [], False) }}#S{{ out("history.html", "hItem['season']", [], False) }}E{{ out("history.html", "hItem['episode']", [], False) }}">
+                                {{ out("history.html", "\"{} - S{:02}E{:02}\".format(hItem['show_name'], int(hItem['season']), int(hItem['episode']))", [], False) }} {{ out("history.html", "('', '<span class=\"quality Proper\">Proper</span>')[\"proper\" in hItem['resource'].lower() or \"repack\" in hItem['resource'].lower()]", [], True) }}
+                            </a></td>
+                        <td class="text-center align-middle{{ out("history.html", "('', ' subtitles_column')[curStatus == SUBTITLED]", [], False) }}">
+                            {% if py("history.html", "curStatus == SUBTITLED") %}
+                            <img
+                                class="align-middle text-center"
+                                height="11"
+                                onerror="this.onerror=null;this.src='{{ out("history.html", "static_url('images/flags/unknown.png')", [], False) }}';"
+                                src="{{ out("history.html", "static_url('images/subtitles/flags/' + hItem['resource'] + '.png')", [], False) }}"
+                                width="16"
+                            >
+                            {% endif %} <span style="cursor: help; vertical-align:middle;" title="{{ out("history.html", "os.path.basename(hItem['resource'])", [], False) }}">{{ out("history.html", "statusStrings[curStatus]", [], False) }}</span>
+                        </td>
+                        <td class="text-center align-middle">
+                            {% if py("history.html", "curStatus in [DOWNLOADED, ARCHIVED]") %}{% if py("history.html", "hItem['provider'] != '-1'") %} <span class="align-middle text-center"><i>{{ out("history.html", "hItem['provider']", [], False) }}</i></span>
+                            {% else %} <span class="align-middle text-center"><i>{{ out("history.html", "_('Unknown')", [], False) }}</i></span>
+                            {% endif %}{% elif py("history.html", "hItem['provider'] and curStatus in [SNATCHED, FAILED]") %} {{ exec_py("history.html", "provider = providers.getProviderClass(GenericProvider.make_id(hItem['provider'])) ") }}
+                            {% if py("history.html", "provider is not None") %}
+                            <img
+                                class="align-middle text-center"
+                                height="16"
+                                src="{{ out("history.html", "static_url('images/providers/' + provider.image_name())", [], False) }}"
+                                width="16"
+                            >
+                            <span class="align-middle text-center">{{ out("history.html", "provider.name", [], False) }}</span>
+                            {% else %}
+                            <img
+                                class="align-middle text-center"
+                                height="16"
+                                src="{{ out("history.html", "static_url('images/providers/missing.png')", [], False) }}"
+                                title="missing provider"
+                                width="16"
+                            >
+                            <span class="align-middle text-center">{{ out("history.html", "_('Missing Provider')", [], False) }}</span>
+                            {% endif %}{% else %}
+                            <img
+                                class="align-middle text-center"
+                                height="16"
+                                src="{{ out("history.html", "static_url('images/subtitles/' + hItem['provider'] + '.png')", [], False) }}"
+                                width="16"
+                            >
+                            <span class="align-middle text-center text-capitalize">{{ out("history.html", "hItem['provider']", [], False) }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center align-top col-md-1 word-wrap">
+                            {{ out("history.html", "renderQualityPill(curQuality)", [], False) }}
+                        </td>
+                        <td class="text-center align-middle">
+                            {{ exec_py("history.html", "uniqueid = '-'.join([str(hItem['date']), str(hItem['show_id']), str(hItem['season']), str(hItem['episode'])]) ") }}
+                            <input
+                                id="remove-{{ out("history.html", "uniqueid", [], False) }}"
+                                type="checkbox"
+                                class="removeCheck text-center align-middle"
+                            >
+                        </td>
+                    </tr>
+                    {{ pop_frame() }}{% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th class="nowrap" colspan="6">&nbsp;</th>
+                    </tr>
+                </tfoot>
+                {% else %}
+                <thead>
+                    <tr>
+                        <th class="nowrap">{{ out("history.html", "_('Time')", [], False) }}</th>
+                        <th>{{ out("history.html", "_('Episode')", [], False) }}</th>
+                        <th>{{ out("history.html", "_('Snatched')", [], False) }}</th>
+                        <th>{{ out("history.html", "_('Downloaded')", [], False) }}</th>
+                        {% if py("history.html", "settings.USE_SUBTITLES") %}
+                        <th>{{ out("history.html", "_('Subtitled')", [], False) }}</th>
+                        {% endif %}
+                        <th>{{ out("history.html", "_('Quality')", [], False) }}</th>
+                        <th class="col-checkbox" class="text-center align-middle">
+                            <input
+                                id="removeCheck"
+                                type="checkbox"
+                                class="bulkCheck"
+                            >
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for hItem in py("history.html", "compactResults") %}{{ push_frame() }}{{ loop_bind(loop, hItem=hItem) }}
+                    <tr>
+                        <td class="text-center align-middle">
+                            {{ exec_py("history.html", "\n# noinspection PyCallByClass\nair_date = scdatetime.scdatetime.scfdatetime(datetime.datetime.strptime(str(hItem['actions'][0]['time']), History.date_format), show_seconds=True)\nisoDate = datetime.datetime.strptime(str(hItem['actions'][0]['time']), History.date_format).isoformat('T')\n") }}
+                            <time class="date" datetime="{{ out("history.html", "isoDate", [], False) }}">{{ out("history.html", "air_date", [], False) }}</time>
+                        </td>
+                        <td class="tvShow align-middle text-center col-md-3">
+                            <span>
+                                <a href="{{ out("history.html", "scRoot", [], False) }}/home/displayShow?show={{ out("history.html", "hItem['show_id']", [], False) }}#season-{{ out("history.html", "hItem['season']", [], False) }}">
+                                    {{ out("history.html", "\"{} - S{:02}E{:02}\".format(hItem['show_name'], int(hItem['season']), int(hItem['episode']))", [], False) }}{{ out("history.html", "('', ' <span class=\"quality Proper\">Proper</span>')['proper' in hItem['resource'].lower() or 'repack' in hItem['resource'].lower()]", [], True) }}
+                                </a>
+                            </span>
+                        </td>
+                        <td class="text-center align-middle">
+                            {% for action in py("history.html", "sorted(hItem['actions'], key=itemgetter('provider'))") %}{{ push_frame() }}{{ loop_bind(loop, action=action) }} {{ exec_py("history.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(action['action'])) ") }}
+                            {% if py("history.html", "curStatus in [SNATCHED, FAILED, DOWNLOADED, ARCHIVED]") %} {{ exec_py("history.html", "provider = providers.getProviderClass(GenericProvider.make_id(action['provider'])) ") }}
+                            {% if py("history.html", "provider is not None") %}
+                            <img
+                                class="align-middle text-center"
+                                style="cursor: help;"
+                                alt="{{ out("history.html", "provider.name", [], False) }}"
+                                height="16"
+                                src="{{ out("history.html", "static_url('images/providers/' + provider.image_name())", [], False) }}"
+                                title="{{ out("history.html", "provider.name", [], False) }}: {{ out("history.html", "os.path.basename(action['resource'])", [], False) }}"
+                                width="16"
+                            >
+                            {% else %}
+                            <img
+                                class="align-middle text-center"
+                                alt="{{ out("history.html", "_('missing provider')", [], False) }}"
+                                height="16"
+                                src="{{ out("history.html", "static_url('images/providers/missing.png')", [], False) }}"
+                                title="{{ out("history.html", "_('missing provider')", [], False) }}"
+                                width="16"
+                            >
+                            {% endif %}{% endif %}{{ pop_frame() }}{% endfor %}
+                        </td>
+                        <td class="text-center align-middle">
+                            {% for action in py("history.html", "sorted(hItem['actions'], key=itemgetter('provider'))") %}{{ push_frame() }}{{ loop_bind(loop, action=action) }} {{ exec_py("history.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(action['action'])) ") }}
+                            {% if py("history.html", "curStatus in [DOWNLOADED, ARCHIVED]") %}{% if py("history.html", "action['provider'] != '-1'") %} <span style="cursor: help;" title="{{ out("history.html", "os.path.basename(action['resource'])", [], False) }}"><i>{{ out("history.html", "action['provider']", [], False) }}</i></span>
+                            {% else %} <span style="cursor: help;" title="{{ out("history.html", "os.path.basename(action['resource'])", [], False) }}"><i>{{ out("history.html", "_('Unknown')", [], False) }}</i></span>
+                            {% endif %}{% endif %}{{ pop_frame() }}{% endfor %} </td>
+                        {% if py("history.html", "settings.USE_SUBTITLES") %}
+                        <td class="text-center align-middle">
+                            {% for action in py("history.html", "sorted(hItem['actions'], key=itemgetter('provider'))") %}{{ push_frame() }}{{ loop_bind(loop, action=action) }} {{ exec_py("history.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(action['action'])) ") }}
+                            {% if py("history.html", "curStatus == SUBTITLED") %}
+                            <img
+                                class="align-middle text-center text-capitalize"
+                                alt="{{ out("history.html", "action['provider']", [], False) }}"
+                                height="16"
+                                src="{{ out("history.html", "static_url('images/subtitles/' + action['provider'] + '.png')", [], False) }}"
+                                title="{{ out("history.html", "action['provider']", [], False) }}: {{ out("history.html", "os.path.basename(action['resource'])", [], False) }}"
+                                width="16"
+                            >
+                            <span class="align-middle text-center"> / </span>
+                            <img
+                                style="vertical-align:middle !important;"
+                                height="11"
+                                onerror="this.onerror=null;this.src='{{ out("history.html", "static_url('images/flags/unknown.png')", [], False) }}';"
+                                src="{{ out("history.html", "static_url('images/subtitles/flags/' + action['resource'] + '.png')", [], False) }}"
+                                width="16"
+                            >
+                            &nbsp;
+                            {% endif %}{{ pop_frame() }}{% endfor %}
+                        </td>
+                        {% endif %}
+                        <td class="text-center align-top col-md-1 word-wrap">{{ out("history.html", "renderQualityPill(curQuality)", [], False) }}</td>
+                        {{ exec_py("history.html", "\ndates = str(hItem['actions'][0]['time'])\nfor action in hItem['actions'][1:]:\n    dates = '$'.join([dates, str(action['time'])])\nuniqueid = '-'.join([dates, str(hItem['show_id']), str(hItem['season']), str(hItem['episode'])])\n") }}
+                        <td class="text-center align-middle">
+                            <input
+                                id="remove-{{ out("history.html", "uniqueid", [], False) }}"
+                                type="checkbox"
+                                class="removeCheck"
+                                aria-label="remove checkbox"
+                            >
+                        </td>
+                    </tr>
+                    {{ pop_frame() }}{% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th class="nowrap" colspan="{{ out("history.html", "('6', '7')[settings.USE_SUBTITLES]", [], False) }}">&nbsp;</th>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+</div>
 {% endblock %}

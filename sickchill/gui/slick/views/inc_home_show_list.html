@@ -5,148 +5,205 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmltcG9ydCBjYWxlbmRh
 
 {{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
 
-{% if py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'poster'") %}    {{ set_var("curListType", py("inc_home_show_list.html", "curListType")) }}{{ set_var("myShowList", py("inc_home_show_list.html", "myShowList")) }}{% include "inc_home_show_list_poster.html" %}
-{% else %}    <div class="horizontal-scroll">
-        <table id="showListTable{{ out("inc_home_show_list.html", "curListType", [], False) }}" class="tablesorter">
-            <thead>
-                <tr>
-                    <th class="nowrap home-col-date">{{ out("inc_home_show_list.html", "_('Next Ep')", [], False) }}</th>
-                    <th class="nowrap home-col-date">{{ out("inc_home_show_list.html", "_('Prev Ep')", [], False) }}</th>
-                    <th class="home-col-show">{{ out("inc_home_show_list.html", "_('Show')", [], False) }}</th>
-                    <th class="home-col-network">{{ out("inc_home_show_list.html", "_('Network')", [], False) }}</th>
-                    <th class="nowrap home-col-fit">{{ out("inc_home_show_list.html", "_('Quality')", [], False) }}</th>
-                    <th class="nowrap home-col-downloads">{{ out("inc_home_show_list.html", "_('Downloads')", [], False) }}</th>
-                    <th class="nowrap home-col-fit">{{ out("inc_home_show_list.html", "_('Size')", [], False) }}</th>
-                    <th class="nowrap home-col-fit">{{ out("inc_home_show_list.html", "_('Active')", [], False) }}</th>
-                    <th class="nowrap home-col-fit">{{ out("inc_home_show_list.html", "_('Status')", [], False) }}</th>
-                    <th class="home-col-location columnSelector-false">{{ out("inc_home_show_list.html", "_('Location')", [], False) }}</th>
-                </tr>
-            </thead>
-            <tfoot class="hidden-print">
-                <tr>
-                    <th rowspan="1" colspan="1" class="text-center"><a href="{{ out("inc_home_show_list.html", "static_url('addShows/', include_version=False)", [], False) }}">{{ out("inc_home_show_list.html", "_('Add')", [], False) }} {{ out("inc_home_show_list.html", "(_('Show'), _('Anime'))[curListType == 'Anime']", [], False) }}</a></th>
-                    <th>&nbsp;</th>
-                    <th>&nbsp;</th>
-                    <th>&nbsp;</th>
-                    <th>&nbsp;</th>
-                    <th>&nbsp;</th>
-                    <th>&nbsp;</th>
-                    <th>&nbsp;</th>
-                    <th>&nbsp;</th>
-                    <th>&nbsp;</th>
-                </tr>
-            </tfoot>
-            <tbody>
-{% for curLoadingShow in py("inc_home_show_list.html", "settings.showQueueScheduler.action.loading_show_list") %}{{ push_frame() }}{{ loop_bind(loop, curLoadingShow=curLoadingShow) }}                    {{ exec_py("inc_home_show_list.html", "loading_show = curLoadingShow.info ") }}
-                    <tr>
-                        <td class="text-center nowrap home-col-date">({{ out("inc_home_show_list.html", "_('loading')", [], False) }})</td>
-                        <td class="text-center nowrap home-col-date"></td>
-{% if py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'small'") %}                            <td class="tvShow home-col-show">
-                                <div class="imgsmallposter {{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}">
-{% if py("inc_home_show_list.html", "curLoadingShow.show") %}                                        <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "loading_show.id", [], False) }}" title="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}">
-                                            <img src="{{ out("inc_home_show_list.html", "static_url('images/poster.png')", [], False) }}" data-src="{{ out("inc_home_show_list.html", "static_url(loading_show.show_image_url('poster_thumb'))", [], False) }}"
-                                                 class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}" alt="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}" />
-                                        </a>
-                                        <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "loading_show.id", [], False) }}" style="vertical-align: middle;">{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}</a>
-{% else %}                                        <span title="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}">
-                                        <img src="{{ out("inc_home_show_list.html", "static_url('images/poster.png')", [], False) }}" data-src="{{ out("inc_home_show_list.html", "static_url(loading_show.show_image_url('poster_thumb'))", [], False) }}"
-                                             class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}" alt="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}" />
-                                        </span>
-                                        <span style="vertical-align: middle;">{{ out("inc_home_show_list.html", "_('Loading...')", [], False) }} ({{ out("inc_home_show_list.html", "loading_show.name", [], False) }})</span>
-{% endif %}                                </div>
-                            </td>
-{% elif py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'banner'") %}                            <td class="home-col-show">
-                                <span style="display: none;">{{ out("inc_home_show_list.html", "_('Loading...')", [], False) }} ({{ out("inc_home_show_list.html", "loading_show.name", [], False) }})</span>
-                                <div class="imgbanner {{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}">
-{% if py("inc_home_show_list.html", "curLoadingShow.show") %}                                        <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "loading_show.id", [], False) }}">
-{% endif %}                                    <img src="{{ out("inc_home_show_list.html", "static_url('images/banner.png')", [], False) }}" data-src="{{ out("inc_home_show_list.html", "static_url(loading_show.show_image_url('banner'))", [], False) }}"
-                                        class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}" alt="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}" title="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}" />
-{% if py("inc_home_show_list.html", "curLoadingShow.show") %}                                        </a>
-{% endif %}                                </div>
-                            </td>
-{% elif py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'simple'") %}                            <td class="tvShow home-col-show">
-{% if py("inc_home_show_list.html", "curLoadingShow.show") %}                                    <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "loading_show.id", [], False) }}">{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}</a>
-{% else %}                                    <span title="">{{ out("inc_home_show_list.html", "_('Loading...')", [], False) }} ({{ out("inc_home_show_list.html", "loading_show.name", [], False) }})</span>
-{% endif %}                            </td>
-{% endif %}                        <td class="home-col-network"></td>
-                        <td class="nowrap home-col-fit"></td>
-                        <td class="nowrap home-col-downloads"></td>
-                        <td class="nowrap home-col-fit"></td>
-                        <td class="nowrap home-col-fit"></td>
-                        <td class="nowrap home-col-fit"></td>
-                        <td class="home-col-location"></td>
-                    </tr>
-{{ pop_frame() }}{% endfor %}{% for curShow in py("inc_home_show_list.html", "myShowList") %}{{ push_frame() }}{{ loop_bind(loop, curShow=curShow) }}                {{ exec_py("inc_home_show_list.html", "\nif settings.showQueueScheduler.action.is_in_remove_queue(curShow) or settings.showQueueScheduler.action.is_being_removed(curShow):\n    continue\n\ncur_airs_next = ''\ncur_airs_prev = ''\ncur_snatched = 0\ncur_downloaded = 0\ncur_total = 0\nshow_size = curShow.show_size or 0\ndownload_stat_tip = ''\n\nif curShow.indexerid in show_stat:\n    cur_airs_next = show_stat[curShow.indexerid]['ep_airs_next']\n    cur_airs_prev = show_stat[curShow.indexerid]['ep_airs_prev']\n\n    cur_snatched = show_stat[curShow.indexerid]['ep_snatched'] or 0\n    cur_downloaded = show_stat[curShow.indexerid]['ep_downloaded'] or 0\n    cur_total = show_stat[curShow.indexerid]['ep_total'] or 0\n\n    download_stat = str(cur_downloaded)\n    download_stat_tip = _('Downloaded') + \": \" + str(cur_downloaded)\n\n    if cur_snatched:\n        download_stat += \"+\" + str(cur_snatched)\n        download_stat_tip += \"&#013;\" + _('Snatched') + \": \" + str(cur_snatched)\n\ndownload_stat += \" / \" + str(cur_total)\ndownload_stat_tip += \"&#013;\" + _('Total') + \": \" + str(cur_total)\n\nnom = cur_downloaded\nif cur_total:\n        progressbar_percent = nom * 100 / float(cur_total)\nelse:\n        progressbar_percent = 100.0\n        download_stat_tip = _('Unaired')\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
-                    <tr>
-{% if py("inc_home_show_list.html", "cur_airs_next") %}                        {{ exec_py("inc_home_show_list.html", "air_date = scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_next, curShow.airs, curShow.network)) ") }}
-{{ try_render("                            <td class=\"text-center nowrap home-col-date\">\n                                <time datetime=\"{{ out(\"inc_home_show_list.html\", \"air_date.isoformat('T')\", [], False) }}\" class=\"date\">{{ out(\"inc_home_show_list.html\", \"scdatetime.scdatetime.scfdate(air_date)\", [], False) }}</time>\n                            </td>\n", "                            <td class=\"text-center nowrap home-col-date\"></td>\n", "(ValueError, OSError)") }}{% else %}                            <td class="text-center nowrap home-col-date"></td>
-{% endif %}
-{% if py("inc_home_show_list.html", "cur_airs_prev") %}                        {{ exec_py("inc_home_show_list.html", "air_date = scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_prev, curShow.airs, curShow.network)) ") }}
-{{ try_render("                            <td class=\"text-center nowrap home-col-date\">\n                                <time datetime=\"{{ out(\"inc_home_show_list.html\", \"air_date.isoformat('T')\", [], False) }}\" class=\"date\">{{ out(\"inc_home_show_list.html\", \"scdatetime.scdatetime.scfdate(air_date)\", [], False) }}</time>\n                            </td>\n", "                            <td class=\"text-center nowrap home-col-date\"></td>\n", "(ValueError, OSError)") }}{% else %}                            <td class="text-center nowrap home-col-date"></td>
-{% endif %}
-{% if py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'small'") %}                            <td class="tvShow home-col-show">
-                                <div class="imgsmallposter {{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}">
-                                    <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}" title="{{ out("inc_home_show_list.html", "curShow.name", [], False) }}">
-                                        <img src="{{ out("inc_home_show_list.html", "static_url('images/poster.png')", [], False) }}" data-src="{{ out("inc_home_show_list.html", "static_url(curShow.show_image_url('poster_thumb'))", [], False) }}"
-                                             class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}" alt="{{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}" />
-                                    </a>
-                                    <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}" style="vertical-align: middle;">{{ out("inc_home_show_list.html", "curShow.name", [], False) }}</a>
-                                </div>
-                            </td>
-{% elif py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'banner'") %}                            <td class="home-col-show">
-                                <span style="display: none;">{{ out("inc_home_show_list.html", "curShow.name", [], False) }}</span>
-                                <div class="imgbanner {{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}">
-                                    <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}">
-                                        <img src="{{ out("inc_home_show_list.html", "static_url('images/banner.png')", [], False) }}" data-src="{{ out("inc_home_show_list.html", "static_url(curShow.show_image_url('banner'))", [], False) }}"
-                                             class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}" alt="{{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}" title="{{ out("inc_home_show_list.html", "curShow.name", [], False) }}" />
-                                    </a>
-                                </div>
-                            </td>
-{% elif py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'simple'") %}                            <td class="tvShow home-col-show"><a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}">{{ out("inc_home_show_list.html", "curShow.name", [], False) }}</a></td>
-{% endif %}
-{% if py("inc_home_show_list.html", "settings.HOME_LAYOUT != 'simple'") %}                            <td class="text-center home-col-network">
-{% if py("inc_home_show_list.html", "curShow.network") %}                                    <span title="{{ out("inc_home_show_list.html", "curShow.network", [], False) }}" class="hidden-print">
-                                        <img id="network" width="54" height="27" src="{{ out("inc_home_show_list.html", "static_url('images/network/nonetwork.png')", [], False) }}"
-                                             data-src="{{ out("inc_home_show_list.html", "static_url(curShow.network_image_url)", [], False) }}"
-                                             alt="{{ out("inc_home_show_list.html", "curShow.network", [], False) }}" title="{{ out("inc_home_show_list.html", "curShow.network", [], False) }}" />
-                                    </span>
-                                    <span class="visible-print-inline">{{ out("inc_home_show_list.html", "curShow.network", [], False) }}</span>
-{% else %}                                    <span title="No Network" class="hidden-print">
-                                        <img id="network" width="54" height="27" src="{{ out("inc_home_show_list.html", "static_url('images/network/nonetwork.png')", [], False) }}"
-                                             data-src="{{ out("inc_home_show_list.html", "static_url('images/network/nonetwork.png')", [], False) }}" alt="No Network" title="No Network" />
-                                    </span>
-                                    <span class="visible-print-inline">{{ out("inc_home_show_list.html", "_('No Network')", [], False) }}</span>
-{% endif %}                            </td>
-{% else %}                            <td class="home-col-network">
-                                <span title="{{ out("inc_home_show_list.html", "curShow.network", [], False) }}">{{ out("inc_home_show_list.html", "curShow.network", [], False) }}</span>
-                            </td>
-{% endif %}
-                        <td class="text-center nowrap home-col-fit">{{ out("inc_home_show_list.html", "renderQualityPill(curShow.quality, showTitle=True)", [], False) }}</td>
+{% if py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'poster'") %} {{ set_var("curListType", py("inc_home_show_list.html", "curListType")) }}{{ set_var("myShowList", py("inc_home_show_list.html", "myShowList")) }}{% include "inc_home_show_list_poster.html" %}
+{% else %}
+<div class="horizontal-scroll">
+    <table id="showListTable{{ out("inc_home_show_list.html", "curListType", [], False) }}" class="tablesorter">
+        <thead>
+            <tr>
+                <th class="nowrap home-col-date">{{ out("inc_home_show_list.html", "_('Next Ep')", [], False) }}</th>
+                <th class="nowrap home-col-date">{{ out("inc_home_show_list.html", "_('Prev Ep')", [], False) }}</th>
+                <th class="home-col-show">{{ out("inc_home_show_list.html", "_('Show')", [], False) }}</th>
+                <th class="home-col-network">{{ out("inc_home_show_list.html", "_('Network')", [], False) }}</th>
+                <th class="nowrap home-col-fit">{{ out("inc_home_show_list.html", "_('Quality')", [], False) }}</th>
+                <th class="nowrap home-col-downloads">{{ out("inc_home_show_list.html", "_('Downloads')", [], False) }}</th>
+                <th class="nowrap home-col-fit">{{ out("inc_home_show_list.html", "_('Size')", [], False) }}</th>
+                <th class="nowrap home-col-fit">{{ out("inc_home_show_list.html", "_('Active')", [], False) }}</th>
+                <th class="nowrap home-col-fit">{{ out("inc_home_show_list.html", "_('Status')", [], False) }}</th>
+                <th class="home-col-location columnSelector-false">{{ out("inc_home_show_list.html", "_('Location')", [], False) }}</th>
+            </tr>
+        </thead>
+        <tfoot class="hidden-print">
+            <tr>
+                <th
+                    class="text-center"
+                    colspan="1"
+                    rowspan="1"
+                ><a href="{{ out("inc_home_show_list.html", "static_url('addShows/', include_version=False)", [], False) }}">{{ out("inc_home_show_list.html", "_('Add')", [], False) }} {{ out("inc_home_show_list.html", "(_('Show'), _('Anime'))[curListType == 'Anime']", [], False) }}</a></th>
+                <th>&nbsp;</th>
+                <th>&nbsp;</th>
+                <th>&nbsp;</th>
+                <th>&nbsp;</th>
+                <th>&nbsp;</th>
+                <th>&nbsp;</th>
+                <th>&nbsp;</th>
+                <th>&nbsp;</th>
+                <th>&nbsp;</th>
+            </tr>
+        </tfoot>
+        <tbody>
+            {% for curLoadingShow in py("inc_home_show_list.html", "settings.showQueueScheduler.action.loading_show_list") %}{{ push_frame() }}{{ loop_bind(loop, curLoadingShow=curLoadingShow) }} {{ exec_py("inc_home_show_list.html", "loading_show = curLoadingShow.info ") }}
+            <tr>
+                <td class="text-center nowrap home-col-date">({{ out("inc_home_show_list.html", "_('loading')", [], False) }})</td>
+                <td class="text-center nowrap home-col-date"></td>
+                {% if py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'small'") %}
+                <td class="tvShow home-col-show">
+                    <div class="imgsmallposter {{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}">
+                        {% if py("inc_home_show_list.html", "curLoadingShow.show") %} <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "loading_show.id", [], False) }}" title="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}">
+                            <img
+                                class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}"
+                                alt="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}"
+                                data-src="{{ out("inc_home_show_list.html", "static_url(loading_show.show_image_url('poster_thumb'))", [], False) }}"
+                                src="{{ out("inc_home_show_list.html", "static_url('images/poster.png')", [], False) }}"
+                            >
+                        </a>
+                        <a style="vertical-align: middle;" href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "loading_show.id", [], False) }}">{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}</a>
+                        {% else %} <span title="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}">
+                            <img
+                                class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}"
+                                alt="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}"
+                                data-src="{{ out("inc_home_show_list.html", "static_url(loading_show.show_image_url('poster_thumb'))", [], False) }}"
+                                src="{{ out("inc_home_show_list.html", "static_url('images/poster.png')", [], False) }}"
+                            >
+                        </span>
+                        <span style="vertical-align: middle;">{{ out("inc_home_show_list.html", "_('Loading...')", [], False) }} ({{ out("inc_home_show_list.html", "loading_show.name", [], False) }})</span>
+                        {% endif %} </div>
+                </td>
+                {% elif py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'banner'") %}
+                <td class="home-col-show">
+                    <span style="display: none;">{{ out("inc_home_show_list.html", "_('Loading...')", [], False) }} ({{ out("inc_home_show_list.html", "loading_show.name", [], False) }})</span>
+                    <div class="imgbanner {{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}">
+                        {% if py("inc_home_show_list.html", "curLoadingShow.show") %} <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "loading_show.id", [], False) }}">
+                            {% endif %}
+                            <img
+                                class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}"
+                                alt="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}"
+                                data-src="{{ out("inc_home_show_list.html", "static_url(loading_show.show_image_url('banner'))", [], False) }}"
+                                src="{{ out("inc_home_show_list.html", "static_url('images/banner.png')", [], False) }}"
+                                title="{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}"
+                            >
+                            {% if py("inc_home_show_list.html", "curLoadingShow.show") %}
+                        </a>
+                        {% endif %} </div>
+                </td>
+                {% elif py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'simple'") %}
+                <td class="tvShow home-col-show">
+                    {% if py("inc_home_show_list.html", "curLoadingShow.show") %} <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "loading_show.id", [], False) }}">{{ out("inc_home_show_list.html", "loading_show.name", [], False) }}</a>
+                    {% else %} <span title="">{{ out("inc_home_show_list.html", "_('Loading...')", [], False) }} ({{ out("inc_home_show_list.html", "loading_show.name", [], False) }})</span>
+                    {% endif %} </td>
+                {% endif %}
+                <td class="home-col-network"></td>
+                <td class="nowrap home-col-fit"></td>
+                <td class="nowrap home-col-downloads"></td>
+                <td class="nowrap home-col-fit"></td>
+                <td class="nowrap home-col-fit"></td>
+                <td class="nowrap home-col-fit"></td>
+                <td class="home-col-location"></td>
+            </tr>
+            {{ pop_frame() }}{% endfor %}{% for curShow in py("inc_home_show_list.html", "myShowList") %}{{ push_frame() }}{{ loop_bind(loop, curShow=curShow) }} {{ exec_py("inc_home_show_list.html", "\nif settings.showQueueScheduler.action.is_in_remove_queue(curShow) or settings.showQueueScheduler.action.is_being_removed(curShow):\n    continue\n\ncur_airs_next = ''\ncur_airs_prev = ''\ncur_snatched = 0\ncur_downloaded = 0\ncur_total = 0\nshow_size = curShow.show_size or 0\ndownload_stat_tip = ''\n\nif curShow.indexerid in show_stat:\n    cur_airs_next = show_stat[curShow.indexerid]['ep_airs_next']\n    cur_airs_prev = show_stat[curShow.indexerid]['ep_airs_prev']\n\n    cur_snatched = show_stat[curShow.indexerid]['ep_snatched'] or 0\n    cur_downloaded = show_stat[curShow.indexerid]['ep_downloaded'] or 0\n    cur_total = show_stat[curShow.indexerid]['ep_total'] or 0\n\n    download_stat = str(cur_downloaded)\n    download_stat_tip = _('Downloaded') + \": \" + str(cur_downloaded)\n\n    if cur_snatched:\n        download_stat += \"+\" + str(cur_snatched)\n        download_stat_tip += \"&#013;\" + _('Snatched') + \": \" + str(cur_snatched)\n\ndownload_stat += \" / \" + str(cur_total)\ndownload_stat_tip += \"&#013;\" + _('Total') + \": \" + str(cur_total)\n\nnom = cur_downloaded\nif cur_total:\n        progressbar_percent = nom * 100 / float(cur_total)\nelse:\n        progressbar_percent = 100.0\n        download_stat_tip = _('Unaired')\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
+            <tr>
+                {% if py("inc_home_show_list.html", "cur_airs_next") %} {{ exec_py("inc_home_show_list.html", "air_date = scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_next, curShow.airs, curShow.network)) ") }}
+                {{ try_render("                            <td class=\"text-center nowrap home-col-date\">\n                                <time datetime=\"{[expr] out(\"inc_home_show_list.html\", \"air_date.isoformat('T')\", [], False) [/expr]}\" class=\"date\">{[expr] out(\"inc_home_show_list.html\", \"scdatetime.scdatetime.scfdate(air_date)\", [], False) [/expr]}</time>\n                            </td>\n", "                            <td class=\"text-center nowrap home-col-date\"></td>\n", "(ValueError, OSError)") }}{% else %}
+                <td class="text-center nowrap home-col-date"></td>
+                {% endif %}
+                {% if py("inc_home_show_list.html", "cur_airs_prev") %} {{ exec_py("inc_home_show_list.html", "air_date = scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_prev, curShow.airs, curShow.network)) ") }}
+                {{ try_render("                            <td class=\"text-center nowrap home-col-date\">\n                                <time datetime=\"{[expr] out(\"inc_home_show_list.html\", \"air_date.isoformat('T')\", [], False) [/expr]}\" class=\"date\">{[expr] out(\"inc_home_show_list.html\", \"scdatetime.scdatetime.scfdate(air_date)\", [], False) [/expr]}</time>\n                            </td>\n", "                            <td class=\"text-center nowrap home-col-date\"></td>\n", "(ValueError, OSError)") }}{% else %}
+                <td class="text-center nowrap home-col-date"></td>
+                {% endif %}
+                {% if py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'small'") %}
+                <td class="tvShow home-col-show">
+                    <div class="imgsmallposter {{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}">
+                        <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}" title="{{ out("inc_home_show_list.html", "curShow.name", [], False) }}">
+                            <img
+                                class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}"
+                                alt="{{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}"
+                                data-src="{{ out("inc_home_show_list.html", "static_url(curShow.show_image_url('poster_thumb'))", [], False) }}"
+                                src="{{ out("inc_home_show_list.html", "static_url('images/poster.png')", [], False) }}"
+                            >
+                        </a>
+                        <a style="vertical-align: middle;" href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}">{{ out("inc_home_show_list.html", "curShow.name", [], False) }}</a>
+                    </div>
+                </td>
+                {% elif py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'banner'") %}
+                <td class="home-col-show">
+                    <span style="display: none;">{{ out("inc_home_show_list.html", "curShow.name", [], False) }}</span>
+                    <div class="imgbanner {{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}">
+                        <a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}">
+                            <img
+                                class="{{ out("inc_home_show_list.html", "settings.HOME_LAYOUT", [], False) }}"
+                                alt="{{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}"
+                                data-src="{{ out("inc_home_show_list.html", "static_url(curShow.show_image_url('banner'))", [], False) }}"
+                                src="{{ out("inc_home_show_list.html", "static_url('images/banner.png')", [], False) }}"
+                                title="{{ out("inc_home_show_list.html", "curShow.name", [], False) }}"
+                            >
+                        </a>
+                    </div>
+                </td>
+                {% elif py("inc_home_show_list.html", "settings.HOME_LAYOUT == 'simple'") %}
+                <td class="tvShow home-col-show"><a href="{{ out("inc_home_show_list.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}">{{ out("inc_home_show_list.html", "curShow.name", [], False) }}</a></td>
+                {% endif %}
+                {% if py("inc_home_show_list.html", "settings.HOME_LAYOUT != 'simple'") %}
+                <td class="text-center home-col-network">
+                    {% if py("inc_home_show_list.html", "curShow.network") %} <span class="hidden-print" title="{{ out("inc_home_show_list.html", "curShow.network", [], False) }}">
+                        <img
+                            id="network"
+                            alt="{{ out("inc_home_show_list.html", "curShow.network", [], False) }}"
+                            data-src="{{ out("inc_home_show_list.html", "static_url(curShow.network_image_url)", [], False) }}"
+                            height="27"
+                            src="{{ out("inc_home_show_list.html", "static_url('images/network/nonetwork.png')", [], False) }}"
+                            title="{{ out("inc_home_show_list.html", "curShow.network", [], False) }}"
+                            width="54"
+                        >
+                    </span>
+                    <span class="visible-print-inline">{{ out("inc_home_show_list.html", "curShow.network", [], False) }}</span>
+                    {% else %} <span class="hidden-print" title="No Network">
+                        <img
+                            id="network"
+                            alt="No Network"
+                            data-src="{{ out("inc_home_show_list.html", "static_url('images/network/nonetwork.png')", [], False) }}"
+                            height="27"
+                            src="{{ out("inc_home_show_list.html", "static_url('images/network/nonetwork.png')", [], False) }}"
+                            title="No Network"
+                            width="54"
+                        >
+                    </span>
+                    <span class="visible-print-inline">{{ out("inc_home_show_list.html", "_('No Network')", [], False) }}</span>
+                    {% endif %} </td>
+                {% else %}
+                <td class="home-col-network">
+                    <span title="{{ out("inc_home_show_list.html", "curShow.network", [], False) }}">{{ out("inc_home_show_list.html", "curShow.network", [], False) }}</span>
+                </td>
+                {% endif %}
+                <td class="text-center nowrap home-col-fit">{{ out("inc_home_show_list.html", "renderQualityPill(curShow.quality, showTitle=True)", [], False) }}</td>
 
-                        <td class="text-center nowrap home-col-downloads">
-                            <div class="progressbar hidden-print" style="position:relative;" data-show-id="{{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}"
-                                 data-progress-text="{{ out("inc_home_show_list.html", "download_stat", [], False) }}"
-                                 data-progress-tip="{{ out("inc_home_show_list.html", "download_stat_tip", [], False) }}"
-                                 data-progress-percentage="{{ out("inc_home_show_list.html", "int(progressbar_percent)", [], False) }}"
-                                 data-progress-total="{{ out("inc_home_show_list.html", "cur_total", [], False) }}"
-                            ></div>
-                            <span class="visible-print-inline">{{ out("inc_home_show_list.html", "download_stat", [], False) }}</span>
-                        </td>
+                <td class="text-center nowrap home-col-downloads">
+                    <div
+                        class="progressbar hidden-print"
+                        style="position:relative;"
+                        data-progress-percentage="{{ out("inc_home_show_list.html", "int(progressbar_percent)", [], False) }}"
+                        data-progress-text="{{ out("inc_home_show_list.html", "download_stat", [], False) }}"
+                        data-progress-tip="{{ out("inc_home_show_list.html", "download_stat_tip", [], False) }}"
+                        data-progress-total="{{ out("inc_home_show_list.html", "cur_total", [], False) }}"
+                        data-show-id="{{ out("inc_home_show_list.html", "curShow.indexerid", [], False) }}"
+                    ></div>
+                    <span class="visible-print-inline">{{ out("inc_home_show_list.html", "download_stat", [], False) }}</span>
+                </td>
 
-                        <td class="text-center nowrap home-col-fit" data-show-size="{{ out("inc_home_show_list.html", "show_size", [], False) }}">{{ out("inc_home_show_list.html", "pretty_file_size(show_size)", [], False) }}</td>
+                <td class="text-center nowrap home-col-fit" data-show-size="{{ out("inc_home_show_list.html", "show_size", [], False) }}">{{ out("inc_home_show_list.html", "pretty_file_size(show_size)", [], False) }}</td>
 
-                        <td class="text-center nowrap home-col-fit">
-                            <span class="displayshow-icon-{{ out("inc_home_show_list.html", "(\"disable\", \"enable\")[not bool(curShow.paused)]", [], False) }}" title="{{ out("inc_home_show_list.html", "('No', 'Yes')[not bool(curShow.paused)]", [], False) }}"></span>
-                        </td>
+                <td class="text-center nowrap home-col-fit">
+                    <span class="displayshow-icon-{{ out("inc_home_show_list.html", "(\"disable\", \"enable\")[not bool(curShow.paused)]", [], False) }}" title="{{ out("inc_home_show_list.html", "('No', 'Yes')[not bool(curShow.paused)]", [], False) }}"></span>
+                </td>
 
-                        <td class="text-center nowrap home-col-fit">
-                            {{ exec_py("inc_home_show_list.html", "\ndisplay_status = curShow.status\nif display_status:\n    if re.search(r'(?i)(?:new|returning)\\s*series', curShow.status):\n        display_status = 'Continuing'\n    elif re.search('(?i)(?:nded)', curShow.status):\n        display_status = 'Ended'\n\n") }}
-                            {{ out("inc_home_show_list.html", "_(display_status)", [], False) }}
-                        </td>
+                <td class="text-center nowrap home-col-fit">
+                    {{ exec_py("inc_home_show_list.html", "\ndisplay_status = curShow.status\nif display_status:\n    if re.search(r'(?i)(?:new|returning)\\s*series', curShow.status):\n        display_status = 'Continuing'\n    elif re.search('(?i)(?:nded)', curShow.status):\n        display_status = 'Ended'\n\n") }}
+                    {{ out("inc_home_show_list.html", "_(display_status)", [], False) }}
+                </td>
 
-                        <td class="home-col-location" title="{{ out("inc_home_show_list.html", "curShow.get_location", ["h"], False) }}">{{ out("inc_home_show_list.html", "curShow.get_location", ["h"], False) }}</td>
-                    </tr>
-{{ pop_frame() }}{% endfor %}            </tbody>
-        </table>
-    </div>
+                <td class="home-col-location" title="{{ out("inc_home_show_list.html", "curShow.get_location", ["h"], False) }}">{{ out("inc_home_show_list.html", "curShow.get_location", ["h"], False) }}</td>
+            </tr>
+            {{ pop_frame() }}{% endfor %}
+        </tbody>
+    </table>
+</div>
 {% endif %}

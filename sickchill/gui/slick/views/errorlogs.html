@@ -3,20 +3,19 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbC5sb2dnaW5nLndlYmxvZyBpbXBvcnQgV2ViRXJyb3JW
 %%#}
 {% extends "layouts/main.html" %}
 
-
 {% block content %}{{ ensure("errorlogs.html") }}
-    {{ exec_py("errorlogs.html", "\nif logLevel == logging.WARNING:\n    errors = WebErrorViewer.get_warnings()\n    title = _('WARNING logs')\nelse:\n    errors = WebErrorViewer.get_errors()\n    title = _('ERROR logs')\n") }}
-    <div class="row">
-        <div class="col-md-12">
-            <h1 class="header">{{ out("errorlogs.html", "title", [], False) }}</h1>
-        </div>
+{{ exec_py("errorlogs.html", "\nif logLevel == logging.WARNING:\n    errors = WebErrorViewer.get_warnings()\n    title = _('WARNING logs')\nelse:\n    errors = WebErrorViewer.get_errors()\n    title = _('ERROR logs')\n") }}
+<div class="row">
+    <div class="col-md-12">
+        <h1 class="header">{{ out("errorlogs.html", "title", [], False) }}</h1>
     </div>
-    <div class="row">
-        <div class="col-md-12 align-left">
+</div>
+<div class="row">
+    <div class="col-md-12 align-left">
             <pre>
-{% if py("errorlogs.html", "errors") %}{% for curError in py("errorlogs.html", "sorted(errors, key=lambda error: error.time, reverse=True)[:500]") %}{{ push_frame() }}{{ loop_bind(loop, curError=curError) }}                        {{ out("errorlogs.html", "curError.time", [], False) }} {{ out("errorlogs.html", "curError.message", [], False) }}
-{{ pop_frame() }}{% endfor %}{% else %}                    {{ out("errorlogs.html", "_('There are no events to display.')", [], False) }}
-{% endif %}            </pre>
-        </div>
+{% if py("errorlogs.html", "errors") %}{% for curError in py("errorlogs.html", "sorted(errors, key=lambda error: error.time, reverse=True)[:500]") %}{{ push_frame() }}{{ loop_bind(loop, curError=curError) }} {{ out("errorlogs.html", "curError.time", [], False) }} {{ out("errorlogs.html", "curError.message", [], False) }}
+{{ pop_frame() }}{% endfor %}{% else %} {{ out("errorlogs.html", "_('There are no events to display.')", [], False) }}
+{% endif %} </pre>
     </div>
+</div>
 {% endblock %}

@@ -3,102 +3,149 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 %%#}
 {% extends "layouts/main.html" %}
 
-
-
 {% block css %}{{ ensure("movies/details.html") }}
 {% endblock %}
 {% block scripts %}{{ ensure("movies/details.html") }}
-    <script type="text/javascript" src="{{ out("movies/details.html", "static_url('js/lib/jquery.bookmarkscroll.js')", [], False) }}"></script>
-    <script type="text/javascript" src="{{ out("movies/details.html", "static_url('js/plotTooltip.js')", [], False) }}"></script>
-    <script type="text/javascript" src="{{ out("movies/details.html", "static_url('js/ratingTooltip.js')", [], False) }}"></script>
+<script src="{{ out("movies/details.html", "static_url('js/lib/jquery.bookmarkscroll.js')", [], False) }}"></script>
+<script src="{{ out("movies/details.html", "static_url('js/plotTooltip.js')", [], False) }}"></script>
+<script src="{{ out("movies/details.html", "static_url('js/ratingTooltip.js')", [], False) }}"></script>
 {% endblock %}
 {% block content %}{{ ensure("movies/details.html") }}
-    {{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
-    <div class="row">
-        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12" id="movie-title" data-moviename="{{ out("movies/details.html", "movie.name", [], False) }}">
-            <h1 class="title" id="scene_exception_{{ out("movies/details.html", "movie.imdb_id", [], False) }}">{{ out("movies/details.html", "movie.name", [], False) }}</h1>
+{{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
+<div class="row">
+    <div
+        id="movie-title"
+        class="col-lg-12 col-md-12 col-sm-12 col-xs-12"
+        data-moviename="{{ out("movies/details.html", "movie.name", [], False) }}"
+    >
+        <h1 id="scene_exception_{{ out("movies/details.html", "movie.imdb_id", [], False) }}" class="title">{{ out("movies/details.html", "movie.name", [], False) }}</h1>
+    </div>
+</div>
+<!-- Alert -->
+{% if py("movies/details.html", "movie_message") %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="alert alert-info">
+            {{ out("movies/details.html", "movie_message", [], False) }}
         </div>
     </div>
-    <!-- Alert -->
-{% if py("movies/details.html", "movie_message") %}        <div class="row">
-            <div class="col-md-12">
-                <div class="alert alert-info">
-                    {{ out("movies/details.html", "movie_message", [], False) }}
-                </div>
+</div>
+{% endif %}
+<div id="movies-details">
+    <!-- Header -->
+    <div class="row">
+        <div class="col-md-12">
+            <div class="poster-container">
+                <img
+                    class="movieImg"
+                    alt="{{ out("movies/details.html", "_('Poster for')", [], False) }} {{ out("movies/details.html", "movie.name", [], False) }}"
+                    data-src="{{ out("movies/details.html", "movie.imdb_data['base']['image']['url']", [], False) }}"
+                    src="{{ out("movies/details.html", "static_url('images/poster.png')", [], False) }}"
+                >
             </div>
-        </div>
-{% endif %}    <div id="movies-details">
-        <!-- Header -->
-        <div class="row">
-            <div class="col-md-12">
-                <div class="poster-container">
-                    <img class="movieImg" src="{{ out("movies/details.html", "static_url('images/poster.png')", [], False) }}" data-src="{{ out("movies/details.html", "movie.imdb_data['base']['image']['url']", [], False) }}" alt="{{ out("movies/details.html", "_('Poster for')", [], False) }} {{ out("movies/details.html", "movie.name", [], False) }}" />
-                </div>
-                <div class="info-container">
-                    <div class="row">
-{% if py("movies/details.html", "movie.imdb_data") %}                            <div class="pull-left col-lg-8 col-md-8 col-sm-12 col-xs-12">
-{% if py("movies/details.html", "movie.imdb_rating and movie.imdb_votes") %}                                    <span class="imdbstars" data-qtip-content="{{ out("movies/details.html", "f'{movie.imdb_rating} / 10 {_(\"Stars\")}<br>{movie.imdb_votes} {_(\"Votes\")}'", [], True) }}">{{ out("movies/details.html", "movie.imdb_rating", [], False) }}</span>
-{% endif %}{% if py("movies/details.html", "'country_codes' in movie.imdb_data") %}{% for country in py("movies/details.html", "movie.imdb_data['country_codes'].split('|')") %}{{ push_frame() }}{{ loop_bind(loop, country=country) }}                                        <img src="{{ out("movies/details.html", "static_url('images/blank.png')", [], False) }}" class="country-flag flag-{{ out("movies/details.html", "country", [], False) }}" width="16" height="11" style="margin-left: 3px; vertical-align:middle;" />
-{{ pop_frame() }}{% endfor %}{% endif %}                                <span>
-                                    {{ out("movies/details.html", "movie.year or _('Unknown')", [], False) }}
-                                    {{ out("movies/details.html", "movie.runtime or _('Unknown')", [], False) }} {{ out("movies/details.html", "_('minutes')", [], False) }}
-                                </span>
-{% if py("movies/details.html", "movie.imdb_id") %}                                    <a href="{{ out("movies/details.html", "anon_url('http://www.imdb.com/title/', movie.imdb_id)", [], False) }}" rel="noreferrer" target="_blank" title="http://www.imdb.com/title/{{ out("movies/details.html", "movie.imdb_id", [], False) }}"><span class="displaymovie-icon-imdb"></span></a>
-                                    <a href="{{ out("movies/details.html", "anon_url('https://trakt.tv/movies/', movie.imdb_id)", [], False) }}" rel="noreferrer" target="_blank" title="https://trakt.tv/movies/{{ out("movies/details.html", "movie.imdb_id", [], False) }}"><span class="displaymovie-icon-trakt"></span></a>
-{% endif %}                            </div>
-                            <div class="pull-left col-lg-8 col-md-8 col-sm-12 col-xs-12">
-                                <ul class="tags">
-{% for imdbgenre in py("movies/details.html", "movie.imdb_genres") %}{{ push_frame() }}{{ loop_bind(loop, imdbgenre=imdbgenre) }}                                        <a href="{{ out("movies/details.html", "anon_url('http://www.imdb.com/search/title?count=100&title_type=tv_series&genres=', imdbgenre.pk.lower())", [], False) }}" target="_blank" title="{{ out("movies/details.html", "_('View other popular {imdbgenre} movies on IMDB.').format(imdbgenre=_(imdbgenre.pk))", [], False) }}"><li>{{ out("movies/details.html", "_(imdbgenre.pk)", [], False) }}</li></a>
-{{ pop_frame() }}{% endfor %}                                </ul>
-                            </div>
-{% endif %}                        <div class="col-md-12">
-                            <div id="summary">
-                                <div class="col-lg-8 col-md-8 col-sm-8 col-xs-12">
-                                    <table class="summaryTable pull-left">
-                                        <tr>
-                                            <td class="movieLegend">{{ out("movies/details.html", "_('Release Date')", [], False) }}: </td>
-                                            <td>{{ out("movies/details.html", "movie.date or _('Unknown')", [], False) }}</td>
-                                        </tr>
-                                        <tr>
-                                            <td class="movieLegend">{{ out("movies/details.html", "_('Movie Status')", [], False) }}: </td>
-                                            <td>{{ out("movies/details.html", "_(movie.status)", [], False) }}</td>
-                                        </tr>
-                                        <tr>
-                                            <td class="movieLegend">{{ out("movies/details.html", "_('Location')", [], False) }}: </td>
-                                            <td>{{ out("movies/details.html", "movie.location", [], False) }}</td>
-                                        </tr>
-{% if py("movies/details.html", "movie.result") %}                                            <tr>
-                                                <td class="movieLegend">{{ out("movies/details.html", "_('Size')", [], False) }}:</td>
-                                                <td>{{ out("movies/details.html", "pretty_file_size(movie.result.size)", [], False) }}</td>
-                                            </tr>
-{% endif %}                                        <tr>
-                                            <td class="movieLegend">{{ out("movies/details.html", "_('Plot')", [], False) }}</td>
-                                            <td class="ep_summary" colspan="2">{{ out("movies/details.html", "movie.imdb_outline or _('N/A')", [], False) }}</td>
-                                        </tr>
+            <div class="info-container">
+                <div class="row">
+                    {% if py("movies/details.html", "movie.imdb_data") %}
+                    <div class="pull-left col-lg-8 col-md-8 col-sm-12 col-xs-12">
+                        {% if py("movies/details.html", "movie.imdb_rating and movie.imdb_votes") %} <span class="imdbstars" data-qtip-content="{{ out("movies/details.html", "f'{movie.imdb_rating} / 10 {_(\"Stars\")}<br>{movie.imdb_votes} {_(\"Votes\")}'", [], True) }}">{{ out("movies/details.html", "movie.imdb_rating", [], False) }}</span>
+                        {% endif %}{% if py("movies/details.html", "'country_codes' in movie.imdb_data") %}{% for country in py("movies/details.html", "movie.imdb_data['country_codes'].split('|')") %}{{ push_frame() }}{{ loop_bind(loop, country=country) }}
+                        <img
+                            class="country-flag flag-{{ out("movies/details.html", "country", [], False) }}"
+                            style="margin-left: 3px; vertical-align:middle;"
+                            height="11"
+                            src="{{ out("movies/details.html", "static_url('images/blank.png')", [], False) }}"
+                            width="16"
+                        >
+                        {{ pop_frame() }}{% endfor %}{% endif %} <span>
+                            {{ out("movies/details.html", "movie.year or _('Unknown')", [], False) }}
+                            {{ out("movies/details.html", "movie.runtime or _('Unknown')", [], False) }} {{ out("movies/details.html", "_('minutes')", [], False) }}
+                        </span>
+                        {% if py("movies/details.html", "movie.imdb_id") %} <a
+                            href="{{ out("movies/details.html", "anon_url('http://www.imdb.com/title/', movie.imdb_id)", [], False) }}"
+                            rel="noreferrer"
+                            target="_blank"
+                            title="http://www.imdb.com/title/{{ out("movies/details.html", "movie.imdb_id", [], False) }}"
+                        ><span class="displaymovie-icon-imdb"></span></a>
+                        <a
+                            href="{{ out("movies/details.html", "anon_url('https://trakt.tv/movies/', movie.imdb_id)", [], False) }}"
+                            rel="noreferrer"
+                            target="_blank"
+                            title="https://trakt.tv/movies/{{ out("movies/details.html", "movie.imdb_id", [], False) }}"
+                        ><span class="displaymovie-icon-trakt"></span></a>
+                        {% endif %}
+                    </div>
+                    <div class="pull-left col-lg-8 col-md-8 col-sm-12 col-xs-12">
+                        <ul class="tags">
+                            {% for imdbgenre in py("movies/details.html", "movie.imdb_genres") %}{{ push_frame() }}{{ loop_bind(loop, imdbgenre=imdbgenre) }} <a
+                                href="{{ out("movies/details.html", "anon_url('http://www.imdb.com/search/title?count=100&title_type=tv_series&genres=', imdbgenre.pk.lower())", [], False) }}"
+                                target="_blank"
+                                title="{{ out("movies/details.html", "_('View other popular {imdbgenre} movies on IMDB.').format(imdbgenre=_(imdbgenre.pk))", [], False) }}"
+                            >
+                                <li>{{ out("movies/details.html", "_(imdbgenre.pk)", [], False) }}</li>
+                            </a>
+                            {{ pop_frame() }}{% endfor %} </ul>
+                    </div>
+                    {% endif %}
+                    <div class="col-md-12">
+                        <div id="summary">
+                            <div class="col-lg-8 col-md-8 col-sm-8 col-xs-12">
+                                <table class="summaryTable pull-left">
+                                    <tr>
+                                        <td class="movieLegend">{{ out("movies/details.html", "_('Release Date')", [], False) }}: </td>
+                                        <td>{{ out("movies/details.html", "movie.date or _('Unknown')", [], False) }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="movieLegend">{{ out("movies/details.html", "_('Movie Status')", [], False) }}: </td>
+                                        <td>{{ out("movies/details.html", "_(movie.status)", [], False) }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="movieLegend">{{ out("movies/details.html", "_('Location')", [], False) }}: </td>
+                                        <td>{{ out("movies/details.html", "movie.location", [], False) }}</td>
+                                    </tr>
+                                    {% if py("movies/details.html", "movie.result") %}
+                                    <tr>
+                                        <td class="movieLegend">{{ out("movies/details.html", "_('Size')", [], False) }}:</td>
+                                        <td>{{ out("movies/details.html", "pretty_file_size(movie.result.size)", [], False) }}</td>
+                                    </tr>
+                                    {% endif %}
+                                    <tr>
+                                        <td class="movieLegend">{{ out("movies/details.html", "_('Plot')", [], False) }}</td>
+                                        <td class="ep_summary" colspan="2">{{ out("movies/details.html", "movie.imdb_outline or _('N/A')", [], False) }}</td>
+                                    </tr>
 
-                                        <tr>
-                                            <td class="movieLegend">{{ out("movies/details.html", "_('Summary')", [], False) }}</td>
-                                            <td class="ep_summary" colspan="2">{{ out("movies/details.html", "movie.imdb_summary or _('N/A')", [], False) }}</td>
-                                        </tr>
-                                    </table>
-                                </div>
-                                <div class="col-lg-4 col-md-4 col-sm-4 col-xs-12 pull-xs-left">
-                                    <table class="pull-xs-left pull-md-right pull-sm-right pull-lg-right">
-                                        {{ exec_py("movies/details.html", "info_flag = subtitles.code_from_code(movie.language) if movie.language else '' ") }}
-                                        <tr>
-                                            <td class="movieLegend">{{ out("movies/details.html", "_('Info Language')", [], False) }}:</td>
-                                            <td><img src="{{ out("movies/details.html", "static_url('images/subtitles/flags/' + info_flag + '.png')", [], False) }}" width="16" height="11" alt="{{ out("movies/details.html", "movie.language", [], False) }}" title="{{ out("movies/details.html", "movie.language", [], False) }}" onError="this.onerror=null;this.src='{{ out("movies/details.html", "static_url('images/flags/unknown.png')", [], False) }}';" /></td>
-                                        </tr>
-{% if py("movies/details.html", "settings.USE_SUBTITLES") %}                                            <tr>
-                                                <td class="movieLegend">{{ out("movies/details.html", "_('Subtitles')", [], False) }}: </td>
-                                                <td><span class="displayshow-icon-{{ out("movies/details.html", "(\"disable\", \"enable\")[bool(movie.subtitles)]", [], False) }}" title={{ out("movies/details.html", "(\"N\", \"Y\")[bool(movie.subtitles)]", [], False) }}></span></td>
-                                            </tr>
-{% endif %}                                        <tr>
-                                            <td class="movieLegend">{{ out("movies/details.html", "_('Paused')", [], False) }}: </td>
-                                            <td><span class="displayshow-icon-{{ out("movies/details.html", "(\"disable\", \"enable\")[bool(movie.paused)]", [], False) }}" title={{ out("movies/details.html", "(\"N\", \"Y\")[bool(movie.paused)]", [], False) }}></span></td>
-                                        </tr>
-                                    </table>
-                                </div>
+                                    <tr>
+                                        <td class="movieLegend">{{ out("movies/details.html", "_('Summary')", [], False) }}</td>
+                                        <td class="ep_summary" colspan="2">{{ out("movies/details.html", "movie.imdb_summary or _('N/A')", [], False) }}</td>
+                                    </tr>
+                                </table>
+                            </div>
+                            <div class="col-lg-4 col-md-4 col-sm-4 col-xs-12 pull-xs-left">
+                                <table class="pull-xs-left pull-md-right pull-sm-right pull-lg-right">
+                                    {{ exec_py("movies/details.html", "info_flag = subtitles.code_from_code(movie.language) if movie.language else '' ") }}
+                                    <tr>
+                                        <td class="movieLegend">{{ out("movies/details.html", "_('Info Language')", [], False) }}:</td>
+                                        <td>
+                                            <img
+                                                alt="{{ out("movies/details.html", "movie.language", [], False) }}"
+                                                height="11"
+                                                onerror="this.onerror=null;this.src='{{ out("movies/details.html", "static_url('images/flags/unknown.png')", [], False) }}';"
+                                                src="{{ out("movies/details.html", "static_url('images/subtitles/flags/' + info_flag + '.png')", [], False) }}"
+                                                title="{{ out("movies/details.html", "movie.language", [], False) }}"
+                                                width="16"
+                                            >
+                                        </td>
+                                    </tr>
+                                    {% if py("movies/details.html", "settings.USE_SUBTITLES") %}
+                                    <tr>
+                                        <td class="movieLegend">{{ out("movies/details.html", "_('Subtitles')", [], False) }}: </td>
+                                        <td><span class="displayshow-icon-{{ out("movies/details.html", "(\"disable\", \"enable\")[bool(movie.subtitles)]", [], False) }}" title={{ out("movies/details.html", "(\"N\", \"Y\")[bool(movie.subtitles)]", [], False) }}></span></td>
+                                    </tr>
+                                    {% endif %}
+                                    <tr>
+                                        <td class="movieLegend">{{ out("movies/details.html", "_('Paused')", [], False) }}: </td>
+                                        <td><span class="displayshow-icon-{{ out("movies/details.html", "(\"disable\", \"enable\")[bool(movie.paused)]", [], False) }}" title={{ out("movies/details.html", "(\"N\", \"Y\")[bool(movie.paused)]", [], False) }}></span></td>
+                                    </tr>
+                                </table>
                             </div>
                         </div>
                     </div>
@@ -106,4 +153,5 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
             </div>
         </div>
     </div>
+</div>
 {% endblock %}

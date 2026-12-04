@@ -7,82 +7,148 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmltcG9ydCBjYWxlbmRh
 
 <div id="{{ out("inc_home_show_list_poster.html", "('container', 'container-anime')[curListType == 'Anime']", [], False) }}" class="show-grid clearfix">
     <div class="posterview">
-{% for curLoadingShow in py("inc_home_show_list_poster.html", "settings.showQueueScheduler.action.loading_show_list") %}{{ push_frame() }}{{ loop_bind(loop, curLoadingShow=curLoadingShow) }}            {{ exec_py("inc_home_show_list_poster.html", "loading_show = curLoadingShow.info ") }}
-            <div class="show-container" data-name="{{ out("inc_home_show_list_poster.html", "loading_show.sort_name", [], False) }}"
-                 data-date="1" data-network="0" data-progress="0" data-progress-total="0" data-status="Loading">
-                <div class="show-image">
-                    <img alt="{{ out("inc_home_show_list_poster.html", "loading_show.sort_name", [], False) }}" title="{{ out("inc_home_show_list_poster.html", "loading_show.name", [], False) }}" class="show-image" style="border-bottom: 1px solid #111;" src="{{ out("inc_home_show_list_poster.html", "static_url('images/poster.png')", [], False) }}"
-                         data-src="{{ out("inc_home_show_list_poster.html", "static_url(loading_show.show_image_url('poster_thumb'))", [], False) }}" />
-                </div>
-                <div class="show-information">
-                    <div class="progressbar hidden-print" style="position:relative;" data-show-id="{{ out("inc_home_show_list_poster.html", "loading_show.id", [], False) }}" data-progress-percentage="0"></div>
-                    <div class="show-title">{{ out("inc_home_show_list_poster.html", "_('Loading')", [], False) }} ({{ out("inc_home_show_list_poster.html", "loading_show.name", [], False) }})</div>
-                    <div class="show-date">&nbsp;</div>
-                    <div class="show-details">
-                        <table class="show-details" width="100%" cellspacing="1" border="0" cellpadding="0">
-                            <tr>
-                                <td class="show-table">
-                                    <span class="show-dlstats" title="{{ out("inc_home_show_list_poster.html", "'Loading'", [], False) }}">{{ out("inc_home_show_list_poster.html", "'Loading'", [], False) }}</span>
-                                </td>
-                                <td class="show-table">
-                                    <span title="{{ out("inc_home_show_list_poster.html", "loading_show.network", [], False) }}">
-                                        <img class="show-network-image" src="{{ out("inc_home_show_list_poster.html", "static_url('images/network/nonetwork.png')", [], False) }}"
-                                             data-src="{{ out("inc_home_show_list_poster.html", "static_url(loading_show.network_image_url)", [], False) }}"
-                                             alt="{{ out("inc_home_show_list_poster.html", "loading_show.network", [], False) }}" title="{{ out("inc_home_show_list_poster.html", "loading_show.network", [], False) }}" />
-                                    </span>
-                                </td>
-                                <td class="show-table">
-                                    {{ out("inc_home_show_list_poster.html", "renderQualityPill(loading_show.quality, showTitle=True, overrideClass=\"show-quality\")", [], False) }}
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
+        {% for curLoadingShow in py("inc_home_show_list_poster.html", "settings.showQueueScheduler.action.loading_show_list") %}{{ push_frame() }}{{ loop_bind(loop, curLoadingShow=curLoadingShow) }} {{ exec_py("inc_home_show_list_poster.html", "loading_show = curLoadingShow.info ") }}
+        <div
+            class="show-container"
+            data-date="1"
+            data-name="{{ out("inc_home_show_list_poster.html", "loading_show.sort_name", [], False) }}"
+            data-network="0"
+            data-progress="0"
+            data-progress-total="0"
+            data-status="Loading"
+        >
+            <div class="show-image">
+                <img
+                    class="show-image"
+                    style="border-bottom: 1px solid #111;"
+                    alt="{{ out("inc_home_show_list_poster.html", "loading_show.sort_name", [], False) }}"
+                    data-src="{{ out("inc_home_show_list_poster.html", "static_url(loading_show.show_image_url('poster_thumb'))", [], False) }}"
+                    src="{{ out("inc_home_show_list_poster.html", "static_url('images/poster.png')", [], False) }}"
+                    title="{{ out("inc_home_show_list_poster.html", "loading_show.name", [], False) }}"
+                >
+            </div>
+            <div class="show-information">
+                <div
+                    class="progressbar hidden-print"
+                    style="position:relative;"
+                    data-progress-percentage="0"
+                    data-show-id="{{ out("inc_home_show_list_poster.html", "loading_show.id", [], False) }}"
+                ></div>
+                <div class="show-title">{{ out("inc_home_show_list_poster.html", "_('Loading')", [], False) }} ({{ out("inc_home_show_list_poster.html", "loading_show.name", [], False) }})</div>
+                <div class="show-date">&nbsp;</div>
+                <div class="show-details">
+                    <table
+                        class="show-details"
+                        border="0"
+                        cellpadding="0"
+                        cellspacing="1"
+                        width="100%"
+                    >
+                        <tr>
+                            <td class="show-table">
+                                <span class="show-dlstats" title="{{ out("inc_home_show_list_poster.html", "'Loading'", [], False) }}">{{ out("inc_home_show_list_poster.html", "'Loading'", [], False) }}</span>
+                            </td>
+                            <td class="show-table">
+                                <span title="{{ out("inc_home_show_list_poster.html", "loading_show.network", [], False) }}">
+                                    <img
+                                        class="show-network-image"
+                                        alt="{{ out("inc_home_show_list_poster.html", "loading_show.network", [], False) }}"
+                                        data-src="{{ out("inc_home_show_list_poster.html", "static_url(loading_show.network_image_url)", [], False) }}"
+                                        src="{{ out("inc_home_show_list_poster.html", "static_url('images/network/nonetwork.png')", [], False) }}"
+                                        title="{{ out("inc_home_show_list_poster.html", "loading_show.network", [], False) }}"
+                                    >
+                                </span>
+                            </td>
+                            <td class="show-table">
+                                {{ out("inc_home_show_list_poster.html", "renderQualityPill(loading_show.quality, showTitle=True, overrideClass=\"show-quality\")", [], False) }}
+                            </td>
+                        </tr>
+                    </table>
                 </div>
             </div>
-{{ pop_frame() }}{% endfor %}{% for curShow in py("inc_home_show_list_poster.html", "filter_shows_being_removed(myShowList)") %}{{ push_frame() }}{{ loop_bind(loop, curShow=curShow) }}        {{ exec_py("inc_home_show_list_poster.html", "\ncur_airs_next = ''\ncur_snatched = 0\ncur_downloaded = 0\ncur_total = 0\ndownload_stat_tip = ''\ndisplay_status = curShow.status\n\nif display_status:\n    if re.search(r'(?i)(?:new|returning)\\s*series', curShow.status):\n        display_status = 'Continuing'\n    elif re.search(r'(?i)(?:nded)', curShow.status):\n        display_status = 'Ended'\n\n    if curShow.paused:\n        display_status = _(display_status) + ' ' + _('Paused')\n\n    cur_airs_next = None\n    cur_airs_prev = None\n    if curShow.indexerid in show_stat:\n        cur_airs_next = show_stat[curShow.indexerid]['ep_airs_next']\n        cur_airs_prev = show_stat[curShow.indexerid]['ep_airs_prev']\n\n        cur_snatched = show_stat[curShow.indexerid]['ep_snatched'] or 0\n        cur_downloaded = show_stat[curShow.indexerid]['ep_downloaded'] or 0\n        cur_total = show_stat[curShow.indexerid]['ep_total'] or 0\n\n    download_stat = str(cur_downloaded)\n    download_stat_tip = _('Downloaded') + \": \" + str(cur_downloaded)\n\n    if cur_snatched:\n        download_stat += \"+\" + str(cur_snatched)\n        download_stat_tip += \"&#013;\" + _('Snatched') + \": \" + str(cur_snatched)\n\n    download_stat += \" / \" + str(cur_total)\n    download_stat_tip += \"&#013;\" + _('Total') + \": \" + str(cur_total)\n\n    nom = cur_downloaded\n    if cur_total:\n        progressbar_percent = nom * 100 / float(cur_total)\n    else:\n        progressbar_percent = 100.0\n        download_stat_tip = _('Unaired')\n\n    if cur_airs_next:\n        data_date = calendar.timegm(scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_next, curShow.airs, curShow.network)).timetuple())\n        # elif cur_airs_prev:\n        #     data_date = calendar.timegm(scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_prev, curShow.airs, curShow.network)).timetuple())\n    elif display_status:\n        if display_status.startswith('Continuing'):\n            data_date = '5000000000.0'\n        elif display_status.startswith('Upcoming'):\n            data_date = '5000000050.0'\n        elif display_status.startswith('Ended'):\n            data_date = '5000000100.0'\n        elif curShow.paused:\n            data_date = '5000000500.0'\n    else:\n        data_date = '6000000000.0'\n") }}
-            <div class="show-container" id="show{{ out("inc_home_show_list_poster.html", "curShow.indexerid", [], False) }}" data-name="{{ out("inc_home_show_list_poster.html", "curShow.sort_name", [], False) }}" data-date="{{ out("inc_home_show_list_poster.html", "data_date", [], False) }}" data-network="{{ out("inc_home_show_list_poster.html", "curShow.network", [], False) }}"
-                 data-progress="{{ out("inc_home_show_list_poster.html", "int(progressbar_percent)", [], False) }}" data-progress-total="{{ out("inc_home_show_list_poster.html", "cur_total", [], False) }}" data-status="{{ out("inc_home_show_list_poster.html", "curShow.status", [], False) }}">
-                <div class="show-image">
-                    <a href="{{ out("inc_home_show_list_poster.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list_poster.html", "curShow.indexerid", [], False) }}">
-                        <img alt="{{ out("inc_home_show_list_poster.html", "curShow.sort_name", [], False) }}" class="show-image" src="{{ out("inc_home_show_list_poster.html", "static_url('images/poster.png')", [], False) }}" data-src="{{ out("inc_home_show_list_poster.html", "static_url(curShow.show_image_url('poster_thumb'))", [], False) }}" />
-                    </a>
+        </div>
+        {{ pop_frame() }}{% endfor %}{% for curShow in py("inc_home_show_list_poster.html", "filter_shows_being_removed(myShowList)") %}{{ push_frame() }}{{ loop_bind(loop, curShow=curShow) }} {{ exec_py("inc_home_show_list_poster.html", "\ncur_airs_next = ''\ncur_snatched = 0\ncur_downloaded = 0\ncur_total = 0\ndownload_stat_tip = ''\ndisplay_status = curShow.status\n\nif display_status:\n    if re.search(r'(?i)(?:new|returning)\\s*series', curShow.status):\n        display_status = 'Continuing'\n    elif re.search(r'(?i)(?:nded)', curShow.status):\n        display_status = 'Ended'\n\n    if curShow.paused:\n        display_status = _(display_status) + ' ' + _('Paused')\n\n    cur_airs_next = None\n    cur_airs_prev = None\n    if curShow.indexerid in show_stat:\n        cur_airs_next = show_stat[curShow.indexerid]['ep_airs_next']\n        cur_airs_prev = show_stat[curShow.indexerid]['ep_airs_prev']\n\n        cur_snatched = show_stat[curShow.indexerid]['ep_snatched'] or 0\n        cur_downloaded = show_stat[curShow.indexerid]['ep_downloaded'] or 0\n        cur_total = show_stat[curShow.indexerid]['ep_total'] or 0\n\n    download_stat = str(cur_downloaded)\n    download_stat_tip = _('Downloaded') + \": \" + str(cur_downloaded)\n\n    if cur_snatched:\n        download_stat += \"+\" + str(cur_snatched)\n        download_stat_tip += \"&#013;\" + _('Snatched') + \": \" + str(cur_snatched)\n\n    download_stat += \" / \" + str(cur_total)\n    download_stat_tip += \"&#013;\" + _('Total') + \": \" + str(cur_total)\n\n    nom = cur_downloaded\n    if cur_total:\n        progressbar_percent = nom * 100 / float(cur_total)\n    else:\n        progressbar_percent = 100.0\n        download_stat_tip = _('Unaired')\n\n    if cur_airs_next:\n        data_date = calendar.timegm(scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_next, curShow.airs, curShow.network)).timetuple())\n        # elif cur_airs_prev:\n        #     data_date = calendar.timegm(scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_prev, curShow.airs, curShow.network)).timetuple())\n    elif display_status:\n        if display_status.startswith('Continuing'):\n            data_date = '5000000000.0'\n        elif display_status.startswith('Upcoming'):\n            data_date = '5000000050.0'\n        elif display_status.startswith('Ended'):\n            data_date = '5000000100.0'\n        elif curShow.paused:\n            data_date = '5000000500.0'\n    else:\n        data_date = '6000000000.0'\n") }}
+        <div
+            id="show{{ out("inc_home_show_list_poster.html", "curShow.indexerid", [], False) }}"
+            class="show-container"
+            data-date="{{ out("inc_home_show_list_poster.html", "data_date", [], False) }}"
+            data-name="{{ out("inc_home_show_list_poster.html", "curShow.sort_name", [], False) }}"
+            data-network="{{ out("inc_home_show_list_poster.html", "curShow.network", [], False) }}"
+            data-progress="{{ out("inc_home_show_list_poster.html", "int(progressbar_percent)", [], False) }}"
+            data-progress-total="{{ out("inc_home_show_list_poster.html", "cur_total", [], False) }}"
+            data-status="{{ out("inc_home_show_list_poster.html", "curShow.status", [], False) }}"
+        >
+            <div class="show-image">
+                <a href="{{ out("inc_home_show_list_poster.html", "scRoot", [], False) }}/home/displayShow?show={{ out("inc_home_show_list_poster.html", "curShow.indexerid", [], False) }}">
+                    <img
+                        class="show-image"
+                        alt="{{ out("inc_home_show_list_poster.html", "curShow.sort_name", [], False) }}"
+                        data-src="{{ out("inc_home_show_list_poster.html", "static_url(curShow.show_image_url('poster_thumb'))", [], False) }}"
+                        src="{{ out("inc_home_show_list_poster.html", "static_url('images/poster.png')", [], False) }}"
+                    >
+                </a>
+            </div>
+
+            <div class="show-information">
+                <div
+                    class="progressbar hidden-print"
+                    style="position:relative;"
+                    data-progress-percentage="{{ out("inc_home_show_list_poster.html", "int(progressbar_percent)", [], False) }}"
+                    data-progress-total="{{ out("inc_home_show_list_poster.html", "cur_total", [], False) }}"
+                    data-show-id="{{ out("inc_home_show_list_poster.html", "curShow.indexerid", [], False) }}"
+                ></div>
+
+                <div class="show-title">
+                    {{ out("inc_home_show_list_poster.html", "curShow.name", [], False) }}
                 </div>
 
-                <div class="show-information">
-                    <div class="progressbar hidden-print" style="position:relative;" data-show-id="{{ out("inc_home_show_list_poster.html", "curShow.indexerid", [], False) }}"
-                         data-progress-percentage="{{ out("inc_home_show_list_poster.html", "int(progressbar_percent)", [], False) }}" data-progress-total="{{ out("inc_home_show_list_poster.html", "cur_total", [], False) }}"></div>
+                <div class="show-date">
+                    {% if py("inc_home_show_list_poster.html", "cur_airs_next") %} {{ exec_py("inc_home_show_list_poster.html", "\nldatetime = scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_next,  curShow.airs, curShow.network))\ntry:\n    out = str(scdatetime.scdatetime.scfdate(ldatetime))\nexcept (ValueError, OSError):\n    out = _('Invalid date')\n    pass\n") }}
+                    {{ out("inc_home_show_list_poster.html", "_(display_status)", [], False) }} {{ out("inc_home_show_list_poster.html", "out", [], False) }}
+                    {% else %}                            {{ out("inc_home_show_list_poster.html", "_(display_status)", [], False) }}
+                    {% endif %}                    </div>
 
-                    <div class="show-title">
-                        {{ out("inc_home_show_list_poster.html", "curShow.name", [], False) }}
-                    </div>
+                <div class="show-details">
+                    <table
+                        class="show-details"
+                        border="0"
+                        cellpadding="0"
+                        cellspacing="1"
+                        width="100%"
+                    >
+                        <tr>
+                            <td class="show-table">
+                                <span class="show-dlstats" title="{{ out("inc_home_show_list_poster.html", "download_stat_tip", [], False) }}">{{ out("inc_home_show_list_poster.html", "download_stat", [], False) }}</span>
+                            </td>
 
-                    <div class="show-date">
-{% if py("inc_home_show_list_poster.html", "cur_airs_next") %}                            {{ exec_py("inc_home_show_list_poster.html", "\nldatetime = scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(cur_airs_next,  curShow.airs, curShow.network))\ntry:\n    out = str(scdatetime.scdatetime.scfdate(ldatetime))\nexcept (ValueError, OSError):\n    out = _('Invalid date')\n    pass\n") }}
-                            {{ out("inc_home_show_list_poster.html", "_(display_status)", [], False) }} {{ out("inc_home_show_list_poster.html", "out", [], False) }}
-{% else %}                            {{ out("inc_home_show_list_poster.html", "_(display_status)", [], False) }}
-{% endif %}                    </div>
-
-                    <div class="show-details">
-                        <table class="show-details" width="100%" cellspacing="1" border="0" cellpadding="0">
-                            <tr>
-                                <td class="show-table">
-                                    <span class="show-dlstats" title="{{ out("inc_home_show_list_poster.html", "download_stat_tip", [], False) }}">{{ out("inc_home_show_list_poster.html", "download_stat", [], False) }}</span>
-                                </td>
-
-                                <td class="show-table">
-{% if py("inc_home_show_list_poster.html", "curShow.network") %}                                        <span title="{{ out("inc_home_show_list_poster.html", "curShow.network", [], False) }}">
-                                            <img class="show-network-image" src="{{ out("inc_home_show_list_poster.html", "static_url('images/network/nonetwork.png')", [], False) }}"
-                                                 data-src="{{ out("inc_home_show_list_poster.html", "static_url(curShow.network_image_url)", [], False) }}" alt="{{ out("inc_home_show_list_poster.html", "curShow.network", [], False) }}" title="{{ out("inc_home_show_list_poster.html", "curShow.network", [], False) }}" />
-                                        </span>
-{% else %}                                        <span title="{{ out("inc_home_show_list_poster.html", "_('No Network')", [], False) }}"><img class="show-network-image" src="{{ out("inc_home_show_list_poster.html", "static_url('images/network/nonetwork.png')", [], False) }}" data-src="{{ out("inc_home_show_list_poster.html", "static_url('images/network/nonetwork.png')", [], False) }}" alt="No Network" title="No Network" /></span>
-{% endif %}                                </td>
-                                <td class="show-table">
-                                    {{ out("inc_home_show_list_poster.html", "renderQualityPill(curShow.quality, showTitle=True, overrideClass=\"show-quality\")", [], False) }}
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
+                            <td class="show-table">
+                                {% if py("inc_home_show_list_poster.html", "curShow.network") %} <span title="{{ out("inc_home_show_list_poster.html", "curShow.network", [], False) }}">
+                                    <img
+                                        class="show-network-image"
+                                        alt="{{ out("inc_home_show_list_poster.html", "curShow.network", [], False) }}"
+                                        data-src="{{ out("inc_home_show_list_poster.html", "static_url(curShow.network_image_url)", [], False) }}"
+                                        src="{{ out("inc_home_show_list_poster.html", "static_url('images/network/nonetwork.png')", [], False) }}"
+                                        title="{{ out("inc_home_show_list_poster.html", "curShow.network", [], False) }}"
+                                    >
+                                </span>
+                                {% else %} <span title="{{ out("inc_home_show_list_poster.html", "_('No Network')", [], False) }}">
+                                    <img
+                                        class="show-network-image"
+                                        alt="No Network"
+                                        data-src="{{ out("inc_home_show_list_poster.html", "static_url('images/network/nonetwork.png')", [], False) }}"
+                                        src="{{ out("inc_home_show_list_poster.html", "static_url('images/network/nonetwork.png')", [], False) }}"
+                                        title="No Network"
+                                    >
+                                </span>
+                                {% endif %} </td>
+                            <td class="show-table">
+                                {{ out("inc_home_show_list_poster.html", "renderQualityPill(curShow.quality, showTitle=True, overrideClass=\"show-quality\")", [], False) }}
+                            </td>
+                        </tr>
+                    </table>
                 </div>
             </div>
-{{ pop_frame() }}{% endfor %}    </div>
+        </div>
+        {{ pop_frame() }}{% endfor %}
+    </div>
 </div>

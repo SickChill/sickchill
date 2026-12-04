@@ -24,6 +24,9 @@ from sickchill.helper.helpers import create_https_certificates, generateApiKey
 
 _GZIP_MARKERS = ("text/", "json", "javascript", "xml")
 _HANDSHAKE_TIMEOUT = 0.5
+# Tornado closed a connection that sent nothing for up to one hour.
+# This bounds each socket operation. An active response is not given a shorter deadline.
+_REQUEST_TIMEOUT = 3600
 
 
 def _coding_quality(parameters: list[str]) -> float:
@@ -86,6 +89,25 @@ def _ensure_vary(headers: list) -> None:
     headers[indexes[0]] = (key, f"{value}, Accept-Encoding")
 
 
+def _limit_request_wait(server) -> None:
+    """Stop a client that connects and sends nothing from holding a worker."""
+    original = server.process_request_thread
+
+    def process_request_thread(request, client_address):
+        try:
+            request.settimeout(_REQUEST_TIMEOUT)
+        except OSError:
+            logger.debug("Could not set the request timeout", exc_info=True)
+            try:
+                request.close()
+            except Exception:
+                pass
+            return
+        return original(request, client_address)
+
+    server.process_request_thread = process_request_thread
+
+
 class GzipMiddleware:
     """Compress text responses when the browser accepts gzip."""
 
@@ -106,11 +128,19 @@ class GzipMiddleware:
         captured = {}
 
         def capture(status, headers, exc_info=None):
+            copied = list(headers)
             captured["status"] = status
-            captured["headers"] = list(headers)
+            captured["headers"] = copied
+            if not _eligible(copied):
+                return start_response(status, copied, exc_info)
             return lambda data: None
 
         iterable = self.app(environ, capture)
+        headers = captured.get("headers")
+        if not headers or not _eligible(headers):
+            # The server owns close() on a response we did not read.
+            return iterable
+
         try:
             body = b"".join(iterable)
         finally:
@@ -118,16 +148,14 @@ class GzipMiddleware:
             if close is not None:
                 close()
 
-        headers = captured.get("headers") or []
-        if _eligible(headers):
-            _ensure_vary(headers)
-            if body:
-                payload = gzip.compress(body)
-                rewritten = [(key, value) for key, value in headers if key.lower() not in {"content-length", "content-encoding"}]
-                rewritten.append(("Content-Encoding", "gzip"))
-                rewritten.append(("Content-Length", str(len(payload))))
-                start_response(captured.get("status", "200 OK"), rewritten)
-                return [payload]
+        _ensure_vary(headers)
+        if body:
+            payload = gzip.compress(body)
+            rewritten = [(key, value) for key, value in headers if key.lower() not in {"content-length", "content-encoding"}]
+            rewritten.append(("Content-Encoding", "gzip"))
+            rewritten.append(("Content-Length", str(len(payload))))
+            start_response(captured.get("status", "200 OK"), rewritten)
+            return [payload]
         start_response(captured.get("status", "200 OK"), headers)
         return [body]
 
@@ -238,14 +266,15 @@ class SCWebServer(threading.Thread):
         original = server.process_request_thread
 
         def process_request_thread(request, client_address):
+            wrapped = None
             try:
                 request.settimeout(_HANDSHAKE_TIMEOUT)
                 wrapped = context.wrap_socket(request, server_side=True)
-                wrapped.settimeout(None)
+                wrapped.settimeout(_REQUEST_TIMEOUT)
             except Exception:
                 logger.debug("TLS handshake failed", exc_info=True)
                 try:
-                    request.close()
+                    (wrapped or request).close()
                 except Exception:
                     pass
                 return
@@ -300,6 +329,8 @@ class SCWebServer(threading.Thread):
                 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
                 context.load_cert_chain(self.https_cert, self.https_key)
                 self._defer_tls_handshake(server, context)
+            else:
+                _limit_request_wait(server)
             sock.close()
         except Exception as ex:
             sock.close()

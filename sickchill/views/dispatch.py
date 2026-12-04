@@ -54,20 +54,25 @@ def _routes():
     from sickchill.views.routes import Route
 
     root = re.escape(_root())
-    key = re.escape(settings.API_KEY or "")
-    specs = [
-        (rf"{root}/api/{key}(/?.*)", ApiHandler, "api"),
-        (rf"{root}/getkey(/?.*)", KeyHandler, "get_api_key"),
-        (rf"{root}/login(/?)", LoginHandler, "login"),
-        (rf"{root}/logout(/?)", LogoutHandler, "logout"),
-        (rf"{root}/calendar/?", CalendarHandler, "calendar"),
-        (rf"{root}/movies/(?P<route>details)/(?P<slug>.*)/", MoviesHandler, "movies-details"),
-        (rf"{root}/movies/(?P<route>remove)/(?P<pk>.*)/", MoviesHandler, "movies-remove"),
-        (rf"{root}/movies/(?P<route>add)/", MoviesHandler, "movies-add"),
-        (rf"{root}/movies/(?P<route>search)/", MoviesHandler, "movies-search"),
-        (rf"{root}/movies/(?P<route>list)/", MoviesHandler, "movies-list"),
-        (rf"{root}/movies/(.*)", MoviesHandler, "movies"),
-    ]
+    key = settings.API_KEY or ""
+    specs = []
+    # An empty key would make `/api/(/?.*)` match every API path, including `/api/uix`.
+    if key:
+        specs.append((rf"{root}/api/{re.escape(key)}(/?.*)", ApiHandler, "api"))
+    specs.extend(
+        [
+            (rf"{root}/getkey(/?.*)", KeyHandler, "get_api_key"),
+            (rf"{root}/login(/?)", LoginHandler, "login"),
+            (rf"{root}/logout(/?)", LogoutHandler, "logout"),
+            (rf"{root}/calendar/?", CalendarHandler, "calendar"),
+            (rf"{root}/movies/(?P<route>details)/(?P<slug>.*)/", MoviesHandler, "movies-details"),
+            (rf"{root}/movies/(?P<route>remove)/(?P<pk>.*)/", MoviesHandler, "movies-remove"),
+            (rf"{root}/movies/(?P<route>add)/", MoviesHandler, "movies-add"),
+            (rf"{root}/movies/(?P<route>search)/", MoviesHandler, "movies-search"),
+            (rf"{root}/movies/(?P<route>list)/", MoviesHandler, "movies-list"),
+            (rf"{root}/movies/(.*)", MoviesHandler, "movies"),
+        ]
+    )
     for uri, handler, name in reversed(Route.routes):
         if handler is None:
             continue
@@ -171,17 +176,21 @@ def _static_response(path: str):
     return send_file(full)
 
 
+def _api_boundary(path: str, prefix: str) -> bool:
+    """True for the prefix itself or a path under it, not for a longer first segment."""
+    return path == prefix or path.startswith(prefix + "/")
+
+
 def _wrong_api_key(path: str) -> bool:
     rel = _relative(path)
     if not rel.startswith("/api/"):
         return False
-    if rel.startswith(("/api/ui", "/api/builder")):
+    if _api_boundary(rel, "/api/ui") or _api_boundary(rel, "/api/builder"):
         return False
     key = settings.API_KEY or ""
     if not key:
         return True
-    prefix = f"/api/{key}"
-    return not (rel == prefix or rel.startswith(prefix + "/"))
+    return not _api_boundary(rel, f"/api/{key}")
 
 
 def _call(handler: BaseHandler, method, args, kwargs):

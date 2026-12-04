@@ -1,3 +1,5 @@
+from markupsafe import Markup, escape
+
 import sickchill.start
 from sickchill import settings
 from sickchill.helper import config
@@ -72,6 +74,6 @@ class PostProcess(Home):
             return result or ""
 
         if result:
-            result = result.replace("\n", "<br>\n")
+            result = Markup("<br>\n").join(escape(line) for line in str(result).split("\n"))
 
         return self._genericMessage("Postprocessing results", result)

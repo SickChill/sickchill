@@ -3,136 +3,168 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQganNvblxuZnJvbSB1cmxsaWIucGFyc2UgaW1wb3J0IHVybGpvaW5c
 %%#}
 {% extends "layouts/main.html" %}
 
-
 {% block css %}{{ ensure("apiBuilder.html") }}
-    <style type="text/css">
+<style>
         .text-toogle[aria-expanded=false] .text-expanded {
             display: none;
         }
         .text-toogle[aria-expanded=true] .text-collapsed {
             display: none;
         }
-    </style>
+</style>
 {% endblock %}
 {% block scripts %}{{ ensure("apiBuilder.html") }}
-    <script type="text/javascript" src="{{ out("apiBuilder.html", "static_url('js/lib/bootstrap3-typeahead.min.js')", [], False) }}"></script>
-    <script type="text/javascript">
+<script src="{{ out("apiBuilder.html", "static_url('js/lib/bootstrap3-typeahead.min.js')", [], False) }}"></script>
+<script>
         //noinspection JSUnusedLocalSymbols
-        let episodes = {{ out("apiBuilder.html", "json.dumps(episodes)", [], False) }};
+        let episodes = {{ out("apiBuilder.html", "script_json(episodes)", [], False) }};
         //noinspection JSUnusedLocalSymbols
-        let commands = {{ out("apiBuilder.html", "json.dumps(sorted(commands))", [], False) }};
-    </script>
-    <script type="text/javascript" src="{{ out("apiBuilder.html", "static_url('js/apibuilder.js')", [], False) }}"></script>
+        let commands = {{ out("apiBuilder.html", "script_json(sorted(commands))", [], False) }};
+</script>
+<script src="{{ out("apiBuilder.html", "static_url('js/apibuilder.js')", [], False) }}"></script>
 {% endblock %}
 
 {% block navbar %}{{ ensure("apiBuilder.html") }}
-    <li class="btn-group navbar-btn navbar-toggle" data-toggle="buttons">
-        <label class="btn btn-primary">
-            <input autocomplete="off" id="option-profile" type="checkbox" /> {{ out("apiBuilder.html", "_('Profile')", [], False) }}
-        </label>
-        <label class="btn btn-primary">
-            <input autocomplete="off" id="option-jsonp" type="checkbox" /> {{ out("apiBuilder.html", "_('JSONP')", [], False) }}
-        </label>
-    </li>
+<li class="btn-group navbar-btn navbar-toggle" data-toggle="buttons">
+    <label class="btn btn-primary">
+        <input
+            id="option-profile"
+            type="checkbox"
+            autocomplete="off"
+        >
+        {{ out("apiBuilder.html", "_('Profile')", [], False) }}
+    </label>
+    <label class="btn btn-primary">
+        <input
+            id="option-jsonp"
+            type="checkbox"
+            autocomplete="off"
+        >
+        {{ out("apiBuilder.html", "_('JSONP')", [], False) }}
+    </label>
+</li>
 {% endblock %}
 {% block content %}{{ ensure("apiBuilder.html") }}
 <div class="row">
     <div class="col-md-12">
-{% if py("apiBuilder.html", "not header is UNDEFINED") %}            <h1 class="header">{{ out("apiBuilder.html", "header", [], False) }}</h1>
-{% else %}            <h1 class="title">{{ out("apiBuilder.html", "title", [], False) }}</h1>
-{% endif %}    </div>
+        {% if py("apiBuilder.html", "not header is UNDEFINED") %}
+        <h1 class="header">{{ out("apiBuilder.html", "header", [], False) }}</h1>
+        {% else %}
+        <h1 class="title">{{ out("apiBuilder.html", "title", [], False) }}</h1>
+        {% endif %}
+    </div>
 </div>
 <div class="row">
     <div class="col-md-12">
-        <div class="panel-group" id="commands_list">
-{% for command in py("apiBuilder.html", "sorted(commands)") %}{{ push_frame() }}{{ loop_bind(loop, command=command) }}                {{ exec_py("apiBuilder.html", "\ncommand_id = command.replace('.', '-')\ncommand_help = commands[command]((), {'help': 1}).run()\n") }}
-                <div class="panel panel-default">
-                    <div class="panel-heading">
-                        <h4 class="panel-title">
-                            <a data-toggle="collapse" data-parent="#commands_list" class="btn-block text-toogle" aria-expanded="false" href="#command-{{ out("apiBuilder.html", "command_id", [], False) }}">
-                                {{ out("apiBuilder.html", "command", [], False) }}
-                                <btn class="pull-right btn btn-inline text-collapsed">Show</btn>
-                                <btn class="pull-right btn btn-inline text-expanded">Hide</btn>
-                            </a>
-                        </h4>
-                    </div>
-                    <div class="panel-collapse collapse" id="command-{{ out("apiBuilder.html", "command_id", [], False) }}">
-                        <div class="panel-body">
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <blockquote>{{ out("apiBuilder.html", "command_help['message']", [], False) }}</blockquote>
-                                </div>
+        <div id="commands_list" class="panel-group">
+            {% for command in py("apiBuilder.html", "sorted(commands)") %}{{ push_frame() }}{{ loop_bind(loop, command=command) }} {{ exec_py("apiBuilder.html", "\ncommand_id = command.replace('.', '-')\ncommand_help = commands[command]((), {'help': 1}).run()\n") }}
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <h4 class="panel-title">
+                        <a
+                            class="btn-block text-toogle"
+                            aria-expanded="false"
+                            data-parent="#commands_list"
+                            data-toggle="collapse"
+                            href="#command-{{ out("apiBuilder.html", "command_id", [], False) }}"
+                        >
+                            {{ out("apiBuilder.html", "command", [], False) }}
+                            <btn class="pull-right btn btn-inline text-collapsed">Show</btn>
+                            <btn class="pull-right btn btn-inline text-expanded">Hide</btn>
+                        </a>
+                    </h4>
+                </div>
+                <div id="command-{{ out("apiBuilder.html", "command_id", [], False) }}" class="panel-collapse collapse">
+                    <div class="panel-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <blockquote>{{ out("apiBuilder.html", "command_help['message']", [], False) }}</blockquote>
                             </div>
-{% if py("apiBuilder.html", "command_help['data']['optionalParameters'] or command_help['data']['requiredParameters']") %}                                <div class="row">
-                                    <div class="col-md-12">
-                                        <h4>{{ out("apiBuilder.html", "_('Parameters')", [], False) }}</h4>
+                        </div>
+                        {% if py("apiBuilder.html", "command_help['data']['optionalParameters'] or command_help['data']['requiredParameters']") %}
+                        <div class="row">
+                            <div class="col-md-12">
+                                <h4>{{ out("apiBuilder.html", "_('Parameters')", [], False) }}</h4>
 
-                                        <div class="horizontal-scroll">
-                                            <table class="tablesorter">
-                                                <thead>
-                                                    <tr>
-                                                        <th>{{ out("apiBuilder.html", "_('Name')", [], False) }}</th>
-                                                        <th>{{ out("apiBuilder.html", "_('Required')", [], False) }}</th>
-                                                        <th>{{ out("apiBuilder.html", "_('Description')", [], False) }}</th>
-                                                        <th>{{ out("apiBuilder.html", "_('Type')", [], False) }}</th>
-                                                        <th>{{ out("apiBuilder.html", "_('Default value')", [], False) }}</th>
-                                                        <th>{{ out("apiBuilder.html", "_('Allowed values')", [], False) }}</th>
-                                                    </tr>
-                                                </thead>
-                                                {{ out("apiBuilder.html", "display_parameters_doc(command_help['data'], True)", [], False) }}
-                                                {{ out("apiBuilder.html", "display_parameters_doc(command_help['data'], False)", [], False) }}
-                                            </table>
-                                        </div>
-                                    </div>
-                                </div>
-{% endif %}                            <div class="row">
-                                <div class="col-md-12">
-                                    <h4>{{ out("apiBuilder.html", "_('Playground')", [], False) }}</h4>
-                                    <span>URL:&nbsp;<kbd id="command-{{ out("apiBuilder.html", "command_id", [], False) }}-base-url">/api/{{ out("apiBuilder.html", "apikey", [], False) }}/?cmd={{ out("apiBuilder.html", "command", [], False) }}</kbd></span>
+                                <div class="horizontal-scroll">
+                                    <table class="tablesorter">
+                                        <thead>
+                                            <tr>
+                                                <th>{{ out("apiBuilder.html", "_('Name')", [], False) }}</th>
+                                                <th>{{ out("apiBuilder.html", "_('Required')", [], False) }}</th>
+                                                <th>{{ out("apiBuilder.html", "_('Description')", [], False) }}</th>
+                                                <th>{{ out("apiBuilder.html", "_('Type')", [], False) }}</th>
+                                                <th>{{ out("apiBuilder.html", "_('Default value')", [], False) }}</th>
+                                                <th>{{ out("apiBuilder.html", "_('Allowed values')", [], False) }}</th>
+                                            </tr>
+                                        </thead>
+                                        {{ out("apiBuilder.html", "display_parameters_doc(command_help['data'], True)", [], False) }}
+                                        {{ out("apiBuilder.html", "display_parameters_doc(command_help['data'], False)", [], False) }}
+                                    </table>
                                 </div>
                             </div>
-{% if py("apiBuilder.html", "command_help['data']['requiredParameters']") %}                                <br/>
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <label>Required parameters</label>
-                                        {{ out("apiBuilder.html", "display_parameters_playground(command_help['data'], True, command_id)", [], False) }}
-                                    </div>
-                                </div>
-{% endif %}{% if py("apiBuilder.html", "command_help['data']['optionalParameters']") %}                                <br/>
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <label>Optional parameters</label>
-                                        {{ out("apiBuilder.html", "display_parameters_playground(command_help['data'], False, command_id)", [], False) }}
-                                    </div>
-                                </div>
-{% endif %}                            <br/>
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <button class="btn btn-primary" data-action="api-call" data-command-name="{{ out("apiBuilder.html", "command_id", [], False) }}"
-                                            data-base-url="command-{{ out("apiBuilder.html", "command_id", [], False) }}-base-url"
-                                            data-target="#command-{{ out("apiBuilder.html", "command_id", [], False) }}-response"
-                                            data-time="#command-{{ out("apiBuilder.html", "command_id", [], False) }}-time" data-url="#command-{{ out("apiBuilder.html", "command_id", [], False) }}-url">
-                                        Call API
-                                    </button>
-                                </div>
+                        </div>
+                        {% endif %}
+                        <div class="row">
+                            <div class="col-md-12">
+                                <h4>{{ out("apiBuilder.html", "_('Playground')", [], False) }}</h4>
+                                <span>URL:&nbsp;<kbd id="command-{{ out("apiBuilder.html", "command_id", [], False) }}-base-url">/api/{{ out("apiBuilder.html", "apikey", [], False) }}/?cmd={{ out("apiBuilder.html", "command", [], False) }}</kbd></span>
                             </div>
+                        </div>
+                        {% if py("apiBuilder.html", "command_help['data']['requiredParameters']") %} <br>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <label>Required parameters</label>
+                                {{ out("apiBuilder.html", "display_parameters_playground(command_help['data'], True, command_id)", [], False) }}
+                            </div>
+                        </div>
+                        {% endif %}{% if py("apiBuilder.html", "command_help['data']['optionalParameters']") %} <br>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <label>Optional parameters</label>
+                                {{ out("apiBuilder.html", "display_parameters_playground(command_help['data'], False, command_id)", [], False) }}
+                            </div>
+                        </div>
+                        {% endif %} <br>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <button
+                                    type="submit"
+                                    class="btn btn-primary"
+                                    data-action="api-call"
+                                    data-base-url="command-{{ out("apiBuilder.html", "command_id", [], False) }}-base-url"
+                                    data-command-name="{{ out("apiBuilder.html", "command_id", [], False) }}"
+                                    data-target="#command-{{ out("apiBuilder.html", "command_id", [], False) }}-response"
+                                    data-time="#command-{{ out("apiBuilder.html", "command_id", [], False) }}-time"
+                                    data-url="#command-{{ out("apiBuilder.html", "command_id", [], False) }}-url"
+                                >
+                                    Call API
+                                </button>
+                            </div>
+                        </div>
 
-                            <div class="result-wrapper hidden">
-                                <div class="clearfix">
-                                    <span class="pull-left">
-                                        Response: <strong id="command-{{ out("apiBuilder.html", "command_id", [], False) }}-time"></strong><br>
-                                        URL: <kbd id="command-{{ out("apiBuilder.html", "command_id", [], False) }}-url"></kbd>
-                                    </span>
-                                    <span class="pull-right">
-                                        <button class="btn btn-default" data-action="clear-result" data-target="#command-{{ out("apiBuilder.html", "command_id", [], False) }}-response">{{ out("apiBuilder.html", "_('Clear')", [], False) }}</button>
-                                    </span>
-                                </div>
+                        <div class="result-wrapper hidden">
+                            <div class="clearfix">
+                                <span class="pull-left">
+                                    Response: <strong id="command-{{ out("apiBuilder.html", "command_id", [], False) }}-time"></strong><br>
+                                    URL: <kbd id="command-{{ out("apiBuilder.html", "command_id", [], False) }}-url"></kbd>
+                                </span>
+                                <span class="pull-right">
+                                    <button
+                                        type="submit"
+                                        class="btn btn-default"
+                                        data-action="clear-result"
+                                        data-target="#command-{{ out("apiBuilder.html", "command_id", [], False) }}-response"
+                                    >{{ out("apiBuilder.html", "_('Clear')", [], False) }}</button>
+                                </span>
+                            </div>
                                 <pre><code id="command-{{ out("apiBuilder.html", "command_id", [], False) }}-response"></code></pre>
-                            </div>
                         </div>
                     </div>
                 </div>
-{{ pop_frame() }}{% endfor %}        </div>
+            </div>
+            {{ pop_frame() }}{% endfor %}
+        </div>
     </div>
 </div>
 {% endblock %}

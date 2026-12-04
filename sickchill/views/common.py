@@ -17,7 +17,7 @@ from sickchill.gui.jinja_pages import UNDEFINED, render_template
 from sickchill.helper import helpers
 from sickchill.logging.weblog import WebErrorViewer
 
-_LINK = re.compile(r"(https?://[^\s<]+)")
+_LINK = re.compile(r"(https?://[^\s<]*[^\s<.,;:!?])")
 
 
 def linkify(text, **kwargs):

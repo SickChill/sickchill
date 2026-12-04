@@ -3,65 +3,112 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
 %%#}
 {% extends "layouts/main.html" %}
 
-
 {% block content %}{{ ensure("addShows_trendingShows.html") }}
-    <div id="tabs">
-        <div class="discovery-toolbar">
-{% if py("addShows_trendingShows.html", "not header is UNDEFINED") %}                <h1 class="header">{{ out("addShows_trendingShows.html", "header", [], False) }}</h1>
-{% else %}                <h1 class="title">{{ out("addShows_trendingShows.html", "title", [], False) }}</h1>
-{% endif %}            <div class="discovery-filters">
-                <label for="showsort">
-                    <span>{{ out("addShows_trendingShows.html", "_('Sort By')", [], False) }}:</span>
-                </label>
-                <select id="showsort" class="form-control form-control-inline input-sm" title="{{ out("addShows_trendingShows.html", "_('Show Sort')", [], False) }}">
-                    <option value="name">{{ out("addShows_trendingShows.html", "_('Name')", [], False) }}</option>
-                    <option value="original" selected>{{ out("addShows_trendingShows.html", "_('Original')", [], False) }}</option>
-                    <option value="votes">{{ out("addShows_trendingShows.html", "_('Votes')", [], False) }}</option>
-                    <option value="rating">% {{ out("addShows_trendingShows.html", "_('Rating')", [], False) }}</option>
-                    <option value="rating_votes">% {{ out("addShows_trendingShows.html", "_('Rating > Votes')", [], False) }}</option>
-                </select>
-                <label for="showsortdirection">
-                    <span>{{ out("addShows_trendingShows.html", "_('Sort Order')", [], False) }}:</span>
-                </label>
-                <select id="showsortdirection" class="form-control form-control-inline input-sm" title="{{ out("addShows_trendingShows.html", "_('Show Sort Direction')", [], False) }}">
-                    <option value="asc" selected>{{ out("addShows_trendingShows.html", "_('Asc')", [], False) }}</option>
-                    <option value="desc">{{ out("addShows_trendingShows.html", "_('Desc')", [], False) }}</option>
-                </select>
-                <label for="traktlistselection">
-                    <span>{{ out("addShows_trendingShows.html", "_('Select List')", [], False) }}:</span>
-                </label>
-                <select id="traktlistselection" class="form-control form-control-inline input-sm" title="{{ out("addShows_trendingShows.html", "_('Discovery List Selection')", [], False) }}">
-{% for option_key, option_label in py("addShows_trendingShows.html", "list_options.items()") %}{{ push_frame() }}{{ loop_bind(loop, option_key=option_key, option_label=option_label) }}                        <option value="{{ out("addShows_trendingShows.html", "option_key", [], False) }}" {{ out("addShows_trendingShows.html", "selected(list_key == option_key)", [], False) }}>{{ out("addShows_trendingShows.html", "option_label", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                </select>
-            </div>
-        </div>
-        <div id="premiereFilters" class="discovery-filters" style="margin-bottom: 0.75em;{{ out("addShows_trendingShows.html", "'' if discovery_source == 'tmdb' and list_key == 'premieres' else ' display:none;'", [], False) }}">
-            <label for="premiere-window">
-                <span>{{ out("addShows_trendingShows.html", "_('Premiere window')", [], False) }}:</span>
+<div id="tabs">
+    <div class="discovery-toolbar">
+        {% if py("addShows_trendingShows.html", "not header is UNDEFINED") %}
+        <h1 class="header">{{ out("addShows_trendingShows.html", "header", [], False) }}</h1>
+        {% else %}
+        <h1 class="title">{{ out("addShows_trendingShows.html", "title", [], False) }}</h1>
+        {% endif %}
+        <div class="discovery-filters">
+            <label for="showsort">
+                <span>{{ out("addShows_trendingShows.html", "_('Sort By')", [], False) }}:</span>
             </label>
-            <select id="premiere-window" class="form-control form-control-inline input-sm" title="{{ out("addShows_trendingShows.html", "_('Premiere window')", [], False) }}">
-                <option value="14" selected>{{ out("addShows_trendingShows.html", "_('Next 14 days')", [], False) }}</option>
-                <option value="30">{{ out("addShows_trendingShows.html", "_('Next 30 days')", [], False) }}</option>
-                <option value="all">{{ out("addShows_trendingShows.html", "_('All')", [], False) }}</option>
+            <select
+                id="showsort"
+                class="form-control form-control-inline input-sm"
+                title="{{ out("addShows_trendingShows.html", "_('Show Sort')", [], False) }}"
+            >
+                <option value="name">{{ out("addShows_trendingShows.html", "_('Name')", [], False) }}</option>
+                <option selected value="original">{{ out("addShows_trendingShows.html", "_('Original')", [], False) }}</option>
+                <option value="votes">{{ out("addShows_trendingShows.html", "_('Votes')", [], False) }}</option>
+                <option value="rating">% {{ out("addShows_trendingShows.html", "_('Rating')", [], False) }}</option>
+                <option value="rating_votes">% {{ out("addShows_trendingShows.html", "_('Rating > Votes')", [], False) }}</option>
             </select>
-            <label class="checkbox-inline" style="margin-left: 0.75em;">
-                <input type="checkbox" id="premiere-has-tvdb" checked />
-                {{ out("addShows_trendingShows.html", "_('Has TVDB id')", [], False) }}
+            <label for="showsortdirection">
+                <span>{{ out("addShows_trendingShows.html", "_('Sort Order')", [], False) }}:</span>
             </label>
-            <label for="premiere-language" style="margin-left: 0.75em;">
-                <span>{{ out("addShows_trendingShows.html", "_('Language')", [], False) }}:</span>
-            </label>
-            <select id="premiere-language" class="form-control form-control-inline input-sm" title="{{ out("addShows_trendingShows.html", "_('Language')", [], False) }}">
-                <option value="english" selected>{{ out("addShows_trendingShows.html", "_('English')", [], False) }}</option>
-                <option value="all">{{ out("addShows_trendingShows.html", "_('All')", [], False) }}</option>
+            <select
+                id="showsortdirection"
+                class="form-control form-control-inline input-sm"
+                title="{{ out("addShows_trendingShows.html", "_('Show Sort Direction')", [], False) }}"
+            >
+                <option selected value="asc">{{ out("addShows_trendingShows.html", "_('Asc')", [], False) }}</option>
+                <option value="desc">{{ out("addShows_trendingShows.html", "_('Desc')", [], False) }}</option>
             </select>
-            <div class="help-block" style="margin-top: 0.5em;">
-                {{ out("addShows_trendingShows.html", "_('TVMaze does not provide ratings for most upcoming premieres yet.')", [], False) }}
-            </div>
+            <label for="traktlistselection">
+                <span>{{ out("addShows_trendingShows.html", "_('Select List')", [], False) }}:</span>
+            </label>
+            <select
+                id="traktlistselection"
+                class="form-control form-control-inline input-sm"
+                title="{{ out("addShows_trendingShows.html", "_('Discovery List Selection')", [], False) }}"
+            >
+                {% for option_key, option_label in py("addShows_trendingShows.html", "list_options.items()") %}{{ push_frame() }}{{ loop_bind(loop, option_key=option_key, option_label=option_label) }}
+                <option value="{{ out("addShows_trendingShows.html", "option_key", [], False) }}" {{ out("addShows_trendingShows.html", "selected(list_key == option_key)", [], False) }}>{{ out("addShows_trendingShows.html", "option_label", [], False) }}</option>
+                {{ pop_frame() }}{% endfor %}
+            </select>
         </div>
-        <div id="trendingShows"></div>
-        <input type="hidden" name="discoverySource" id="discoverySource" value="{{ out("addShows_trendingShows.html", "discovery_source", [], False) }}" />
-        <input type="hidden" name="traktList" id="traktList" value="{{ out("addShows_trendingShows.html", "traktList", [], False) }}" />
-        <input type="hidden" name="tmdbList" id="tmdbList" value="{{ out("addShows_trendingShows.html", "tmdbList", [], False) }}" />
     </div>
+    <div
+        id="premiereFilters"
+        class="discovery-filters"
+        style="margin-bottom: 0.75em;{{ out("addShows_trendingShows.html", "'' if discovery_source == 'tmdb' and list_key == 'premieres' else ' display:none;'", [], False) }}"
+    >
+        <label for="premiere-window">
+            <span>{{ out("addShows_trendingShows.html", "_('Premiere window')", [], False) }}:</span>
+        </label>
+        <select
+            id="premiere-window"
+            class="form-control form-control-inline input-sm"
+            title="{{ out("addShows_trendingShows.html", "_('Premiere window')", [], False) }}"
+        >
+            <option selected value="14">{{ out("addShows_trendingShows.html", "_('Next 14 days')", [], False) }}</option>
+            <option value="30">{{ out("addShows_trendingShows.html", "_('Next 30 days')", [], False) }}</option>
+            <option value="all">{{ out("addShows_trendingShows.html", "_('All')", [], False) }}</option>
+        </select>
+        <label class="checkbox-inline" style="margin-left: 0.75em;">
+            <input
+                id="premiere-has-tvdb"
+                type="checkbox"
+                checked
+            >
+            {{ out("addShows_trendingShows.html", "_('Has TVDB id')", [], False) }}
+        </label>
+        <label style="margin-left: 0.75em;" for="premiere-language">
+            <span>{{ out("addShows_trendingShows.html", "_('Language')", [], False) }}:</span>
+        </label>
+        <select
+            id="premiere-language"
+            class="form-control form-control-inline input-sm"
+            title="{{ out("addShows_trendingShows.html", "_('Language')", [], False) }}"
+        >
+            <option selected value="english">{{ out("addShows_trendingShows.html", "_('English')", [], False) }}</option>
+            <option value="all">{{ out("addShows_trendingShows.html", "_('All')", [], False) }}</option>
+        </select>
+        <div class="help-block" style="margin-top: 0.5em;">
+            {{ out("addShows_trendingShows.html", "_('TVMaze does not provide ratings for most upcoming premieres yet.')", [], False) }}
+        </div>
+    </div>
+    <div id="trendingShows"></div>
+    <input
+        id="discoverySource"
+        type="hidden"
+        name="discoverySource"
+        value="{{ out("addShows_trendingShows.html", "discovery_source", [], False) }}"
+    >
+    <input
+        id="traktList"
+        type="hidden"
+        name="traktList"
+        value="{{ out("addShows_trendingShows.html", "traktList", [], False) }}"
+    >
+    <input
+        id="tmdbList"
+        type="hidden"
+        name="tmdbList"
+        value="{{ out("addShows_trendingShows.html", "tmdbList", [], False) }}"
+    >
+</div>
 {% endblock %}

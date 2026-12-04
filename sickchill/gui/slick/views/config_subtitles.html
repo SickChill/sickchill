@@ -3,17 +3,15 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbC5zaG93IGltcG9ydCBzdWJ0aXRsZXNcbmZyb20gc2lj
 %%#}
 {% extends "layouts/config.html" %}
 
-
-
 {% block scripts %}{{ ensure("config_subtitles.html") }}
-    <script type="text/javascript" src="{{ out("config_subtitles.html", "static_url('js/lib/jquery.tokeninput.min.js')", [], False) }}"></script>
-    <script>
+<script src="{{ out("config_subtitles.html", "static_url('js/lib/jquery.tokeninput.min.js')", [], False) }}"></script>
+<script>
         $(document).ready(function() {
-            $("#subtitles_languages").tokenInput([{{ out("config_subtitles.html", "','.join(\"{\\\"id\\\": \\\"\" + code + \"\\\", name: \\\"\" + subtitles.name_from_code(code) + \"\\\"}\" for code in subtitles.subtitle_code_filter())", [], False) }}], {
+            $("#subtitles_languages").tokenInput({{ out("config_subtitles.html", "script_json([{'id': code, 'name': subtitles.name_from_code(code)} for code in subtitles.subtitle_code_filter()])", [], False) }}, {
                 method: "POST",
                 hintText: _('Write to search a language and select it'),
                 preventDuplicates: true,
-                prePopulate: [{{ out("config_subtitles.html", "','.join(\"{\\\"id\\\": \\\"\" + code + \"\\\", name: \\\"\" + subtitles.name_from_code(code) + \"\\\"}\" for code in subtitles.wanted_languages())", [], False) }}],
+                prePopulate: {{ out("config_subtitles.html", "script_json([{'id': code, 'name': subtitles.name_from_code(code)} for code in subtitles.wanted_languages()])", [], False) }},
                 resultsFormatter: function(item) {
                     return "<li><img src='{{ out("config_subtitles.html", "scRoot", [], False) }}/images/subtitles/flags/" + item.id + ".png' onError='this.onerror=null;this.src=\"{{ out("config_subtitles.html", "static_url('images/flags/unknown.png')", [], False) }}\";' style='vertical-align: middle !important;' /> " + item.name + "</li>"
                 },
@@ -24,354 +22,444 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbC5zaG93IGltcG9ydCBzdWJ0aXRsZXNcbmZyb20gc2lj
         });
         initConfigComponentTabs();
         $('#subtitles_dir').fileBrowser({ title: _('Select Subtitles Download Directory') });
-    </script>
+</script>
 {% endblock %}
 
 {% block tabs %}{{ ensure("config_subtitles.html") }}
-    <li><a href="#subtitles-search">{{ out("config_subtitles.html", "_('Subtitles Search')", [], False) }}</a></li>
-    <li><a href="#subtitles-plugin">{{ out("config_subtitles.html", "_('Subtitles Plugin')", [], False) }}</a></li>
-    <li><a href="#plugin-settings">{{ out("config_subtitles.html", "_('Plugin Settings')", [], False) }}</a></li>
+<li><a href="#subtitles-search">{{ out("config_subtitles.html", "_('Subtitles Search')", [], False) }}</a></li>
+<li><a href="#subtitles-plugin">{{ out("config_subtitles.html", "_('Subtitles Plugin')", [], False) }}</a></li>
+<li><a href="#plugin-settings">{{ out("config_subtitles.html", "_('Plugin Settings')", [], False) }}</a></li>
 {% endblock %}
 
 {% block pages %}{{ ensure("config_subtitles.html") }}
-    <form id="configForm" action="saveSubtitles" method="post">
+<form
+    id="configForm"
+    action="saveSubtitles"
+    method="post"
+>
 
-        <!-- /Search //-->
-        <div id="subtitles-search">
+    <!-- /Search //-->
+    <div id="subtitles-search">
 
-            <div class="row">
-                <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
-                    <h3>{{ out("config_subtitles.html", "_('Subtitles Search')", [], False) }}</h3>
-                    <p>{{ out("config_subtitles.html", "_('Settings that dictate how SickChill handles subtitles search results.')", [], False) }}</p>
-                </div>
-                <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
-                    <fieldset class="component-group-list">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <h3>{{ out("config_subtitles.html", "_('Subtitles Search')", [], False) }}</h3>
+                <p>{{ out("config_subtitles.html", "_('Settings that dictate how SickChill handles subtitles search results.')", [], False) }}</p>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                            <span class="component-title">{{ out("config_subtitles.html", "_('Search Subtitles')", [], False) }}</span>
+                        </div>
+                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                            <input
+                                type="checkbox"
+                                class="enabler"
+                                {{ out("config_subtitles.html", "checked(settings.USE_SUBTITLES)", [], False) }}
+                                id="use_subtitles"
+                                name="use_subtitles"
+                                title="Use Subtitles"
+                            >
+                        </div>
+                    </div>
+
+                    <div id="content_use_subtitles" {{ out("config_subtitles.html", "hidden(settings.USE_SUBTITLES)", [], False) }}>
 
                         <div class="field-pair row">
                             <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                <span class="component-title">{{ out("config_subtitles.html", "_('Search Subtitles')", [], False) }}</span>
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Subtitle Languages')", [], False) }}</span>
                             </div>
                             <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                <input type="checkbox"
-                                       class="enabler" {{ out("config_subtitles.html", "checked(settings.USE_SUBTITLES)", [], False) }}
-                                       id="use_subtitles" name="use_subtitles" title="Use Subtitles">
+                                <input
+                                    id="subtitles_languages"
+                                    type="text"
+                                    autocapitalize="off"
+                                    name="subtitles_languages"
+                                >
                             </div>
                         </div>
 
-                        <div id="content_use_subtitles" {{ out("config_subtitles.html", "hidden(settings.USE_SUBTITLES)", [], False) }}>
-
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Subtitle Languages')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <input type="text" id="subtitles_languages"
-                                           name="subtitles_languages"
-                                           autocapitalize="off" />
-                                </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Subtitle Directory')", [], False) }}</span>
                             </div>
-
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Subtitle Directory')", [], False) }}</span>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="subtitles_dir"
+                                            type="text"
+                                            class="form-control input-sm input300"
+                                            name="subtitles_dir"
+                                            title="Subtitle Directory"
+                                            value="{{ out("config_subtitles.html", "settings.SUBTITLES_DIR", [], False) }}"
+                                        >
+                                    </div>
                                 </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input type="text" value="{{ out("config_subtitles.html", "settings.SUBTITLES_DIR", [], False) }}" id="subtitles_dir"
-                                                   name="subtitles_dir" class="form-control input-sm input300" title="Subtitle Directory">
-                                        </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <span>{{ out("config_subtitles.html", "_('the directory where SickChill should store your <i>Subtitles</i> files.')", [], True) }}</span>
                                     </div>
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <span>{{ out("config_subtitles.html", "_('the directory where SickChill should store your <i>Subtitles</i> files.')", [], True) }}</span>
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <span><b>{{ out("config_subtitles.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_subtitles.html", "_('leave empty if you want store subtitle in episode path.')", [], False) }}</span>
-                                        </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <span><b>{{ out("config_subtitles.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_subtitles.html", "_('leave empty if you want store subtitle in episode path.')", [], False) }}</span>
                                     </div>
                                 </div>
                             </div>
+                        </div>
 
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Subtitle Find Frequency')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input type="number" name="subtitles_finder_frequency"
-                                                   value="{{ out("config_subtitles.html", "settings.SUBTITLES_FINDER_FREQUENCY", [], False) }}" min="1"
-                                                   step="1" class="form-control input-sm input75" title="Frequency" />
-                                        </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Subtitle Find Frequency')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            type="number"
+                                            class="form-control input-sm input75"
+                                            min="1"
+                                            name="subtitles_finder_frequency"
+                                            step="1"
+                                            title="Frequency"
+                                            value="{{ out("config_subtitles.html", "settings.SUBTITLES_FINDER_FREQUENCY", [], False) }}"
+                                        >
                                     </div>
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <label for="subtitles_finder_frequency">{{ out("config_subtitles.html", "_('time in hours between scans (default: 1)')", [], False) }}</label>
-                                        </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label for="subtitles_finder_frequency">{{ out("config_subtitles.html", "_('time in hours between scans (default: 1)')", [], False) }}</label>
                                     </div>
                                 </div>
                             </div>
+                        </div>
 
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Include Specials')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input type="checkbox"
-                                                   class="enabler" {{ out("config_subtitles.html", "checked(settings.SUBTITLES_INCLUDE_SPECIALS)", [], False) }}
-                                                   id="subtitles_include_specials" name="subtitles_include_specials">
-                                            <label for="subtitles_include_specials">{{ out("config_subtitles.html", "_('include the show\\'s specials when searching for subtitles?')", [], False) }}</label>
-                                        </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Include Specials')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            type="checkbox"
+                                            class="enabler"
+                                            {{ out("config_subtitles.html", "checked(settings.SUBTITLES_INCLUDE_SPECIALS)", [], False) }}
+                                            id="subtitles_include_specials"
+                                            name="subtitles_include_specials"
+                                        >
+                                        <label for="subtitles_include_specials">{{ out("config_subtitles.html", "_('include the show\\'s specials when searching for subtitles?')", [], False) }}</label>
                                     </div>
                                 </div>
                             </div>
+                        </div>
 
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Perfect matches')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input type="checkbox"
-                                                   class="enabler" {{ out("config_subtitles.html", "('', ' checked=\"checked\"')[bool(settings.SUBTITLES_PERFECT_MATCH)]", [], False) }}
-                                                   id="subtitles_perfect_match" name="subtitles_perfect_match">
-                                            <label for="subtitles_perfect_match">{{ out("config_subtitles.html", "_('only download subtitles that match: release group, video codec, audio codec and resolution')", [], False) }}</label>
-                                        </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Perfect matches')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            type="checkbox"
+                                            class="enabler"
+                                            {{ out("config_subtitles.html", "('', ' checked=\"checked\"')[bool(settings.SUBTITLES_PERFECT_MATCH)]", [], False) }}
+                                            id="subtitles_perfect_match"
+                                            name="subtitles_perfect_match"
+                                        >
+                                        <label for="subtitles_perfect_match">{{ out("config_subtitles.html", "_('only download subtitles that match: release group, video codec, audio codec and resolution')", [], False) }}</label>
                                     </div>
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <p>{{ out("config_subtitles.html", "_('if disabled you may get out of sync subtitles')", [], False) }}</p>
-                                        </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <p>{{ out("config_subtitles.html", "_('if disabled you may get out of sync subtitles')", [], False) }}</p>
                                     </div>
                                 </div>
                             </div>
+                        </div>
 
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Subtitles History')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <input type="checkbox" name="subtitles_history"
-                                           id="subtitles_history" {{ out("config_subtitles.html", "checked(settings.SUBTITLES_HISTORY)", [], False) }}/>
-                                    <label for="subtitles_history">{{ out("config_subtitles.html", "_('log downloaded Subtitle on History page?')", [], False) }}</label>
-                                </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Subtitles History')", [], False) }}</span>
                             </div>
-
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Subtitles Multi-Language')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input type="checkbox" name="subtitles_multi"
-                                                   id="subtitles_multi" {{ out("config_subtitles.html", "checked(settings.SUBTITLES_MULTI)", [], False) }}/>
-                                            <label for="subtitles_multi">{{ out("config_subtitles.html", "_('append language codes to subtitle file names?')", [], False) }}</label>
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <label><b>{{ out("config_subtitles.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_subtitles.html", "_('this option is required if you use multiple subtitle languages')", [], False) }}</label>
-                                        </div>
-                                    </div>
-                                </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="subtitles_history"
+                                    type="checkbox"
+                                    name="subtitles_history"
+                                    {{ out("config_subtitles.html", "checked(settings.SUBTITLES_HISTORY)", [], False) }}
+                                >
+                                <label for="subtitles_history">{{ out("config_subtitles.html", "_('log downloaded Subtitle on History page?')", [], False) }}</label>
                             </div>
+                        </div>
 
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Delete unwanted subtitles')", [], False) }}</span>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Subtitles Multi-Language')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="subtitles_multi"
+                                            type="checkbox"
+                                            name="subtitles_multi"
+                                            {{ out("config_subtitles.html", "checked(settings.SUBTITLES_MULTI)", [], False) }}
+                                        >
+                                        <label for="subtitles_multi">{{ out("config_subtitles.html", "_('append language codes to subtitle file names?')", [], False) }}</label>
+                                    </div>
                                 </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input type="checkbox" name="subtitles_keep_only_wanted"
-                                                   id="subtitles_keep_only_wanted" {{ out("config_subtitles.html", "checked(settings.SUBTITLES_KEEP_ONLY_WANTED)", [], False) }}/>
-                                            <label for="subtitles_keep_only_wanted">{{ out("config_subtitles.html", "_('enable to delete unwanted subtitle languages bundled with release')", [], False) }}</label>
-                                        </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label><b>{{ out("config_subtitles.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_subtitles.html", "_('this option is required if you use multiple subtitle languages')", [], False) }}</label>
                                     </div>
                                 </div>
                             </div>
+                        </div>
 
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Embedded Subtitles')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input type="checkbox" name="embedded_subtitles_all"
-                                                   id="embedded_subtitles_all" {{ out("config_subtitles.html", "checked(settings.EMBEDDED_SUBTITLES_ALL)", [], False) }}/>
-                                            <label for="embedded_subtitles_all">{{ out("config_subtitles.html", "_('ignore subtitles embedded inside video file?')", [], False) }}</label>
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <label><b>{{ out("config_subtitles.html", "_('warning')", [], False) }}:&nbsp;</b>{{ out("config_subtitles.html", "_('this will ignore <u>all</u> embedded subtitles for every video file!')", [], True) }}</label>
-                                        </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Delete unwanted subtitles')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="subtitles_keep_only_wanted"
+                                            type="checkbox"
+                                            name="subtitles_keep_only_wanted"
+                                            {{ out("config_subtitles.html", "checked(settings.SUBTITLES_KEEP_ONLY_WANTED)", [], False) }}
+                                        >
+                                        <label for="subtitles_keep_only_wanted">{{ out("config_subtitles.html", "_('enable to delete unwanted subtitle languages bundled with release')", [], False) }}</label>
                                     </div>
                                 </div>
                             </div>
+                        </div>
 
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Hearing Impaired Subtitles')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <input type="checkbox" name="subtitles_hearing_impaired"
-                                           id="subtitles_hearing_impaired" {{ out("config_subtitles.html", "checked(settings.SUBTITLES_HEARING_IMPAIRED)", [], False) }}/>
-                                    <label for="subtitles_hearing_impaired">{{ out("config_subtitles.html", "_('download hearing impaired style subtitles?')", [], False) }}</label>
-                                </div>
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Embedded Subtitles')", [], False) }}</span>
                             </div>
-
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Forced/Foreign Subtitles')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <input type="checkbox" name="subtitles_foreign_only"
-                                           id="subtitles_foreign_only" {{ out("config_subtitles.html", "checked(settings.SUBTITLES_FOREIGN_ONLY)", [], False) }}/>
-                                    <label for="subtitles_foreign_only">{{ out("config_subtitles.html", "_('prefer forced subtitles for foreign language dialogue?')", [], False) }}</label>
-                                </div>
-                            </div>
-
-                            <div class="field-pair row">
-                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <span class="component-title">{{ out("config_subtitles.html", "_('Extra Scripts')", [], False) }}</span>
-                                </div>
-                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input type="text" name="subtitles_extra_scripts"
-                                                   value="{{ out("config_subtitles.html", "'|'.join(settings.SUBTITLES_EXTRA_SCRIPTS)", [], False) }}"
-                                                   class="form-control input-sm input350" autocapitalize="off" />
-                                        </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="embedded_subtitles_all"
+                                            type="checkbox"
+                                            name="embedded_subtitles_all"
+                                            {{ out("config_subtitles.html", "checked(settings.EMBEDDED_SUBTITLES_ALL)", [], False) }}
+                                        >
+                                        <label for="embedded_subtitles_all">{{ out("config_subtitles.html", "_('ignore subtitles embedded inside video file?')", [], False) }}</label>
                                     </div>
-                                    <div class="row">
-                                        <div class="col-md-12">
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label><b>{{ out("config_subtitles.html", "_('warning')", [], False) }}:&nbsp;</b>{{ out("config_subtitles.html", "_('this will ignore <u>all</u> embedded subtitles for every video file!')", [], True) }}</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Hearing Impaired Subtitles')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="subtitles_hearing_impaired"
+                                    type="checkbox"
+                                    name="subtitles_hearing_impaired"
+                                    {{ out("config_subtitles.html", "checked(settings.SUBTITLES_HEARING_IMPAIRED)", [], False) }}
+                                >
+                                <label for="subtitles_hearing_impaired">{{ out("config_subtitles.html", "_('download hearing impaired style subtitles?')", [], False) }}</label>
+                            </div>
+                        </div>
+
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Forced/Foreign Subtitles')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <input
+                                    id="subtitles_foreign_only"
+                                    type="checkbox"
+                                    name="subtitles_foreign_only"
+                                    {{ out("config_subtitles.html", "checked(settings.SUBTITLES_FOREIGN_ONLY)", [], False) }}
+                                >
+                                <label for="subtitles_foreign_only">{{ out("config_subtitles.html", "_('prefer forced subtitles for foreign language dialogue?')", [], False) }}</label>
+                            </div>
+                        </div>
+
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                <span class="component-title">{{ out("config_subtitles.html", "_('Extra Scripts')", [], False) }}</span>
+                            </div>
+                            <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            type="text"
+                                            class="form-control input-sm input350"
+                                            autocapitalize="off"
+                                            name="subtitles_extra_scripts"
+                                            value="{{ out("config_subtitles.html", "'|'.join(settings.SUBTITLES_EXTRA_SCRIPTS)", [], False) }}"
+                                        >
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <ul>
+                                            <li>
+                                                {{ out("config_subtitles.html", "_('See')", [], False) }}
+                                                <a href="https://github.com/SickChill/SickChill/wiki/Subtitle%20Scripts">
+                                                    <span style="color:red"><b>Wiki</b></span>
+                                                </a>
+                                                {{ out("config_subtitles.html", "_('for a script arguments description.')", [], False) }}
+                                            </li>
+                                            <li>{{ out("config_subtitles.html", "_('Additional scripts separated by <b>|</b>.')", [], True) }}</li>
+                                            <li>{{ out("config_subtitles.html", "_('Scripts are called after each episode has searched and downloaded subtitles.')", [], False) }}</li>
+                                            <li>{{ out("config_subtitles.html", "_('For any scripted languages, include the interpreter executable before the script. See the following example')", [], False) }}:</li>
                                             <ul>
                                                 <li>
-                                                    {{ out("config_subtitles.html", "_('See')", [], False) }}
-                                                    <a href="https://github.com/SickChill/SickChill/wiki/Subtitle%20Scripts">
-                                                        <span style="color:red"><b>Wiki</b></span>
-                                                    </a>
-                                                    {{ out("config_subtitles.html", "_('for a script arguments description.')", [], False) }}
-                                                </li>
-                                                <li>{{ out("config_subtitles.html", "_('Additional scripts separated by <b>|</b>.')", [], True) }}</li>
-                                                <li>{{ out("config_subtitles.html", "_('Scripts are called after each episode has searched and downloaded subtitles.')", [], False) }}</li>
-                                                <li>{{ out("config_subtitles.html", "_('For any scripted languages, include the interpreter executable before the script. See the following example')", [], False) }}:</li>
-                                                <ul>
-                                                    <li>
-                                                        {{ out("config_subtitles.html", "_('For Windows:')", [], False) }}
+                                                    {{ out("config_subtitles.html", "_('For Windows:')", [], False) }}
                                                         <pre>C:\Python27\pythonw.exe C:\Script\test.py</pre>
-                                                    </li>
-                                                    <li>
-                                                        {{ out("config_subtitles.html", "_('For Linux / OS X:')", [], False) }}
+                                                </li>
+                                                <li>
+                                                    {{ out("config_subtitles.html", "_('For Linux / OS X:')", [], False) }}
                                                         <pre>python /Script/test.py</pre>
-                                                    </li>
-                                                </ul>
+                                                </li>
                                             </ul>
-                                        </div>
+                                        </ul>
                                     </div>
                                 </div>
                             </div>
                         </div>
+                    </div>
 
-                    </fieldset>
-                </div>
+                </fieldset>
             </div>
         </div>
+    </div>
 
-        <!-- /Plugin //-->
-        <div id="subtitles-plugin">
-            <div class="row">
-                <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
-                    <h3>{{ out("config_subtitles.html", "_('Subtitle Providers')", [], False) }}</h3>
-                    <p>{{ out("config_subtitles.html", "_('Check off and drag the plugins into the order you want them to be used.')", [], False) }}</p>
-                    <p class="note">{{ out("config_subtitles.html", "_('At least one plugin is required.')", [], False) }}</p>
-                    <p class="note"><span style="font-size: 16px;">*</span>{{ out("config_subtitles.html", "_(' Web-scraping plugin')", [], False) }}</p>
-                </div>
-                <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
-                    <fieldset class="component-group-list">
+    <!-- /Plugin //-->
+    <div id="subtitles-plugin">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <h3>{{ out("config_subtitles.html", "_('Subtitle Providers')", [], False) }}</h3>
+                <p>{{ out("config_subtitles.html", "_('Check off and drag the plugins into the order you want them to be used.')", [], False) }}</p>
+                <p class="note">{{ out("config_subtitles.html", "_('At least one plugin is required.')", [], False) }}</p>
+                <p class="note"><span style="font-size: 16px;">*</span>{{ out("config_subtitles.html", "_(' Web-scraping plugin')", [], False) }}</p>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
 
-                        <div class="row">
-                            <div class="col-md-12">
-                                <ul id="service_order_list">
-{% for curService in py("config_subtitles.html", "subtitles.sorted_service_list()") %}{{ push_frame() }}{{ loop_bind(loop, curService=curService) }}                                        <li class="ui-state-default" id="{{ out("config_subtitles.html", "curService['name']", [], False) }}">
-                                            <input type="checkbox" id="enable_{{ out("config_subtitles.html", "curService['name']", [], False) }}"
-                                                   class="service_enabler" {{ out("config_subtitles.html", "checked(curService['enabled'] is True)", [], False) }}/>
-                                            <a href="{{ out("config_subtitles.html", "anon_url(curService['url'])", [], False) }}" class="imgLink" target="_new">
-                                                <img src="{{ out("config_subtitles.html", "static_url('images/subtitles/' + curService['image'])", [], False) }}"
-                                                     alt="{{ out("config_subtitles.html", "curService['url']", [], False) }}" title="{{ out("config_subtitles.html", "curService['url']", [], False) }}" width="16"
-                                                     height="16" class="align-middle text-center" />
-                                            </a>
-                                            <span class="align-middle text-center ">{{ out("config_subtitles.html", "curService['name']", [], False) }}</span>
-                                            <span class="ui-icon ui-icon-arrowthick-2-n-s pull-right align-middle text-center"></span>
-                                        </li>
-{{ pop_frame() }}{% endfor %}                                </ul>
-                                <input type="hidden" name="service_order" id="service_order"
-                                       value="{{ out("config_subtitles.html", "' '.join(['%s:%d' % (x['name'], x['enabled']) for x in subtitles.sorted_service_list()])", [], False) }}" />
+                    <div class="row">
+                        <div class="col-md-12">
+                            <ul id="service_order_list">
+                                {% for curService in py("config_subtitles.html", "subtitles.sorted_service_list()") %}{{ push_frame() }}{{ loop_bind(loop, curService=curService) }}
+                                <li id="{{ out("config_subtitles.html", "curService['name']", [], False) }}" class="ui-state-default">
+                                    <input
+                                        id="enable_{{ out("config_subtitles.html", "curService['name']", [], False) }}"
+                                        type="checkbox"
+                                        class="service_enabler"
+                                        {{ out("config_subtitles.html", "checked(curService['enabled'] is True)", [], False) }}
+                                    >
+                                    <a
+                                        class="imgLink"
+                                        href="{{ out("config_subtitles.html", "anon_url(curService['url'])", [], False) }}"
+                                        target="_new"
+                                    >
+                                        <img
+                                            class="align-middle text-center"
+                                            alt="{{ out("config_subtitles.html", "curService['url']", [], False) }}"
+                                            height="16"
+                                            src="{{ out("config_subtitles.html", "static_url('images/subtitles/' + curService['image'])", [], False) }}"
+                                            title="{{ out("config_subtitles.html", "curService['url']", [], False) }}"
+                                            width="16"
+                                        >
+                                    </a>
+                                    <span class="align-middle text-center">{{ out("config_subtitles.html", "curService['name']", [], False) }}</span>
+                                    <span class="ui-icon ui-icon-arrowthick-2-n-s pull-right align-middle text-center"></span>
+                                </li>
+                                {{ pop_frame() }}{% endfor %}
+                            </ul>
+                            <input
+                                id="service_order"
+                                type="hidden"
+                                name="service_order"
+                                value="{{ out("config_subtitles.html", "' '.join(['%s:%d' % (x['name'], x['enabled']) for x in subtitles.sorted_service_list()])", [], False) }}"
+                            >
+                        </div>
+                    </div>
+
+                </fieldset>
+            </div>
+        </div>
+    </div>
+
+    <!-- /Settings //-->
+    <div id="plugin-settings">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <h3>{{ out("config_subtitles.html", "_('Provider Settings')", [], False) }}</h3>
+                <p>{{ out("config_subtitles.html", "_('Set user and password for each provider')", [], False) }}</p>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
+                    {{ exec_py("config_subtitles.html", "\nproviderLoginDict = {\n    'addic7ed': {'user': settings.ADDIC7ED_USER, 'pass': settings.ADDIC7ED_PASS},\n    'itasa': {'user': settings.ITASA_USER, 'pass': settings.ITASA_PASS},\n    'opensubtitles': {'user': settings.OPENSUBTITLES_USER, 'pass': settings.OPENSUBTITLES_PASS},\n    'opensubtitlescom': {'user': settings.OPENSUBTITLESCOM_USER, 'pass': settings.OPENSUBTITLESCOM_PASS},\n    'subscenter': {'user': settings.SUBSCENTER_USER, 'pass': settings.SUBSCENTER_PASS}\n}\n") }}
+                    {% for curService in py("config_subtitles.html", "subtitles.sorted_service_list()") %}{{ push_frame() }}{{ loop_bind(loop, curService=curService) }}                            {{ exec_py("config_subtitles.html", "\nif curService['name'] not in providerLoginDict:\n    continue\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
+                    <div class="field-pair row">
+                        <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <span class="component-title">{{ out("config_subtitles.html", "curService['name'].capitalize()", [], False) }} {{ out("config_subtitles.html", "_('User Name')", [], False) }}</span>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="{{ out("config_subtitles.html", "curService['name']", [], False) }}_user"
+                                        type="text"
+                                        class="form-control input-sm input300"
+                                        autocapitalize="off"
+                                        autocomplete="no"
+                                        name="{{ out("config_subtitles.html", "curService['name']", [], False) }}_user"
+                                        title="Username"
+                                        value="{{ out("config_subtitles.html", "providerLoginDict[curService['name']]['user']", [], False) }}"
+                                    >
+                                </div>
                             </div>
                         </div>
-
-                    </fieldset>
-                </div>
-            </div>
-        </div>
-
-        <!-- /Settings //-->
-        <div id="plugin-settings">
-            <div class="row">
-                <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
-                    <h3>{{ out("config_subtitles.html", "_('Provider Settings')", [], False) }}</h3>
-                    <p>{{ out("config_subtitles.html", "_('Set user and password for each provider')", [], False) }}</p>
-                </div>
-                <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
-                    <fieldset class="component-group-list">
-                        {{ exec_py("config_subtitles.html", "\nproviderLoginDict = {\n    'addic7ed': {'user': settings.ADDIC7ED_USER, 'pass': settings.ADDIC7ED_PASS},\n    'itasa': {'user': settings.ITASA_USER, 'pass': settings.ITASA_PASS},\n    'opensubtitles': {'user': settings.OPENSUBTITLES_USER, 'pass': settings.OPENSUBTITLES_PASS},\n    'opensubtitlescom': {'user': settings.OPENSUBTITLESCOM_USER, 'pass': settings.OPENSUBTITLESCOM_PASS},\n    'subscenter': {'user': settings.SUBSCENTER_USER, 'pass': settings.SUBSCENTER_PASS}\n}\n") }}
-{% for curService in py("config_subtitles.html", "subtitles.sorted_service_list()") %}{{ push_frame() }}{{ loop_bind(loop, curService=curService) }}                            {{ exec_py("config_subtitles.html", "\nif curService['name'] not in providerLoginDict:\n    continue\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
-                            <div class="field-pair row">
-                                <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <span class="component-title">{{ out("config_subtitles.html", "curService['name'].capitalize()", [], False) }} {{ out("config_subtitles.html", "_('User Name')", [], False) }}</span>
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input type="text" name="{{ out("config_subtitles.html", "curService['name']", [], False) }}_user"
-                                                   id="{{ out("config_subtitles.html", "curService['name']", [], False) }}_user"
-                                                   value="{{ out("config_subtitles.html", "providerLoginDict[curService['name']]['user']", [], False) }}"
-                                                   class="form-control input-sm input300" autocapitalize="off"
-                                                   autocomplete="no" title="Username" />
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <span class="component-title">{{ out("config_subtitles.html", "curService['name'].capitalize()", [], False) }} {{ out("config_subtitles.html", "_('Password')", [], False) }}</span>
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            <input
-                                                type="password" name="{{ out("config_subtitles.html", "curService['name']", [], False) }}_pass" id="{{ out("config_subtitles.html", "curService['name']", [], False) }}_pass"
-                                                value="{{ out("config_subtitles.html", "providerLoginDict[curService['name']]['pass']", ["hide"], False) }}"
-                                                class="form-control input-sm input300" autocomplete="no" autocapitalize="off" title="Password"
-                                            />
-                                        </div>
-                                    </div>
+                        <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <span class="component-title">{{ out("config_subtitles.html", "curService['name'].capitalize()", [], False) }} {{ out("config_subtitles.html", "_('Password')", [], False) }}</span>
                                 </div>
                             </div>
-{{ pop_frame() }}{% endfor %}                    </fieldset>
-                </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="{{ out("config_subtitles.html", "curService['name']", [], False) }}_pass"
+                                        type="password"
+                                        class="form-control input-sm input300"
+                                        autocapitalize="off"
+                                        autocomplete="no"
+                                        name="{{ out("config_subtitles.html", "curService['name']", [], False) }}_pass"
+                                        title="Password"
+                                        value="{{ out("config_subtitles.html", "providerLoginDict[curService['name']]['pass']", ["hide"], False) }}"
+                                    >
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {{ pop_frame() }}{% endfor %}
+                </fieldset>
             </div>
         </div>
-    </form>
+    </div>
+</form>
 {% endblock %}

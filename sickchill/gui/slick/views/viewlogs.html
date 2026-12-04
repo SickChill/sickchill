@@ -3,44 +3,78 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 %%#}
 {% extends "layouts/main.html" %}
 
-
 {% block content %}{{ ensure("viewlogs.html") }}
-    <div class="row">
-        <div class="col-lg-10 col-md-9 col-sm-12 col-xs-12 pull-right">
-            <div class="pull-right">
-                <a href="" id="log_update_toggle" class="btn" data-state="active" title="{{ out("viewlogs.html", "_('Pause updating the log on this page.')", [], False) }}">
-                    <i class='fa fa-pause'></i>
-                    <span>{{ out("viewlogs.html", "_('Pause')", [], False) }}</span>
-                </a>
+<div class="row">
+    <div class="col-lg-10 col-md-9 col-sm-12 col-xs-12 pull-right">
+        <div class="pull-right">
+            <a
+                id="log_update_toggle"
+                class="btn"
+                data-state="active"
+                href=""
+                title="{{ out("viewlogs.html", "_('Pause updating the log on this page.')", [], False) }}"
+            >
+                <i class="fa fa-pause"></i>
+                <span>{{ out("viewlogs.html", "_('Pause')", [], False) }}</span>
+            </a>
+            &nbsp;
+            <label>
+                <span>{{ out("viewlogs.html", "_('Level')", [], False) }}:</span>
+                <select
+                    id="min_level"
+                    class="form-control form-control-inline input-sm"
+                    name="min_level"
+                    title="Minimum log level"
+                >
+                    {{ exec_py("viewlogs.html", "\nlevels = sorted(LOGGING_LEVELS)\nif not settings.DEBUG:\n    levels.remove('DEBUG')\nif not settings.DBDEBUG:\n    levels.remove('DB')\n") }}
+                    {% for level in py("viewlogs.html", "levels") %}{{ push_frame() }}{{ loop_bind(loop, level=level) }}
+                    <option
+                        class="text-capitalize"
+                        value="{{ out("viewlogs.html", "LOGGING_LEVELS[level]", [], False) }}"
+                        {{ out("viewlogs.html", "selected(min_level == LOGGING_LEVELS[level])", [], False) }}
+                    >{{ out("viewlogs.html", "level", [], False) }}</option>
+                    {{ pop_frame() }}{% endfor %}
+                </select>
                 &nbsp;
-                <label>
-                    <span>{{ out("viewlogs.html", "_('Level')", [], False) }}:</span>
-                    <select name="min_level" id="min_level" class="form-control form-control-inline input-sm" title="Minimum log level">
-                        {{ exec_py("viewlogs.html", "\nlevels = sorted(LOGGING_LEVELS)\nif not settings.DEBUG:\n    levels.remove('DEBUG')\nif not settings.DBDEBUG:\n    levels.remove('DB')\n") }}
-{% for level in py("viewlogs.html", "levels") %}{{ push_frame() }}{{ loop_bind(loop, level=level) }}                            <option class="text-capitalize" value="{{ out("viewlogs.html", "LOGGING_LEVELS[level]", [], False) }}" {{ out("viewlogs.html", "selected(min_level == LOGGING_LEVELS[level])", [], False) }}>{{ out("viewlogs.html", "level", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                    </select>
-                    &nbsp;
-                </label>
-                <label>
-                    <span>{{ out("viewlogs.html", "_('Filter')", [], False) }}:</span>
-                    <select name="log_filter" id="log_filter" class="form-control form-control-inline input-sm" title="filter">
-{% for _log_filter in py("viewlogs.html", "sorted(LOG_FILTERS)") %}{{ push_frame() }}{{ loop_bind(loop, _log_filter=_log_filter) }}                            <option value="{{ out("viewlogs.html", "_log_filter", [], False) }}" {{ out("viewlogs.html", "selected(log_filter == _log_filter)", [], False) }}>{{ out("viewlogs.html", "LOG_FILTERS[_log_filter]", [], False) }}</option>
-{{ pop_frame() }}{% endfor %}                    </select>
-                </label>
-                <label>
-                    <span>{{ out("viewlogs.html", "_('Search')", [], False) }}:</span>
-                    <input type="text" name="log_search" placeholder="clear to reset" id="log_search" value="{{ out("viewlogs.html", "log_search", [], False) }}" class="form-control form-control-inline input-sm" autocapitalize="off" />
-                </label>
-            </div>
+            </label>
+            <label>
+                <span>{{ out("viewlogs.html", "_('Filter')", [], False) }}:</span>
+                <select
+                    id="log_filter"
+                    class="form-control form-control-inline input-sm"
+                    name="log_filter"
+                    title="filter"
+                >
+                    {% for _log_filter in py("viewlogs.html", "sorted(LOG_FILTERS)") %}{{ push_frame() }}{{ loop_bind(loop, _log_filter=_log_filter) }}
+                    <option value="{{ out("viewlogs.html", "_log_filter", [], False) }}" {{ out("viewlogs.html", "selected(log_filter == _log_filter)", [], False) }}>{{ out("viewlogs.html", "html.unescape(str(LOG_FILTERS[_log_filter]))", [], False) }}</option>
+                    {{ pop_frame() }}{% endfor %}
+                </select>
+            </label>
+            <label>
+                <span>{{ out("viewlogs.html", "_('Search')", [], False) }}:</span>
+                <input
+                    id="log_search"
+                    type="text"
+                    class="form-control form-control-inline input-sm"
+                    autocapitalize="off"
+                    name="log_search"
+                    placeholder="clear to reset"
+                    value="{{ out("viewlogs.html", "log_search", [], False) }}"
+                >
+            </label>
         </div>
-        <div class="col-lg-2 col-md-3 col-sm-12 col-xs-12">
-{% if py("viewlogs.html", "not header is UNDEFINED") %}                <h1 class="header">{{ out("viewlogs.html", "header", [], False) }}</h1>
-{% else %}                <h1 class="title">{{ out("viewlogs.html", "title", [], False) }}</h1>
-{% endif %}        </div>
     </div>
-    <div class="row">
-        <div class="col-md-12 align-left">
+    <div class="col-lg-2 col-md-3 col-sm-12 col-xs-12">
+        {% if py("viewlogs.html", "not header is UNDEFINED") %}
+        <h1 class="header">{{ out("viewlogs.html", "header", [], False) }}</h1>
+        {% else %}
+        <h1 class="title">{{ out("viewlogs.html", "title", [], False) }}</h1>
+        {% endif %}
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12 align-left">
             <pre id="log_data">{{ out("viewlogs.html", "log_data", [], False) }}</pre>
-        </div>
     </div>
+</div>
 {% endblock %}

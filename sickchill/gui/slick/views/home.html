@@ -3,49 +3,59 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
 %%#}
 {% extends "layouts/main.html" %}
 
-
 {% block metas %}{{ ensure("home.html") }}
-    <meta data-var="max_download_count" data-content="{{ out("home.html", "max_download_count", [], False) }}" />
+<meta data-content="{{ out("home.html", "max_download_count", [], False) }}" data-var="max_download_count">
 {% endblock %}
 
 {% block content %}{{ ensure("home.html") }}
 
-    {% include "inc_home_menu.html" %}
+{% include "inc_home_menu.html" %}
 
-{% if py("home.html", "settings.ANIME_SPLIT_HOME") %}{% if py("home.html", "settings.ANIME_SPLIT_HOME_IN_TABS") %}        <!-- Split in tabs -->
-        <div id="showTabs">
-            <!-- Nav tabs -->
-            <ul>
-{% for cur_show_list in py("home.html", "sorted_show_lists") %}{{ push_frame() }}{{ loop_bind(loop, cur_show_list=cur_show_list) }}{% if py("home.html", "cur_show_list[1]") %}                        <li><a href="#{{ out("home.html", "cur_show_list[0].lower()", [], False) }}TabContent" id="{{ out("home.html", "cur_show_list[0].lower()", [], False) }}Tab">{{ out("home.html", "cur_show_list[0]", [], False) }}</a></li>
-{% endif %}{{ pop_frame() }}{% endfor %}            </ul>
-            <!-- Tab panes -->
-        <div>
-{% endif %}{% for cur_show_list in py("home.html", "sorted_show_lists") %}{{ push_frame() }}{{ loop_bind(loop, cur_show_list=cur_show_list) }}{% if py("home.html", "cur_show_list[1]") %}            {{ exec_py("home.html", "curListType = cur_show_list[0] ") }}
-                <div id={{ out("home.html", "(\"showsTabContent\", \"animeTabContent\")[curListType == \"Anime\"]", [], False) }}>
-                    <div class="row home-container">
+{% if py("home.html", "settings.ANIME_SPLIT_HOME") %}{% if py("home.html", "settings.ANIME_SPLIT_HOME_IN_TABS") %}
+<!-- Split in tabs -->
+<div id="showTabs">
+    <!-- Nav tabs -->
+    <ul>
+        {% for cur_show_list in py("home.html", "sorted_show_lists") %}{{ push_frame() }}{{ loop_bind(loop, cur_show_list=cur_show_list) }}{% if py("home.html", "cur_show_list[1]") %}
+        <li><a id="{{ out("home.html", "cur_show_list[0].lower()", [], False) }}Tab" href="#{{ out("home.html", "cur_show_list[0].lower()", [], False) }}TabContent">{{ out("home.html", "cur_show_list[0]", [], False) }}</a></li>
+        {% endif %}{{ pop_frame() }}{% endfor %}
+    </ul>
+    <!-- Tab panes -->
+    <div>
+        {% endif %}{% for cur_show_list in py("home.html", "sorted_show_lists") %}{{ push_frame() }}{{ loop_bind(loop, cur_show_list=cur_show_list) }}{% if py("home.html", "cur_show_list[1]") %} {{ exec_py("home.html", "curListType = cur_show_list[0] ") }}
+        <div id={{ out("home.html", "(\"showsTabContent\", \"animeTabContent\")[curListType == \"Anime\"]", [], False) }}>
+            <div class="row home-container">
+                <div class="col-md-12">
+                    {% if py("home.html", "not settings.ANIME_SPLIT_HOME_IN_TABS") %}
+                    <h1 class="header">{{ out("home.html", "(_('Shows'), _('Anime'))[curListType == \"Anime\"]", [], False) }}</h1>
+                    {% endif %}{% if py("home.html", "settings.HOME_LAYOUT == 'poster'") %}
+                    <div class="loading-spinner"></div>
+                    {% endif %}
+                    <div class="row">
                         <div class="col-md-12">
-{% if py("home.html", "not settings.ANIME_SPLIT_HOME_IN_TABS") %}                                <h1 class="header">{{ out("home.html", "(_('Shows'), _('Anime'))[curListType == \"Anime\"]", [], False) }}</h1>
-{% endif %}{% if py("home.html", "settings.HOME_LAYOUT == 'poster'") %}                                <div class="loading-spinner"></div>
-{% endif %}                            <div class="row">
-                                <div class="col-md-12">
-                                        {{ set_var("curListType", py("home.html", "curListType")) }}{{ set_var("myShowList", py("home.html", "cur_show_list[1]")) }}{% include "inc_home_show_list.html" %}
-                                </div>
-                            </div>
+                            {{ set_var("curListType", py("home.html", "curListType")) }}{{ set_var("myShowList", py("home.html", "cur_show_list[1]")) }}{% include "inc_home_show_list.html" %}
                         </div>
                     </div>
                 </div>
-{% endif %}{{ pop_frame() }}{% endfor %}{% if py("home.html", "settings.ANIME_SPLIT_HOME_IN_TABS") %}            </div>
             </div>
-{% endif %}{% else %}        <!-- no split -->
-        <div class="row home-container">
-            <div class="col-md-12">
-{% if py("home.html", "settings.HOME_LAYOUT == 'poster'") %}                    <div class="loading-spinner"></div>
-{% endif %}{% for cur_show_list in py("home.html", "sorted_show_lists") %}{{ push_frame() }}{{ loop_bind(loop, cur_show_list=cur_show_list) }}{% if py("home.html", "cur_show_list[1]") %}                        <div class="row">
-                            <div class="col-md-12">
-                                {{ set_var("curListType", py("home.html", "cur_show_list[0]")) }}{{ set_var("myShowList", py("home.html", "cur_show_list[1]")) }}{% include "inc_home_show_list.html" %}
-                            </div>
-                        </div>
-{% endif %}{{ pop_frame() }}{% endfor %}            </div>
         </div>
+        {% endif %}{{ pop_frame() }}{% endfor %}{% if py("home.html", "settings.ANIME_SPLIT_HOME_IN_TABS") %}
+    </div>
+</div>
+{% endif %}{% else %}
+<!-- no split -->
+<div class="row home-container">
+    <div class="col-md-12">
+        {% if py("home.html", "settings.HOME_LAYOUT == 'poster'") %}
+        <div class="loading-spinner"></div>
+        {% endif %}{% for cur_show_list in py("home.html", "sorted_show_lists") %}{{ push_frame() }}{{ loop_bind(loop, cur_show_list=cur_show_list) }}{% if py("home.html", "cur_show_list[1]") %}
+        <div class="row">
+            <div class="col-md-12">
+                {{ set_var("curListType", py("home.html", "cur_show_list[0]")) }}{{ set_var("myShowList", py("home.html", "cur_show_list[1]")) }}{% include "inc_home_show_list.html" %}
+            </div>
+        </div>
+        {% endif %}{{ pop_frame() }}{% endfor %}
+    </div>
+</div>
 {% endif %}
 {% endblock %}

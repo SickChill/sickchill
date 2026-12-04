@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import os
 import shutil
 import socket
 import ssl
@@ -44,6 +45,7 @@ def test_linkify_escapes_text_outside_the_url():
     anchor = '<a href="https://example.org/a?b=1&amp;c=2">https://example.org/a?b=1&amp;c=2</a>'
     assert result.endswith(anchor)
     assert linkify("a<b") == "a&lt;b"
+    assert linkify("See https://example.org/path.") == 'See <a href="https://example.org/path">https://example.org/path</a>.'
 
 
 def test_plus_in_web_root_matches_and_stays_literal_in_urls(monkeypatch):
@@ -80,6 +82,11 @@ def test_static_version_keeps_gui_assets_under_gui(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "CACHE_DIR", str(tmp_path / "artwork"))
 
     assert static_version("css/style.css") == hashlib.sha512(b"body{}").hexdigest()
+    style = css / "style.css"
+    style.write_bytes(b"div{}")
+    stamped = style.stat()
+    os.utime(style, ns=(stamped.st_atime_ns, stamped.st_mtime_ns + 1_000_000))
+    assert static_version("css/style.css") == hashlib.sha512(b"div{}").hexdigest()
 
 
 def test_route_capture_is_not_unquoted_twice(monkeypatch):
@@ -195,6 +202,13 @@ def test_gzip_does_not_vary_images_or_match_a_lookalike_token():
     assert body == b"\xff\xd8"
     assert "content-encoding" not in _header_map(headers)
 
+    image = _Closing([b"\xff\xd8"])
+    app = _text_app([("Content-Type", "image/jpeg")], iterable=image)
+    body, headers = _gzip(app, "gzip")
+    assert body == b"\xff\xd8"
+    assert image.closed is False
+    assert "vary" not in _header_map(headers)
+
 
 def _server(monkeypatch, **options):
     monkeypatch.setattr(settings, "API_KEY", "view-review-key")
@@ -204,6 +218,54 @@ def _server(monkeypatch, **options):
     options.setdefault("port", 0)
     options.setdefault("host", "127.0.0.1")
     return SCWebServer(options)
+
+
+def test_plain_request_thread_sets_the_idle_timeout():
+    from sickchill.views.server_settings import _REQUEST_TIMEOUT, _limit_request_wait
+
+    class Sock:
+        def __init__(self):
+            self.timeout = None
+
+        def settimeout(self, value):
+            self.timeout = value
+
+    class Server:
+        def process_request_thread(self, request, client_address):
+            assert request.timeout == _REQUEST_TIMEOUT
+
+    server = Server()
+    _limit_request_wait(server)
+    server.process_request_thread(Sock(), ("127.0.0.1", 1))
+
+
+def test_tls_handshake_sets_the_request_timeout():
+    from sickchill.views.server_settings import _REQUEST_TIMEOUT
+
+    class Sock:
+        def __init__(self):
+            self.timeouts = []
+
+        def settimeout(self, value):
+            self.timeouts.append(value)
+
+    wrapped = Sock()
+
+    class Context:
+        def wrap_socket(self, request, server_side=False):
+            assert server_side is True
+            assert request.timeouts == [0.5]
+            return wrapped
+
+    class Server:
+        def process_request_thread(self, request, client_address):
+            assert request is wrapped
+
+    request = Sock()
+    server = Server()
+    SCWebServer._defer_tls_handshake(None, server, Context())
+    server.process_request_thread(request, ("127.0.0.1", 1))
+    assert wrapped.timeouts == [_REQUEST_TIMEOUT]
 
 
 def test_ipv4_host_binds_inet(monkeypatch):

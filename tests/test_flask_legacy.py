@@ -46,6 +46,18 @@ def test_bad_api_key_is_rejected(client):
     assert "Wrong API key used" in response.get_data(as_text=True)
 
 
+def test_empty_api_key_does_not_match_every_api_path(client, monkeypatch):
+    monkeypatch.setattr(settings, "API_KEY", "")
+    uix = client.get("/api/uix?cmd=sb.ping")
+    assert uix.status_code == 404
+    assert "Wrong API key used" in uix.get_data(as_text=True)
+    builder = client.get("/api/builderfoo?cmd=sb.ping")
+    assert builder.status_code == 404
+    assert "Wrong API key used" in builder.get_data(as_text=True)
+    ui = client.get("/api/ui/shows")
+    assert ui.status_code == 200
+
+
 def test_show_poster_returns_image_bytes(client, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "CACHE_DIR", str(tmp_path))
     monkeypatch.setattr(settings, "IMAGE_CACHE", ImageCache())

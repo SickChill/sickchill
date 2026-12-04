@@ -33,6 +33,8 @@ def _signature(secret: str | bytes, signed: bytes) -> bytes:
 
 def create_signed_value(secret: str | bytes, name: str, value: str | bytes, clock: Callable[[], float] | None = None) -> bytes:
     """Return a Tornado version-2 signed cookie value."""
+    if not secret:
+        raise ValueError("A cookie secret is required to sign a value")
     timestamp = _utf8(str(int((clock or time.time)())))
     encoded = base64.b64encode(_utf8(value))
     to_sign = b"|".join(

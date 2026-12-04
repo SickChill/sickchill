@@ -3,45 +3,65 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbC5oZWxwZXIuY29tbW9uIGltcG9ydCBkYXRlVGltZUZv
 %%#}
 {% extends "layouts/main.html" %}
 
-
 {% block content %}{{ ensure("manual_search_show_releases.html") }}
-    {{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
-    <div class="row">
-{% if py("manual_search_show_releases.html", "results") %}            <table id="manualSearchShowTable" class="sickchillTable tablesorter">
-                <thead>
-                    <tr>
-                        <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Provider')", [], False) }}</th>
-                        <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Name')", [], False) }}</th>
-                        <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Episode')", [], False) }}</th>
-                        <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Quality')", [], False) }}</th>
-                        <th class="text-center text-nowrap tablesorter-header" data-metric-name-abbr="b|B">{{ out("manual_search_show_releases.html", "_('Size')", [], False) }}</th>
-                        <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Seeders')", [], False) }}</th>
-                        <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Leechers')", [], False) }}</th>
-                        <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Download')", [], False) }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-{% for result in py("manual_search_show_releases.html", "results") %}{{ push_frame() }}{{ loop_bind(loop, result=result) }}                        <tr class="{{ out("manual_search_show_releases.html", "('odd', 'even')[loop.index % 2]", [], False) }}">
-                            {{ exec_py("manual_search_show_releases.html", "provider = getProviderClass(result[\"provider\"]) ") }}
-                            <td class="text-center text-nowrap" title="{{ out("manual_search_show_releases.html", "provider.name", [], False) }}">
-                                <img src="{{ out("manual_search_show_releases.html", "static_url('images/providers/' + provider.image_name())", [], False) }}" width="16" height="16" alt="{{ out("manual_search_show_releases.html", "provider.name", [], False) }}" />
-                            </td>
-                            <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "result['name']", [], False) }}</td>
-                            <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "result['ep_string']", [], False) }}</td>
-                            <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "renderQualityPill(result['quality'])", [], False) }}</td>
-                            <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "pretty_file_size(result['size'])", [], False) }}</td>
-                            <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "result['seeders']", [], False) }}</td>
-                            <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "result['leechers']", [], False) }}</td>
-                            <td class="text-center text-nowrap">
-                                <form action="manual_snatch_show_release" method="post">
-                                    <input type="hidden" name="url" value="{{ out("manual_search_show_releases.html", "result['url']", [], False) }}">
-                                    <input type="hidden" name="show" value="{{ out("manual_search_show_releases.html", "result['indexerid']", [], False) }}">
-                                    <input type="submit" value="{{ out("manual_search_show_releases.html", "result['url'].split(':', 1)[0].title()", [], False) }}" class="btn btn-link">
-                                </form>
-                            </td>
-                        </tr>
-{{ pop_frame() }}{% endfor %}                </tbody>
-            </table>
-{% else %}            No cached results, try an automated search first
-{% endif %}    </div>
+{{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
+<div class="row">
+    {% if py("manual_search_show_releases.html", "results") %}
+    <table id="manualSearchShowTable" class="sickchillTable tablesorter">
+        <thead>
+            <tr>
+                <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Provider')", [], False) }}</th>
+                <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Name')", [], False) }}</th>
+                <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Episode')", [], False) }}</th>
+                <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Quality')", [], False) }}</th>
+                <th class="text-center text-nowrap tablesorter-header" data-metric-name-abbr="b|B">{{ out("manual_search_show_releases.html", "_('Size')", [], False) }}</th>
+                <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Seeders')", [], False) }}</th>
+                <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Leechers')", [], False) }}</th>
+                <th class="text-center text-nowrap tablesorter-header">{{ out("manual_search_show_releases.html", "_('Download')", [], False) }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for result in py("manual_search_show_releases.html", "results") %}{{ push_frame() }}{{ loop_bind(loop, result=result) }}
+            <tr class="{{ out("manual_search_show_releases.html", "('odd', 'even')[loop.index % 2]", [], False) }}">
+                {{ exec_py("manual_search_show_releases.html", "provider = getProviderClass(result[\"provider\"]) ") }}
+                <td class="text-center text-nowrap" title="{{ out("manual_search_show_releases.html", "provider.name", [], False) }}">
+                    <img
+                        alt="{{ out("manual_search_show_releases.html", "provider.name", [], False) }}"
+                        height="16"
+                        src="{{ out("manual_search_show_releases.html", "static_url('images/providers/' + provider.image_name())", [], False) }}"
+                        width="16"
+                    >
+                </td>
+                <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "result['name']", [], False) }}</td>
+                <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "result['ep_string']", [], False) }}</td>
+                <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "renderQualityPill(result['quality'])", [], False) }}</td>
+                <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "pretty_file_size(result['size'])", [], False) }}</td>
+                <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "result['seeders']", [], False) }}</td>
+                <td class="text-center text-nowrap">{{ out("manual_search_show_releases.html", "result['leechers']", [], False) }}</td>
+                <td class="text-center text-nowrap">
+                    <form action="manual_snatch_show_release" method="post">
+                        <input
+                            type="hidden"
+                            name="url"
+                            value="{{ out("manual_search_show_releases.html", "result['url']", [], False) }}"
+                        >
+                        <input
+                            type="hidden"
+                            name="show"
+                            value="{{ out("manual_search_show_releases.html", "result['indexerid']", [], False) }}"
+                        >
+                        <input
+                            type="submit"
+                            class="btn btn-link"
+                            value="{{ out("manual_search_show_releases.html", "result['url'].split(':', 1)[0].title()", [], False) }}"
+                        >
+                    </form>
+                </td>
+            </tr>
+            {{ pop_frame() }}{% endfor %}
+        </tbody>
+    </table>
+    {% else %} No cached results, try an automated search first
+    {% endif %}
+</div>
 {% endblock %}

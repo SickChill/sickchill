@@ -6,6 +6,7 @@ HTTP basic auth. No password: local-network address.
 
 import base64
 import binascii
+import time
 from secrets import compare_digest
 
 from sickchill import logger, settings
@@ -43,16 +44,32 @@ def _basic_auth(authorization: str | None) -> bool:
     return compare_digest(username.encode(), settings.WEB_USERNAME.encode()) and compare_digest(password.encode(), settings.WEB_PASSWORD.encode())
 
 
+_CF_KEY_TTL = 600
+_cf_keys: dict = {"at": 0.0, "keys": None}
+
+
+def _cloudflare_keys() -> list:
+    """Certificate keys, cached so each authenticated request does not fetch them."""
+    now = time.monotonic()
+    cached = _cf_keys["keys"]
+    if cached is not None and now - _cf_keys["at"] < _CF_KEY_TTL:
+        return cached
+    payload = helpers.getURL(f"{settings.CF_AUTH_DOMAIN}/cdn-cgi/access/certs", returns="json", timeout=10)
+    keys = payload.get("keys") if isinstance(payload, dict) else None
+    if not keys:
+        return []
+    _cf_keys["at"] = now
+    _cf_keys["keys"] = keys
+    return keys
+
+
 def _cloudflare(cf_cookie: str | None, cf_assertion: str | None) -> bool:
     if not (settings.CF_AUTH_DOMAIN and settings.CF_POLICY_AUD and jwt):
         return False
     token = cf_cookie or cf_assertion
     if not token:
         return False
-    key_set = helpers.getURL(f"{settings.CF_AUTH_DOMAIN}/cdn-cgi/access/certs", returns="json")
-    if not key_set:
-        return False
-    for key in key_set.get("keys") or []:
+    for key in _cloudflare_keys():
         try:
             if jwt.decode(token, key=RSAAlgorithm.from_jwk(key), algorithms=["RS256"], audience=settings.CF_POLICY_AUD):
                 return True
