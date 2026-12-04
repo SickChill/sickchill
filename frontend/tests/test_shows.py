@@ -1,5 +1,6 @@
 """Flask test client coverage for the shows list. Does not bind port 8081."""
 
+import base64
 import sys
 from types import SimpleNamespace
 
@@ -122,3 +123,43 @@ def test_basic_auth_matches_the_configured_password(client, monkeypatch):
     assert response.status_code == 200
     denied = client.get("/api/ui/shows", headers={"Authorization": "Basic dXNlcjp3cm9uZw=="})
     assert denied.status_code == 401
+
+
+def test_basic_auth_accepts_non_ascii_credentials(monkeypatch):
+    from sickchill.services.ui.auth import request_is_allowed
+
+    monkeypatch.setattr(settings, "WEB_USERNAME", "é")
+    monkeypatch.setattr(settings, "WEB_PASSWORD", "sëcret")
+    monkeypatch.setattr(settings, "CF_AUTH_DOMAIN", "")
+    monkeypatch.setattr(settings, "CF_POLICY_AUD", "")
+    good = base64.b64encode("é:sëcret".encode()).decode()
+    wrong = base64.b64encode("é:wrong".encode()).decode()
+    assert request_is_allowed(None, f"Basic {good}", "203.0.113.5") is True
+    assert request_is_allowed(None, f"Basic {wrong}", "203.0.113.5") is False
+
+
+def test_cloudflare_decode_allows_only_rs256(monkeypatch):
+    from sickchill.helper import helpers
+    from sickchill.services.ui import auth
+
+    seen = {}
+
+    def decode(token, key=None, algorithms=None, audience=None):
+        seen["token"] = token
+        seen["key"] = key
+        seen["algorithms"] = algorithms
+        seen["audience"] = audience
+        return {"email": "viewer@example.com"}
+
+    monkeypatch.setattr(auth, "jwt", SimpleNamespace(decode=decode))
+    monkeypatch.setattr(auth, "RSAAlgorithm", SimpleNamespace(from_jwk=lambda key: ("rsa", key)))
+    monkeypatch.setattr(settings, "WEB_USERNAME", "user")
+    monkeypatch.setattr(settings, "WEB_PASSWORD", "secret")
+    monkeypatch.setattr(settings, "CF_AUTH_DOMAIN", "https://team.cloudflareaccess.com")
+    monkeypatch.setattr(settings, "CF_POLICY_AUD", "policy-aud")
+    monkeypatch.setattr(helpers, "getURL", lambda url, returns=None: {"keys": [{"kty": "RSA", "alg": "RS256"}]})
+
+    assert auth.request_is_allowed(None, None, "203.0.113.5", cf_assertion="header.payload.sig") is True
+    assert seen["algorithms"] == ["RS256"]
+    assert seen["audience"] == "policy-aud"
+    assert seen["key"] == ("rsa", {"kty": "RSA", "alg": "RS256"})

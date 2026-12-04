@@ -135,3 +135,78 @@ def test_status_guards(client):
     assert invalid.status_code == 400
     missing = client.post("/api/ui/shows/999/episodes/status", json={"episodes": ["1x1"], "status": WANTED})
     assert missing.status_code == 404
+
+
+def test_unchanged_status_is_not_queued(monkeypatch):
+    from sickchill.services.ui.episodes import set_episode_status
+
+    episode = _episode(1, 2, WANTED)
+    show = _show({1: {2: episode}})
+    queued = []
+    monkeypatch.setattr(settings, "show_list", [show])
+    monkeypatch.setattr(settings, "USE_TRAKT", False)
+    monkeypatch.setattr(settings, "searchQueueScheduler", SimpleNamespace(action=SimpleNamespace(add_item=queued.append)))
+
+    detail = set_episode_status(303, ["1x2", "1x2"], WANTED)
+    assert detail["updated"] == []
+    assert detail["refused"] == []
+    assert queued == []
+    assert episode.status == WANTED
+
+    skipped = _episode(1, 3, SKIPPED)
+    show.episodes[1][3] = skipped
+    detail = set_episode_status(303, ["1x3", "1x3"], WANTED)
+    assert detail["updated"] == ["1x3"]
+    assert len(queued) == 1
+    assert queued[0].segment == [skipped]
+    assert skipped.status == WANTED
+
+
+def test_missing_episode_is_not_created(monkeypatch):
+    from sickchill.services.ui.episodes import set_episode_status
+
+    created = []
+
+    def get_episode(season, episode, **_kwargs):
+        created.append((season, episode))
+        return _episode(season, episode, SKIPPED)
+
+    show = _show({})
+    show.get_episode = get_episode
+    monkeypatch.setattr(settings, "show_list", [show])
+    monkeypatch.setattr(settings, "USE_TRAKT", False)
+    monkeypatch.setattr(settings, "searchQueueScheduler", None)
+    monkeypatch.setattr("sickchill.db.DBConnection", lambda: SimpleNamespace(select=lambda *_args, **_kwargs: []))
+
+    detail = set_episode_status(303, ["99x999"], WANTED)
+    assert detail["updated"] == []
+    assert detail["refused"] == [{"episode": "99x999", "reason": "missing"}]
+    assert created == []
+
+
+def test_uncached_database_episode_still_changes(monkeypatch):
+    from sickchill.services.ui.episodes import set_episode_status
+
+    episode = _episode(4, 8, SKIPPED)
+    created = []
+
+    def get_episode(season, number, **_kwargs):
+        created.append((season, number))
+        return episode
+
+    show = _show({})
+    show.get_episode = get_episode
+    monkeypatch.setattr(settings, "show_list", [show])
+    monkeypatch.setattr(settings, "USE_TRAKT", False)
+    monkeypatch.setattr(settings, "searchQueueScheduler", None)
+
+    def select(query, args=None):
+        assert "tv_episodes" in query
+        assert args == [303, 4, 8]
+        return [{"present": 1}]
+
+    monkeypatch.setattr("sickchill.db.DBConnection", lambda: SimpleNamespace(select=select))
+    detail = set_episode_status(303, ["4x8"], WANTED)
+    assert created == [(4, 8)]
+    assert detail["updated"] == ["4x8"]
+    assert episode.status == WANTED

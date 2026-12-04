@@ -39,7 +39,8 @@ def _basic_auth(authorization: str | None) -> bool:
     username, separator, password = decoded.partition(":")
     if not separator:
         return False
-    return bool(compare_digest(username, settings.WEB_USERNAME) and compare_digest(password, settings.WEB_PASSWORD))
+    # compare_digest rejects non-ASCII str. Bytes accept the same UTF-8 credentials.
+    return compare_digest(username.encode(), settings.WEB_USERNAME.encode()) and compare_digest(password.encode(), settings.WEB_PASSWORD.encode())
 
 
 def _cloudflare(cf_cookie: str | None, cf_assertion: str | None) -> bool:
@@ -53,7 +54,7 @@ def _cloudflare(cf_cookie: str | None, cf_assertion: str | None) -> bool:
         return False
     for key in key_set.get("keys") or []:
         try:
-            if jwt.decode(token, key=RSAAlgorithm.from_jwk(key), audience=settings.CF_POLICY_AUD):
+            if jwt.decode(token, key=RSAAlgorithm.from_jwk(key), algorithms=["RS256"], audience=settings.CF_POLICY_AUD):
                 return True
         except Exception as error:
             logger.debug(f"Cloudflare Access JWT was rejected: {error}")

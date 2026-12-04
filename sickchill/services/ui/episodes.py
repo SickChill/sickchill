@@ -86,6 +86,29 @@ def _episode_key(season: int, episode: int) -> str:
     return f"{season}x{episode}"
 
 
+def _cached_episode(show, season: int, number: int):
+    """Episode already loaded on the show. Does not create one."""
+    seasons = getattr(show, "episodes", None) or {}
+    season_map = seasons.get(season)
+    if season_map is None:
+        season_map = seasons.get(str(season))
+    if not season_map:
+        return None
+    episode = season_map.get(number) or season_map.get(str(number))
+    return episode or None
+
+
+def _episode_in_database(show, season: int, number: int) -> bool:
+    """True when ``tv_episodes`` has this season and episode."""
+    from sickchill import db
+
+    rows = db.DBConnection().select(
+        "SELECT 1 AS present FROM tv_episodes WHERE showid = ? AND season = ? AND episode = ?",
+        [getattr(show, "indexerid", None), season, number],
+    )
+    return bool(rows)
+
+
 def _parse_episode_key(value: str) -> tuple[int, int] | None:
     season_text, separator, episode_text = str(value).partition("x")
     if not separator or not season_text or not episode_text:
@@ -163,11 +186,15 @@ def set_episode_status(indexer_id: int, episode_keys: list[str], new_status: int
             refused.append({"episode": str(key), "reason": "invalid"})
             continue
         season, number = parsed
-        episode = show.get_episode(season, number)
+        episode = _cached_episode(show, season, number)
+        if episode is None and _episode_in_database(show, season, number):
+            episode = show.get_episode(season, number)
         if episode is None:
             refused.append({"episode": _episode_key(season, number), "reason": "missing"})
             continue
         with episode.lock:
+            if episode.status == new_status:
+                continue
             reason = _refusal(episode, new_status)
             if reason:
                 logger.warning(f"Refusing to change status of {season}x{number} ({reason})")
