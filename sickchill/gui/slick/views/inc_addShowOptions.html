@@ -1,0 +1,121 @@
+{{ ensure("inc_addShowOptions.html") }}{{ exec_py("inc_addShowOptions.html", "\nfrom sickchill import settings\nfrom sickchill.common import SKIPPED, WANTED, IGNORED\nfrom sickchill.common import Quality, statusStrings\nfrom sickchill.common import ANIME_ABSOLUTE, ANIME_SEASON_EPISODE\n") }}
+<div class="field-pair row">
+    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+        <span class="component-title">{{ out("inc_addShowOptions.html", "_('Preferred Quality')", [], False) }}</span>
+    </div>
+    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+        {{ exec_py("inc_addShowOptions.html", "anyQualities, bestQualities = Quality.splitQuality(settings.QUALITY_DEFAULT) ") }}
+        {% include "inc_qualityChooser.html" %}
+    </div>
+</div>
+<br>
+
+{% if py("inc_addShowOptions.html", "settings.USE_SUBTITLES") %}    <div class="field-pair row">
+        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+            <span class="component-title">{{ out("inc_addShowOptions.html", "_('Subtitles')", [], False) }}</span>
+        </div>
+        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+            <input type="checkbox" name="subtitles" id="subtitles" {{ out("inc_addShowOptions.html", "checked(settings.SUBTITLES_DEFAULT)", [], False) }} />
+            <label for="subtitles">{{ out("inc_addShowOptions.html", "_('Download subtitles for this show?')", [], False) }}</label>
+        </div>
+        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+            <span class="component-title">{{ out("inc_addShowOptions.html", "_('Use SC Metadata')", [], False) }}</span>
+        </div>
+        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+            <input type="checkbox" id="subtitles_sc_metadata" name="subtitles_sc_metadata" />
+            <label for="subtitles_sc_metadata">{{ out("inc_addShowOptions.html", "_('use SickChill metadata when searching for subtitle, <br />this will override the autodiscovered metadata')", [], True) }}</label>
+        </div>
+    </div>
+    <br>
+{% endif %}
+<div class="field-pair row">
+    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+        <span class="component-title">{{ out("inc_addShowOptions.html", "_('Status for previously aired episodes')", [], False) }}</span>
+    </div>
+    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+        <select name="defaultStatus" id="statusSelect" class="form-control form-control-inline input-sm" title="defaultStatus">
+{% for curStatus in py("inc_addShowOptions.html", "[SKIPPED, WANTED, IGNORED]") %}{{ push_frame() }}{{ loop_bind(loop, curStatus=curStatus) }}                <option value="{{ out("inc_addShowOptions.html", "curStatus", [], False) }}" {{ out("inc_addShowOptions.html", "selected(settings.STATUS_DEFAULT == curStatus)", [], False) }}>{{ out("inc_addShowOptions.html", "statusStrings[curStatus]", [], False) }}</option>
+{{ pop_frame() }}{% endfor %}        </select>
+    </div>
+</div>
+<br>
+
+<div class="field-pair row">
+    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+        <span class="component-title">{{ out("inc_addShowOptions.html", "_('Status for all future episodes')", [], False) }}</span>
+    </div>
+    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+        <select name="defaultStatusAfter" id="statusSelectAfter" class="form-control form-control-inline input-sm">
+{% for curStatus in py("inc_addShowOptions.html", "[SKIPPED, WANTED, IGNORED]") %}{{ push_frame() }}{{ loop_bind(loop, curStatus=curStatus) }}                <option value="{{ out("inc_addShowOptions.html", "curStatus", [], False) }}" {{ out("inc_addShowOptions.html", "selected(settings.STATUS_DEFAULT_AFTER == curStatus)", [], False) }}>{{ out("inc_addShowOptions.html", "statusStrings[curStatus]", [], False) }}</option>
+{{ pop_frame() }}{% endfor %}        </select>
+    </div>
+</div>
+<br>
+
+<div class="field-pair row">
+    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+        <span class="component-title">{{ out("inc_addShowOptions.html", "_('Season Folders')", [], False) }}</span>
+    </div>
+    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+        <input type="checkbox" name="season_folders" id="season_folders" {{ out("inc_addShowOptions.html", "checked(settings.SEASON_FOLDERS_DEFAULT)", [], False) }}/>
+        <label for="season_folders">{{ out("inc_addShowOptions.html", "_('Group episodes by season folder?')", [], False) }}</label>
+    </div>
+</div>
+<br>
+
+{% if py("inc_addShowOptions.html", "enable_anime_options") %}    <div class="field-pair row">
+        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+            <span class="component-title">{{ out("inc_addShowOptions.html", "_('Anime')", [], False) }}</span>
+        </div>
+        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+            <div class="row">
+                <div class="col-md-12">
+                    <input type="checkbox" name="anime" id="anime" {{ out("inc_addShowOptions.html", "checked(settings.ANIME_DEFAULT)", [], False) }} />
+                    <label for="anime">{{ out("inc_addShowOptions.html", "_('Is this show an Anime?')", [], False) }}</label>
+                </div>
+            </div>
+            <div id="anime-numbering"{{ out("inc_addShowOptions.html", "('', ' style=\"display:none;\"')[not settings.ANIME_DEFAULT]", [], False) }}>
+                <div class="row">
+                    <div class="col-md-12" style="padding-left: 1.5em;">
+                        <input type="radio" name="anime_numbering" id="anime_absolute" value="{{ out("inc_addShowOptions.html", "ANIME_ABSOLUTE", [], False) }}" checked />
+                        <label for="anime_absolute">{{ out("inc_addShowOptions.html", "_('Absolute numbering (Show.265)')", [], False) }}</label>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12" style="padding-left: 1.5em;">
+                        <input type="radio" name="anime_numbering" id="anime_season" value="{{ out("inc_addShowOptions.html", "ANIME_SEASON_EPISODE", [], False) }}" />
+                        <label for="anime_season">{{ out("inc_addShowOptions.html", "_('Season/episode numbering (Show.S02E03, still search anime providers)')", [], False) }}</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <br>
+{% endif %}
+<div class="field-pair row">
+    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+        <span class="component-title">{{ out("inc_addShowOptions.html", "_('Scene Numbering')", [], False) }}</span>
+    </div>
+    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+        <input type="checkbox" name="scene" id="scene" {{ out("inc_addShowOptions.html", "checked(settings.SCENE_DEFAULT)", [], False) }} />
+        <label for="scene">{{ out("inc_addShowOptions.html", "_('Is this show scene numbered?')", [], False) }}</label>
+    </div>
+</div>
+<br>
+
+{% if py("inc_addShowOptions.html", "enable_anime_options") %}    {{ exec_py("inc_addShowOptions.html", "import sickchill.show.blackandwhitelist ") }}
+    {% include "inc_blackwhitelist.html" %}
+{% else %}    <input type="hidden" name="anime" id="anime" value="0" />
+{% endif %}
+<div class="field-pair row">
+    <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+            <span class="component-title">
+                <button type="button" class="btn btn-inline" id="saveDefaultsButton" disabled>
+                    {{ out("inc_addShowOptions.html", "_('Save as default')", [], False) }}
+                </button>
+            </span>
+    </div>
+    <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+        <label>{{ out("inc_addShowOptions.html", "_('Use current values as the defaults')", [], False) }}</label>
+    </div>
+</div>

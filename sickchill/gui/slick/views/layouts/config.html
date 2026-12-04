@@ -1,0 +1,49 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3NcbmltcG9ydCBkYXRldGltZVxuZnJvbSBzaWNrY2hpbGwuY29tbW9uIGltcG9ydCBTS0lQUEVELCBBUkNISVZFRCwgSUdOT1JFRCwgc3RhdHVzU3RyaW5ncywgY3B1X3ByZXNldHNcbmZyb20gc2lja2NoaWxsLmhlbHBlci5zY2RhdGV0aW1lIGltcG9ydCBzY2RhdGV0aW1lLCBkYXRlX3ByZXNldHMsIHRpbWVfcHJlc2V0c1xuZnJvbSBzaWNrY2hpbGwuaGVscGVyLmhlbHBlcnMgaW1wb3J0IGFub25fdXJsXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
+%%#}
+{% extends "layouts/main.html" %}
+
+
+
+{% block content %}{{ ensure("layouts/config.html") }}
+    <div class="row">
+        <div class="col-md-12">
+{% if py("layouts/config.html", "not header is UNDEFINED") %}                <h1 class="header">{{ out("layouts/config.html", "header", [], False) }}</h1>
+{% else %}                <h1 class="title">{{ out("layouts/config.html", "title", [], False) }}</h1>
+{% endif %}        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <div class="row">
+                <div class="col-md-12">
+                    <div id="config-components">
+                        <ul>
+                            {% block tabs %}{{ ensure("layouts/config.html") }}{% endblock %}
+                        </ul>
+                        <div id="config">
+                            <div id="config-components">
+                                {% block pages %}{{ ensure("layouts/config.html") }}{% endblock %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <br/>
+            <div class="row">
+                {% block saveButton %}{{ ensure("layouts/config.html") }}
+                    <div class="col-lg-2 col-md-2 col-sm-2 col-xs-12">
+                        <input type="button" id="config_save_button" class="btn pull-left config_submitter button" value="{{ out("layouts/config.html", "_('Save Changes')", [], False) }}" />
+                    </div>
+                {% endblock %}
+                <div class="col-lg-10 col-md-10 col-sm-10 col-xs-12 pull-right">
+                    <h6 class="pull-right">
+                        <b>
+                            <span class="config-path-title">{{ out("layouts/config.html", "_('All non-absolute folder locations are relative to ')", [], False) }}&nbsp;</span>
+                            <span class="path pull-right">{{ out("layouts/config.html", "settings.DATA_DIR", [], False) }}</span>
+                        </b>
+                    </h6>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

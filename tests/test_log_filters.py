@@ -94,7 +94,7 @@ class WebServerThreadNameTests(unittest.TestCase):
         try:
             from sickchill.views.index import WebHandler
 
-            WebHandler.async_call.__wrapped__(handler, lambda: worker.name, 0)
+            WebHandler.async_call(handler, lambda: worker.name, 0)
             self.assertEqual(worker.name, "WEBSERVER-HOME")
         finally:
             worker.name = previous

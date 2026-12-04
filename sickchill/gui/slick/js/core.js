@@ -180,7 +180,7 @@ function shouldSkipLocaleFetch(lang) {
 function metaToBool(pythonVariable) {
     let meta = $('meta[data-var="' + pythonVariable + '"]').data('content');
     if (meta === undefined) {
-        console.log(pythonVariable + ' is empty, did you forget to add this to "main.mako"?');
+        console.log(pythonVariable + ' is empty, did you forget to add this to "main.html"?');
         return meta;
     }
 

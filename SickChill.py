@@ -16,15 +16,9 @@ from pathlib import Path
 from typing import List, Union
 
 import sickchill.start
-from sickchill.helper.network_timezones import sc_now
-
-try:
-    from frontend.app import FlaskServer
-except (ModuleNotFoundError, ImportError):
-    FlaskServer = None
-
 from sickchill import logger, settings
 from sickchill.helper.common import choose_data_dir
+from sickchill.helper.network_timezones import sc_now
 from sickchill.init_helpers import check_installed, format_git_revision, get_current_version, remove_pid_file, setup_gettext
 from sickchill.movies import MovieList
 from sickchill.process.name_parser.parser import NameParser, ParseResult
@@ -67,8 +61,6 @@ class SickChill:
         self.run_as_daemon = False
 
         # web server constants
-        self.flask_server = None
-
         self.web_server = None
         self.forced_port = None
         self.no_launch = False
@@ -237,24 +229,6 @@ class SickChill:
         self.web_server = SCWebServer(web_options)
         self.web_server.start()
 
-        if args.flask and FlaskServer:
-            # start the flask frontend
-            if args.flask_port:
-                port = args.flask_port
-            else:
-                port = int(self.start_port) + 1
-
-            if args.flask_host:
-                web_host = args.flask_host
-            else:
-                if settings.WEB_HOST and settings.WEB_HOST != "0.0.0.0":
-                    web_host = settings.WEB_HOST
-                else:
-                    web_host = ("0.0.0.0", "")[settings.WEB_IPV6]
-
-            self.flask_server = FlaskServer(web_host, port)
-            self.flask_server.start()
-
         # Fire up all our threads
         sickchill.start.start()
 
@@ -347,18 +321,12 @@ class SickChill:
 
             # shutdown web server
             if self.web_server:
-                logger.info("Shutting down Tornado")
+                logger.info("Shutting down web server")
                 self.web_server.shutdown()
 
                 # noinspection PyBroadException
                 try:
                     self.web_server.join(10)
-                except Exception:
-                    pass
-
-            if self.flask_server:
-                try:
-                    self.flask_server.stop()
                 except Exception:
                     pass
 

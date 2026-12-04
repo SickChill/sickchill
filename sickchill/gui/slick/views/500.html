@@ -1,0 +1,23 @@
+{% extends "layouts/main.html" %}
+
+
+{% block content %}{{ ensure("500.html") }}
+    <h1 class="header">{{ out("500.html", "header", [], False) }}</h1>
+    <p>
+        {{ out("500.html", "_(\"\"\"A mako error has occurred.<br>\n            If this happened during an update a simple page refresh may be the solution.<br>\n            Mako errors that happen during updates may be a one time error if there were significant ui changes.\"\"\")", [], True) }}
+        <br>
+    </p>
+    <hr>
+    <a href="#mako-error" class="btn btn-default" data-toggle="collapse">{{ out("500.html", "_('Show/Hide Error')", [], False) }}</a>
+    <div id="mako-error" class="collapse">
+        <br>
+        <div class="align-center">
+            <pre>
+                Traceback (most recent call last):
+{% for filename, line_number, function, line in py("500.html", "backtrace.traceback") %}{{ push_frame() }}{{ loop_bind(loop, filename=filename, line_number=line_number, function=function, line=line) }}                    File {{ out("500.html", "filename", [], False) }}:{{ out("500.html", "line_number", [], False) }}, in {{ out("500.html", "function or '?'", [], False) }}:
+{% if py("500.html", "line") %}                        {{ out("500.html", "line", ["trim"], False) }}
+{% endif %}{{ pop_frame() }}{% endfor %}                {{ out("500.html", "backtrace.errorname", [], False) }}: {{ out("500.html", "backtrace.message", [], False) }}
+            </pre>
+        </div>
+    </div>
+{% endblock %}

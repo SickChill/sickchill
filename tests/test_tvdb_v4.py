@@ -1069,12 +1069,10 @@ class MassActionSqlCollectionTests(unittest.TestCase):
         self.assertEqual(broken[0][0], "U")
 
 
-class WebHandlerDisconnectTests(unittest.IsolatedAsyncioTestCase):
-    """Regression: aborted/disconnected clients must not auto-finish via Tornado."""
+class WebHandlerDisconnectTests(unittest.TestCase):
+    """Regression: aborted clients must not be finished after the handler returns."""
 
-    async def test_client_disconnected_disables_auto_finish(self):
-        from unittest.mock import AsyncMock
-
+    def test_client_disconnected_disables_auto_finish(self):
         from sickchill import settings
         from sickchill.views.index import WebHandler
 
@@ -1086,22 +1084,18 @@ class WebHandlerDisconnectTests(unittest.IsolatedAsyncioTestCase):
         handler.request.connection.stream = MagicMock()
         handler.request.connection.stream.closed.return_value = True
 
-        # Bypass @authenticated — invoke the wrapped coroutine body via __wrapped__ if present
         get_method = WebHandler.get
         if hasattr(get_method, "__wrapped__"):
             get_method = get_method.__wrapped__
 
         with (
-            patch.object(WebHandler, "async_call", new_callable=AsyncMock) as mock_call,
+            patch.object(WebHandler, "async_call", return_value="<html>page</html>"),
             patch.object(settings, "DEVELOPER", False),
         ):
-            mock_call.return_value = "<html>page</html>"
-            # Provide a dummy route method so getattr(self, route) succeeds
             handler.index = MagicMock()
-            result = await get_method(handler, "index")
+            result = get_method(handler, "index")
 
         self.assertIsNone(result)
-        # Tornado must not auto-call finish() after we return from a disconnected request
         self.assertFalse(handler._auto_finish)
 
 

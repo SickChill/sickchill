@@ -1,15 +1,11 @@
 import traceback
 
-from tornado.web import RequestHandler
-
 from sickchill import logger, settings
 from sickchill.helper import helpers
+from sickchill.views.http import BaseHandler
 
 
-class KeyHandler(RequestHandler):
-    def data_received(self, chunk):
-        pass
-
+class KeyHandler(BaseHandler):
     def get(self, *args, **kwargs):
         if self.get_query_argument("u", None) == settings.WEB_USERNAME and self.get_query_argument("p", None) == settings.WEB_PASSWORD:
             if not len(settings.API_KEY or ""):

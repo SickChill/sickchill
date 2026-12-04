@@ -1,0 +1,137 @@
+"""Show page and setStatus guards. Does not bind port 8081."""
+
+import datetime
+import threading
+from types import SimpleNamespace
+
+import pytest
+
+from frontend.app import create_app
+from sickchill import settings
+from sickchill.common import DOWNLOADED, FAILED, SKIPPED, SNATCHED, UNAIRED, WANTED, Quality
+
+HDTV_DOWNLOADED = Quality.compositeStatus(DOWNLOADED, Quality.HDTV)
+HDTV_SNATCHED = Quality.compositeStatus(SNATCHED, Quality.HDTV)
+
+
+def _episode(season, number, status, location="", title="Episode"):
+    episode = SimpleNamespace(
+        season=season,
+        episode=number,
+        status=status,
+        location=location,
+        name=title,
+        airdate=datetime.date(2026, 12, 1),
+        release_name="group",
+        lock=threading.Lock(),
+    )
+    episode.get_sql = lambda: None
+    return episode
+
+
+def _show(episodes):
+    show = SimpleNamespace(
+        name="Status Show",
+        indexerid=303,
+        startyear=2020,
+        imdb_id="tt0000303",
+        paused=0,
+        status="Continuing",
+        network="NBC",
+        episodes=episodes,
+    )
+
+    def get_episode(season=None, episode=None, **_kwargs):
+        return episodes.get(int(season), {}).get(int(episode))
+
+    show.get_episode = get_episode
+    return show
+
+
+@pytest.fixture
+def client(monkeypatch, tmp_path):
+    media = tmp_path / "episode.mkv"
+    media.write_bytes(b"video")
+    unaired = _episode(1, 1, UNAIRED, title="Future")
+    skipped = _episode(1, 2, SKIPPED, title="Skip Me")
+    on_disk = _episode(1, 3, SKIPPED, location=str(media), title="On Disk")
+    snatched = _episode(1, 4, HDTV_SNATCHED, title="Snatched One")
+    downloaded = _episode(1, 5, HDTV_DOWNLOADED, location=str(media), title="Have It")
+    episodes = {1: {1: unaired, 2: skipped, 3: on_disk, 4: snatched, 5: downloaded}}
+    monkeypatch.setattr(settings, "WEB_USERNAME", None)
+    monkeypatch.setattr(settings, "WEB_PASSWORD", None)
+    monkeypatch.setattr(settings, "WEB_COOKIE_SECRET", "test-secret")
+    monkeypatch.setattr(settings, "WEB_ROOT", "")
+    monkeypatch.setattr(settings, "THEME_NAME", "dark")
+    monkeypatch.setattr(settings, "GUI_LANG", "en")
+    monkeypatch.setattr(settings, "ANON_REDIRECT", "")
+    monkeypatch.setattr(settings, "CF_AUTH_DOMAIN", "")
+    monkeypatch.setattr(settings, "CF_POLICY_AUD", "")
+    monkeypatch.setattr(settings, "USE_TRAKT", False)
+    monkeypatch.setattr(settings, "searchQueueScheduler", None)
+    monkeypatch.setattr(settings, "show_list", [_show(episodes)])
+    app = create_app()
+    app.config.update(TESTING=True)
+    return app.test_client()
+
+
+def _post(client, episodes, status):
+    return client.post("/api/ui/shows/303/episodes/status", json={"episodes": episodes, "status": status})
+
+
+def test_show_page_lists_episode_fields(client):
+    page = client.get("/shows/303/")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert "Status Show" in html
+    assert "Skip Me" in html
+    assert "2026-12-01" in html
+    assert "Skipped" in html
+    assert "pill-archived" in html
+    missing = client.get("/shows/999/")
+    assert missing.status_code == 404
+
+    detail = client.get("/api/ui/shows/303")
+    assert detail.status_code == 200
+    body = detail.get_json()
+    assert body["indexer_id"] == 303
+    assert body["episodes"][1]["title"] == "Skip Me"
+    episodes = client.get("/api/ui/shows/303/episodes")
+    assert episodes.status_code == 200
+    assert episodes.get_json()[0]["season"] == 1
+
+
+def test_status_guards(client):
+    refused = _post(client, ["1x1"], WANTED)
+    assert refused.status_code == 200
+    assert refused.get_json()["refused"] == [{"episode": "1x1", "reason": "unaired"}]
+    assert refused.get_json()["updated"] == []
+
+    no_file = _post(client, ["1x2"], HDTV_DOWNLOADED)
+    assert no_file.get_json()["refused"] == [{"episode": "1x2", "reason": "downloaded_without_file"}]
+
+    not_snatched = _post(client, ["1x2"], FAILED)
+    assert not_snatched.get_json()["refused"] == [{"episode": "1x2", "reason": "failed_not_snatched_or_downloaded"}]
+
+    wanted = _post(client, ["1x2"], WANTED)
+    assert wanted.get_json()["updated"] == ["1x2"]
+    assert wanted.get_json()["episodes"][1]["status"] == WANTED
+
+    downloaded = _post(client, ["1x3"], HDTV_DOWNLOADED)
+    assert downloaded.get_json()["updated"] == ["1x3"]
+    assert downloaded.get_json()["episodes"][2]["status"] == HDTV_DOWNLOADED
+
+    failed = _post(client, ["1x4"], FAILED)
+    assert failed.get_json()["updated"] == ["1x4"]
+    assert failed.get_json()["episodes"][3]["status"] == FAILED
+
+    replaced = _post(client, ["1x5"], WANTED)
+    assert replaced.get_json()["updated"] == ["1x5"]
+    episode = settings.show_list[0].get_episode(1, 5)
+    assert episode.status == WANTED
+    assert episode.release_name == ""
+
+    invalid = _post(client, ["1x2"], 999999)
+    assert invalid.status_code == 400
+    missing = client.post("/api/ui/shows/999/episodes/status", json={"episodes": ["1x1"], "status": WANTED})
+    assert missing.status_code == 404

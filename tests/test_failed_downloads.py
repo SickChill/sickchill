@@ -44,7 +44,7 @@ class FailedDownloadListTests(conftest.SickChillTestDBCase):
         settings.ANON_REDIRECT = ""
         settings.DATE_PRESET = "%Y-%m-%d"
         settings.TIME_PRESET = "%H:%M"
-        page = get_lookup().get_template("manage_failedDownloads.mako")
+        page = get_lookup().get_template("manage_failedDownloads.html")
         html = page.render(
             title="Failed Downloads",
             header="Failed Downloads",

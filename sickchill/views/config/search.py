@@ -1,13 +1,12 @@
 import json
 import os
 
-from tornado.web import addslash
-
 import sickchill.start
 from sickchill import logger, settings
 from sickchill.helper import config, filters, helpers, try_int, ui
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -24,7 +23,7 @@ class ConfigSearch(Config):
         except Exception:
             logger.warning("Could not synchronize client settings for the search page", exc_info=True)
 
-        t = PageTemplate(rh=self, filename="config_search.mako")
+        t = PageTemplate(rh=self, filename="config_search.html")
 
         return t.render(
             submenu=self.ConfigMenu(),

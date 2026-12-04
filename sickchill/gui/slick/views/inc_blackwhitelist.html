@@ -1,0 +1,95 @@
+{{ ensure("inc_blackwhitelist.html") }}<div id="blackwhitelist">
+    <input type="hidden" name="whitelist" id="whitelist" />
+    <input type="hidden" name="blacklist" id="blacklist" />
+
+    <div class="row">
+        <div class="col-md-12">
+            <b>Fansub Groups:</b>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            {{ out("inc_blackwhitelist.html", "_(\"\"\"<p>Select your preferred fansub groups from the <b>Available Groups</b> and add them to the <b>Whitelist</b>. Add groups to the <b>Blacklist</b> to ignore them.</p>\n            <p>The <b>Whitelist</b> is checked <i>before</i> the <b>Blacklist</b>.</p>\n            <p>Groups are shown as <b>Name</b> | <b>Rating</b> | <b>Number of subbed episodes</b>.</p>\n            <p>You may also add any fansub group not listed to either list manually.</p>\n            <p>When doing this please note that you can only use groups listed on anidb for this anime.\n            <br>If a group is not listed on anidb but subbed this anime, please correct anidb's data.</p>\"\"\")", [], True) }}
+        </div>
+    </div>
+    <div class="row fansub-picker">
+        <div class="col-md-12">
+            <div class="row">
+                <div class="col-lg-4 col-md-4 col-sm-4 col-xs-12">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <h4>{{ out("inc_blackwhitelist.html", "_('Whitelist')", [], False) }}</h4>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <select id="white" multiple="multiple" size="12" title="white">
+{% for keyword in py("inc_blackwhitelist.html", "whitelist") %}{{ push_frame() }}{{ loop_bind(loop, keyword=keyword) }}                                    <option value="{{ out("inc_blackwhitelist.html", "keyword", [], False) }}">{{ out("inc_blackwhitelist.html", "keyword", [], False) }}</option>
+{{ pop_frame() }}{% endfor %}                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <input class="btn" id="removeW" value="{{ out("inc_blackwhitelist.html", "_('Remove')", [], False) }}" type="button" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-4 col-sm-4 col-xs-12">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <h4>{{ out("inc_blackwhitelist.html", "_('Available Groups')", [], False) }}</h4>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <select id="pool" multiple="multiple" size="12" title="pool">
+{% for group in py("inc_blackwhitelist.html", "groups") %}{{ push_frame() }}{{ loop_bind(loop, group=group) }}{% if py("inc_blackwhitelist.html", "group['name'] not in whitelist and group['name'] not in blacklist") %}                                        <option value="{{ out("inc_blackwhitelist.html", "group['name']", [], False) }}">{{ out("inc_blackwhitelist.html", "group['name']", [], False) }} | {{ out("inc_blackwhitelist.html", "group['rating']", [], False) }} | {{ out("inc_blackwhitelist.html", "group['range']", [], False) }}</option>
+{% endif %}{{ pop_frame() }}{% endfor %}                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <input class="btn" id="addW" value="{{ out("inc_blackwhitelist.html", "_('Add to Whitelist')", [], False) }}" type="button" />
+                            <input class="btn" id="addB" value="{{ out("inc_blackwhitelist.html", "_('Add to Blacklist')", [], False) }}" type="button" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-4 col-sm-4 col-xs-12">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <h4>{{ out("inc_blackwhitelist.html", "_('Blacklist')", [], False) }}</h4>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <select id="black" multiple="multiple" size="12" title="black">
+{% for keyword in py("inc_blackwhitelist.html", "blacklist") %}{{ push_frame() }}{{ loop_bind(loop, keyword=keyword) }}                                    <option value="{{ out("inc_blackwhitelist.html", "keyword", [], False) }}">{{ out("inc_blackwhitelist.html", "keyword", [], False) }}</option>
+{{ pop_frame() }}{% endfor %}                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <input class="btn" id="removeB" value="{{ out("inc_blackwhitelist.html", "_('Remove')", [], False) }}" type="button" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="row" style="padding-top:10px;">
+        <div class="col-md-12">
+            <div class="row">
+                <div class="col-md-12">
+                    <h4>{{ out("inc_blackwhitelist.html", "_('Custom Group')", [], False) }}</h4>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <input type="text" id="addToPoolText" class="form-control input-sm form-control-inline" autocapitalize="off"  title="addToPoolText" />
+                    <input class="btn" type="button" value="{{ out("inc_blackwhitelist.html", "_('Add to Whitelist')", [], False) }}" id="addToWhite">
+                    <input class="btn" type="button" value="{{ out("inc_blackwhitelist.html", "_('Add to Blacklist')", [], False) }}" id="addToBlack">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

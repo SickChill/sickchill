@@ -21,7 +21,7 @@ class HomeNews(Home):
         settings.NEWS_UNREAD = 0
         sickchill.start.save_config()
 
-        t = PageTemplate(rh=self, filename="markdown.mako")
+        t = PageTemplate(rh=self, filename="markdown.html")
         data = markdown2.markdown(news if news else _("The was a problem connecting to github, please refresh and try again"), extras=["header-ids"])
 
         return t.render(

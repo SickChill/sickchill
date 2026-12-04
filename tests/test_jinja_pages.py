@@ -1,0 +1,235 @@
+"""Every page template is Jinja HTML and parses."""
+
+from __future__ import annotations
+
+import ast
+import html
+import json
+import os
+
+from markupsafe import Markup
+
+from sickchill.gui import jinja_pages
+from sickchill.gui.jinja_pages import _environment, clear_cache, compile_template, iter_template_names
+
+
+def test_every_html_template_parses_as_jinja():
+    clear_cache()
+    environment = _environment()
+    names = iter_template_names()
+    assert len(names) >= 59
+    assert all(name.endswith(".html") for name in names)
+    for name in names:
+        environment.get_template(name)
+
+
+def test_tuple_for_targets_compile_to_jinja_assignments():
+    clear_cache()
+    source = compile_template("config_postProcessing.html").jinja_source
+    assert "cur_name=cur_name, cur_generator=cur_generator" in source
+    assert "(cur_name=" not in source
+
+
+def test_loop_assignments_leak_to_the_parent_frame():
+    token = jinja_pages._frames.set([{"kept": 1, "loop": "outer"}])
+    try:
+        jinja_pages._frames.get().append({"loop": "inner", "curQuality": 5, "_mako_in_loop": True})
+        jinja_pages.pop_frame()
+        frame = jinja_pages._frames.get()[-1]
+        assert frame["curQuality"] == 5
+        assert frame["loop"] == "outer"
+        assert frame["kept"] == 1
+        assert "_mako_in_loop" not in frame
+    finally:
+        jinja_pages._frames.reset(token)
+
+
+def _eval_expr(expr: str, names: dict):
+    rewritten = jinja_pages._rewrite_authored_html(expr)
+    namespace = {"__sc_Markup": Markup, "__sc_unescape": html.unescape, "_": lambda message: message}
+    namespace.update(names)
+    return eval(rewritten, namespace), rewritten
+
+
+def test_preescaped_entities_are_escaped_once():
+    """Template labels are decoded once. A path is escaped as supplied."""
+    label, _rewritten = _eval_expr("_('Help &amp; Info')", {})
+    assert str(jinja_pages._format_value(label, (), False)) == "Help &amp; Info"
+    quoted = jinja_pages._format_value('http://indexer/a&b"c', (), False)
+    assert str(quoted) == "http://indexer/a&amp;b&#34;c"
+    plain = jinja_pages._format_value("Tom & Jerry", (), False)
+    assert str(plain) == "Tom &amp; Jerry"
+    kept = jinja_pages._format_value("Help &amp; Info", ("n",), False)
+    assert str(kept) == "Help &amp; Info"
+    path = jinja_pages._format_value("/media/TV &amp; Film", (), False)
+    assert str(path) == "/media/TV &amp;amp; Film"
+    folder, rewritten = _eval_expr("provided_show_dir", {"provided_show_dir": "/media/TV &amp; Film"})
+    assert rewritten == "provided_show_dir"
+    assert str(jinja_pages._format_value(folder, (), False)) == "/media/TV &amp;amp; Film"
+    token = jinja_pages._frames.set([{"provided_show_dir": "/media/TV &amp; Film", "name": "<b>Show</b>"}])
+    kwargs = jinja_pages._render_kwargs.set({})
+    try:
+        path = jinja_pages.out("addShows_newShow.html", "provided_show_dir", [], False)
+        assert str(path) == "/media/TV &amp;amp; Film"
+        # The page still passes raw=True for tag literals. That flag must not skip escaping.
+        selected = jinja_pages.out("addShows_newShow.html", "('<span class=\"red-text\">*</span>', name)[1]", [], True)
+        assert str(selected) == "&lt;b&gt;Show&lt;/b&gt;"
+        label = jinja_pages.out("layouts/main.html", "_('Help &amp; Info')", [], False)
+        assert str(label) == "Help &amp; Info"
+    finally:
+        jinja_pages._frames.reset(token)
+        jinja_pages._render_kwargs.reset(kwargs)
+
+
+def test_template_html_is_not_escaped():
+    """A tag literal is trusted. Data selected by the same expression is escaped."""
+    assert jinja_pages._expression_is_raw("_('see <b>all</b> shows')", ()) is False
+    assert jinja_pages._expression_is_raw("show.name", ()) is False
+    assert jinja_pages._expression_is_raw("capture(renderQualityPill, x)", ()) is True
+    label, _rewritten = _eval_expr("_('see <b>all</b> shows')", {})
+    assert str(jinja_pages._format_value(label, (), False)) == "see <b>all</b> shows"
+    star, _rewritten = _eval_expr("('<span class=\"red-text\">*</span>', name)[0]", {"name": "<b>Show</b>"})
+    assert str(jinja_pages._format_value(star, (), False)) == '<span class="red-text">*</span>'
+    selected, _rewritten = _eval_expr("('<span class=\"red-text\">*</span>', name)[1]", {"name": "<b>Show</b>"})
+    assert str(jinja_pages._format_value(selected, (), False)) == "&lt;b&gt;Show&lt;/b&gt;"
+    network, _rewritten = _eval_expr("('', '<span> on %s</span>' % network)[bool(network)]", {"network": "<img src=x>"})
+    rendered = str(jinja_pages._format_value(network, (), False))
+    assert rendered == "<span> on &lt;img src=x&gt;</span>"
+    rating, _rewritten = _eval_expr("f'{rating} / 10 {_(\"Stars\")}<br>{votes}'", {"rating": "<b>8", "votes": "10"})
+    assert str(jinja_pages._format_value(rating, (), False)) == "&lt;b&gt;8 / 10 Stars<br>10"
+
+
+def test_code_block_does_not_trust_assigned_strings():
+    """A string is escaped unless the code block built it from an HTML literal."""
+    code = "\n".join(
+        [
+            "label = name",
+            "badge = '<span class=\"badge\">' + name + '</span>'",
+            "tools = ' <span class=\"badge' + css + '\">' + str(total) + '</span>'",
+            "tip = '<span title=\"' + where + '\" class=\"addQTip\">' + label + '</span>'",
+            "percent = '(<span class=\"footerhighlight\">%s%%</span>)' % name",
+            "rating_tip = str(name) + ' / 10' + '<br>' + 'votes'",
+            "line = '&#013;' + name",
+        ]
+    )
+    token = jinja_pages._frames.set([{"name": "<script>", "css": " btn-danger", "total": 2, "where": 'room "a" <b>'}])
+    kwargs = jinja_pages._render_kwargs.set({})
+    try:
+        jinja_pages.exec_py("config_subtitles.html", code)
+        namespace = jinja_pages._frames.get()[-1]
+        assert not isinstance(namespace["label"], Markup)
+        assert str(jinja_pages._format_value(namespace["label"], (), False)) == "&lt;script&gt;"
+        assert str(namespace["badge"]) == '<span class="badge">&lt;script&gt;</span>'
+        assert str(namespace["tools"]) == ' <span class="badge btn-danger">2</span>'
+        assert str(namespace["tip"]) == '<span title="room &#34;a&#34; &lt;b&gt;" class="addQTip">&lt;script&gt;</span>'
+        assert str(namespace["percent"]) == '(<span class="footerhighlight">&lt;script&gt;%</span>)'
+        assert str(namespace["rating_tip"]) == "&lt;script&gt; / 10<br>votes"
+        assert namespace["line"] == "\r<script>"
+        assert str(jinja_pages._format_value(namespace["line"], (), False)) == "\r&lt;script&gt;"
+    finally:
+        jinja_pages._frames.reset(token)
+        jinja_pages._render_kwargs.reset(kwargs)
+
+
+def test_code_block_continue_compiles_to_jinja_continue():
+    clear_cache()
+    source = compile_template("config_subtitles.html").jinja_source
+    assert "{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}" in source
+    assert "{% if loop_control() == 'break' %}{{ pop_frame() }}{% break %}{% endif %}" in jinja_pages._loop_jump("break\n")
+
+
+def test_continue_pops_the_iteration_frame():
+    clear_cache()
+    token = jinja_pages._frames.set([{"kept": 1}])
+    kwargs = jinja_pages._render_kwargs.set({})
+    try:
+        source = (
+            "{% for item in [1, 2] %}"
+            "{{ push_frame() }}{{ loop_bind(loop, item=item) }}"
+            "{{ exec_py('config_subtitles.html', 'if item == 1:\\n    skipped = item\\n    continue\\nfinished = item') }}"
+            "{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}"
+            "{{ pop_frame() }}"
+            "{% endfor %}"
+        )
+        _environment().from_string(source).render()
+        frames = jinja_pages._frames.get()
+        assert len(frames) == 1
+        assert frames[0]["kept"] == 1
+        assert frames[0]["skipped"] == 1
+        assert frames[0]["finished"] == 2
+    finally:
+        jinja_pages._frames.reset(token)
+        jinja_pages._render_kwargs.reset(kwargs)
+
+
+def _template_calls(text: str):
+    decoder = json.JSONDecoder()
+
+    def parse_call(start: int, name: str):
+        index = start + len(name) + 1
+        args = []
+        while True:
+            while text[index] in " \n\t":
+                index += 1
+            if text[index] == ")":
+                return args
+            if text.startswith(("True", "False"), index):
+                word = "True" if text.startswith("True", index) else "False"
+                args.append(word == "True")
+                index += len(word)
+            else:
+                value, end = decoder.raw_decode(text, index)
+                args.append(value)
+                index = end
+            while index < len(text) and text[index] in " \n\t":
+                index += 1
+            if text[index] == ",":
+                index += 1
+
+    index = 0
+    while True:
+        positions = [(text.find(name + "(", index), name) for name in ("out", "exec_py", "try_render")]
+        positions = [(pos, name) for pos, name in positions if pos >= 0]
+        if not positions:
+            return
+        pos, name = min(positions)
+        if pos and (text[pos - 1].isalnum() or text[pos - 1] in "_\\"):
+            index = pos + 1
+            continue
+        try:
+            args = parse_call(pos, name)
+        except (json.JSONDecodeError, IndexError, ValueError):
+            index = pos + 1
+            continue
+        yield name, args
+        index = pos + len(name)
+
+
+def test_rewritten_template_code_still_parses():
+    """Every stored expression and code block still compiles after the rewrite."""
+    from sickchill.gui.jinja_pages import views_dir
+
+    root_text = []
+    for name in iter_template_names():
+        with open(os.path.join(views_dir(), name), encoding="utf-8") as handle:
+            root_text.append(handle.read())
+    pending = list(root_text)
+    seen = 0
+    while pending:
+        blob = pending.pop()
+        for name, args in _template_calls(blob):
+            if name == "try_render":
+                pending.extend(arg for arg in args[:2] if isinstance(arg, str))
+                continue
+            if len(args) < 2 or not isinstance(args[1], str):
+                continue
+            source = args[1]
+            if name == "exec_py":
+                source = jinja_pages._rewrite_loop_control(source)
+            rewritten = jinja_pages._rewrite_authored_html(source)
+            mode = "eval" if name == "out" else "exec"
+            ast.parse(rewritten, mode=mode)
+            if name == "exec_py" and "&#013;" in args[1]:
+                assert "&#013;" not in rewritten
+            seen += 1
+    assert seen > 100

@@ -1,0 +1,63 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
+%%#}
+{{ ensure("inc_home_menu.html") }}
+<div class="row">
+    <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 tex-center">
+        <div class="text-center">
+{% if py("inc_home_menu.html", "settings.HOME_LAYOUT == 'poster'") %}                <span class="show-option">
+                    <input id="filterShowName" class="form-control form-control-inline input-sm input200" type="search" placeholder="{{ out("inc_home_menu.html", "_('Filter Show Name')", [], False) }}">
+                </span>
+{% endif %}{% if py("inc_home_menu.html", "settings.ROOT_DIRS") %}                <span class="show-option">{{ out("inc_home_menu.html", "_('Root')", [], False) }}:</span>
+                <label>
+                    <form method="post" action="" id="rootDirForm">
+                        <select id="rootDirSelect" name="root" class="form-control form-control-inline input200" title="Root Select">
+                        <option value="-1" {{ out("inc_home_menu.html", "selected(selected_root == '-1')", [], False) }}>{{ out("inc_home_menu.html", "_('All')", [], False) }}</option>
+{% for root_dir in py("inc_home_menu.html", "settings.ROOT_DIRS.split('|')[1:]") %}{{ push_frame() }}{{ loop_bind(loop, root_dir=root_dir) }}                            <option value="{{ out("inc_home_menu.html", "loop.index", [], False) }}" {{ out("inc_home_menu.html", "selected(selected_root == str(loop.index))", [], False) }}>{{ out("inc_home_menu.html", "loop.index", [], False) }}</option>
+{{ pop_frame() }}{% endfor %}                        </select>
+                    </form>
+                </label>
+{% endif %}{% if py("inc_home_menu.html", "settings.HOME_LAYOUT != 'poster'") %}                <span class="show-option">
+                    <button type="button" class="resetsorting btn btn-inline">{{ out("inc_home_menu.html", "_('Clear Filter(s)')", [], False) }}</button>
+                </span>
+                <span class="show-option">
+                    <button id="popover" type="button" class="btn btn-inline">{{ out("inc_home_menu.html", "_('Select Columns')", [], False) }} <b class="caret"></b></button>
+                </span>
+{% endif %}            <label>
+                <span class="show-option">{{ out("inc_home_menu.html", "_('Layout')", [], False) }}:</span>
+                <select id="layout" class="form-control form-control-inline input-sm" title="Layout">
+                    <option value="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setHomeLayout/?layout=poster" {{ out("inc_home_menu.html", "selected(settings.HOME_LAYOUT == 'poster')", [], False) }}>{{ out("inc_home_menu.html", "_('Poster')", [], False) }}</option>
+                    <option value="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setHomeLayout/?layout=small" {{ out("inc_home_menu.html", "selected(settings.HOME_LAYOUT == 'small')", [], False) }}>{{ out("inc_home_menu.html", "_('Small Poster')", [], False) }}</option>
+                    <option value="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setHomeLayout/?layout=banner" {{ out("inc_home_menu.html", "selected(settings.HOME_LAYOUT == 'banner')", [], False) }}>{{ out("inc_home_menu.html", "_('Banner')", [], False) }}</option>
+                    <option value="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setHomeLayout/?layout=simple" {{ out("inc_home_menu.html", "selected(settings.HOME_LAYOUT == 'simple')", [], False) }}>{{ out("inc_home_menu.html", "_('Simple')", [], False) }}</option>
+                </select>
+            </label>
+{% if py("inc_home_menu.html", "settings.HOME_LAYOUT == 'poster'") %}                <label>
+                    <span class="show-option">{{ out("inc_home_menu.html", "_('Sort By')", [], False) }}:</span>
+                    <select id="postersort" class="form-control form-control-inline input-sm" title="Poster Sort">
+                        <option value="name" data-sort="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setPosterSortBy/?sort=name" {{ out("inc_home_menu.html", "selected(settings.POSTER_SORTBY == 'name')", [], False) }}>{{ out("inc_home_menu.html", "_('Name')", [], False) }}</option>
+                        <option value="date" data-sort="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setPosterSortBy/?sort=date" {{ out("inc_home_menu.html", "selected(settings.POSTER_SORTBY == 'date')", [], False) }}>{{ out("inc_home_menu.html", "_('Next Episode')", [], False) }}</option>
+                        <option value="network" data-sort="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setPosterSortBy/?sort=network" {{ out("inc_home_menu.html", "selected(settings.POSTER_SORTBY == 'network')", [], False) }}>{{ out("inc_home_menu.html", "_('Network')", [], False) }}</option>
+                        <option value="progress" data-sort="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setPosterSortBy/?sort=progress" {{ out("inc_home_menu.html", "selected(settings.POSTER_SORTBY == 'progress')", [], False) }}>{{ out("inc_home_menu.html", "_('Progress')", [], False) }}</option>
+                        <option value="status" data-sort="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setPosterSortBy/?sort=status" {{ out("inc_home_menu.html", "selected(settings.POSTER_SORTBY == 'status')", [], False) }}>{{ out("inc_home_menu.html", "_('Status')", [], False) }}</option>
+                    </select>
+                </label>
+
+                <label>
+                    <span class="show-option">{{ out("inc_home_menu.html", "_('Direction')", [], False) }}:</span>
+                    <select id="postersortdirection" class="form-control form-control-inline input-sm" title="Sort">
+                        <option value="true" data-sort="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setPosterSortDir/?direction=1" {{ out("inc_home_menu.html", "selected(settings.POSTER_SORTDIR == 1)", [], False) }}>{{ out("inc_home_menu.html", "_('Ascending')", [], False) }} </option>
+                        <option value="false" data-sort="{{ out("inc_home_menu.html", "scRoot", [], False) }}/setPosterSortDir/?direction=0" {{ out("inc_home_menu.html", "selected(settings.POSTER_SORTDIR == 0)", [], False) }}>{{ out("inc_home_menu.html", "_('Descending')", [], False) }}</option>
+                    </select>
+                </label>
+                <label>
+                    <span class="show-option">{{ out("inc_home_menu.html", "_('Poster Size')", [], False) }}:</span>
+                    <span style="width: 100px; display: inline-block; margin-left: 7px;" id="posterSizeSlider"></span>
+                </label>
+                <label>
+                    <span class="show-option">{{ out("inc_home_menu.html", "_('Zoom on hover')", [], False) }}:</span>
+                    <input type="checkbox" id="posterPopupToggle" checked="checked" />
+                </label>
+{% endif %}        </div>
+    </div>
+</div>

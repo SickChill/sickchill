@@ -1,0 +1,81 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbC5oZWxwZXIuaGVscGVycyBpbXBvcnQgaXNfaXBfbG9jYWxcbmZyb20gc2lja2NoaWxsIGltcG9ydCBsb2dnZXIsIHNldHRpbmdzXG4iLCAiZGVmcyI6IFtdfQ==
+%%#}
+{% extends "layouts/main.html" %}
+
+
+{% block content %}{{ ensure("login.html") }}
+    <div class="row">
+{% if py("login.html", "not (is_ip_local(remote_ip) or (settings.WEB_PASSWORD and settings.WEB_USERNAME))") %}            {{ exec_py("login.html", "logger.warning('Remote access was attempted by {}'.format(remote_ip)) ") }}
+            <div class="nicetry col-md-10">
+                <div class="row">
+                    <div class="col-md-12">
+                        <h1>SickChill</h1>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <p>
+                            If you are the owner of this server, your SickChill installation is exposed to the internet without a password.
+                            You will need access to the local network where this machine is to set the password through the interface.
+                            Otherwise, you will need to stop SickChill and edit web_user and web_pass in the config.ini manually before
+                            starting SickChill back up.
+
+                            This may seem like an inconvenience, but your logins and file system being exposed is much more inconvenient.
+                        </p>
+                        <p>
+                            Your IP: {{ out("login.html", "remote_ip", [], False) }}
+                        </p>
+                        <p>
+                            If you are an attacker, the party is over.
+                        </p>
+                    </div>
+                </div>
+            </div>
+{% else %}            <div class="col-lg-4 col-lg-offset-4 col-md-6 col-md-offset-3 col-sm-8 col-sm-offset-2">
+                <div class="login">
+                    <form action="" method="post">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <h1>SickChill</h1>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label for="username">{{ out("login.html", "_('Username')", [], False) }}</label>
+                                    <input class="form-control" title="{{ out("login.html", "_('Username')", [], False) }}" name="username" type="text"
+                                           placeholder="{{ out("login.html", "_('Username')", [], False) }}" autocomplete="off" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label for="password">{{ out("login.html", "_('Password')", [], False) }}</label>
+                                    <input class="form-control" title="{{ out("login.html", "_('Password')", [], False) }}" name="password" type="password"
+                                           placeholder="{{ out("login.html", "_('Password')", [], False) }}" autocomplete="off" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="remember_me" title="{{ out("login.html", "_('for 30 days')", [], False) }}">
+                                        <input class="inlay" id="remember_me" name="remember_me" type="checkbox" value="1" checked="checked" />&nbsp;{{ out("login.html", "_('Remember me')", [], False) }}
+                                    </label>
+                                    <input class="btn btn-default pull-right" name="submit" type="submit" value="{{ out("login.html", "_('Login')", [], False) }}" />
+                                </div>
+                            </div>
+                        </div>
+{% if py("login.html", "login_error") %}                        <div class="row">
+                            <div class="col-md-12 text-center text-danger">
+                                <i class="glyphicon glyphicon-alert" title="{{ out("login.html", "login_error", [], False) }}"></i>
+                                &nbsp;{{ out("login.html", "login_error", [], False) }}
+                            </div>
+                        </div>
+{% endif %}                    </form>
+                </div>
+            </div>
+{% endif %}    </div>
+{% endblock %}

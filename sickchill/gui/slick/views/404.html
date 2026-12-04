@@ -1,0 +1,13 @@
+{% extends "layouts/main.html" %}
+
+{% block content %}{{ ensure("404.html") }}
+    <h1 class="header">{{ out("404.html", "header", [], False) }}</h1>
+    <div class="col-lg-12 text-center">
+      <div class="row h1">
+        {{ out("404.html", "_('You have reached this page by accident, please check the url.')", [], False) }}
+      </div>
+      <div class="row h1">
+        <a href="{{ out("404.html", "reverse_url('home', '')", [], False) }}"><i class="fa fa-fw fa-home text-center big"></i>&nbsp;{{ out("404.html", "_('Home')", [], False) }}</a>
+      </div>
+    </div>
+{% endblock %}

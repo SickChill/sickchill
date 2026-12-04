@@ -1,0 +1,84 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
+%%#}
+{% extends "layouts/main.html" %}
+
+
+{% block content %}{{ ensure("home_postprocess.html") }}
+    <div class="row">
+        <div class="col-lg-8 col-lg-offset-2 col-md-10 col-md-offset-1">
+{% if py("home_postprocess.html", "not header is UNDEFINED") %}                <h1 class="header">{{ out("home_postprocess.html", "header", [], False) }}</h1>
+{% else %}                <h1 class="title">{{ out("home_postprocess.html", "title", [], False) }}</h1>
+{% endif %}
+            <form name="processForm" method="post" action="processEpisode" style="line-height: 40px;">
+                <div class="row">
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <b class="pull-lg-right pull-md-right pull-sm-right">{{ out("home_postprocess.html", "_('Enter the folder containing the episode')", [], False) }}</b>
+                    </div>
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <input type="text" name="proc_dir" id="episodeDir" class="form-control form-control-inline input-sm input250" autocapitalize="off" title="directory" value="{{ out("home_postprocess.html", "settings.MANUAL_POSTPROCESS_DIR", ["h"], False) }}" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <b class="pull-lg-right pull-md-right pull-sm-right">{{ out("home_postprocess.html", "_('Process Method to be used')", [], False) }}</b>
+                    </div>
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <select name="process_method" id="process_method" class="form-control form-control-inline input-sm" title="process method">
+                            {{ exec_py("home_postprocess.html", "process_method_text = {'copy': _('Copy'), 'move': _('Move'), 'hardlink': _('Hard Link'), 'symlink' : _('Symbolic Link'), 'symlink_reversed' : _('Symbolic Link Reversed')} ") }}
+{% for curAction in py("home_postprocess.html", "process_method_text") %}{{ push_frame() }}{{ loop_bind(loop, curAction=curAction) }}                                <option value="{{ out("home_postprocess.html", "curAction", [], False) }}" {{ out("home_postprocess.html", "selected((settings.MANUAL_POSTPROCESS_METHOD or settings.PROCESS_METHOD) == curAction)", [], False) }}>{{ out("home_postprocess.html", "process_method_text[curAction]", [], False) }}</option>
+{{ pop_frame() }}{% endfor %}                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <b class="pull-lg-right pull-md-right pull-sm-right">{{ out("home_postprocess.html", "_('Force already Post Processed Dir/Files')", [], False) }}</b>
+                    </div>
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <input id="force" name="force" type="checkbox" {{ out("home_postprocess.html", "checked(settings.MANUAL_POSTPROCESS_FORCE)", [], False) }}>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <b class="pull-lg-right pull-md-right pull-sm-right">{{ out("home_postprocess.html", "_('Mark Dir/Files as priority download')", [], False) }}</b>
+                    </div>
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <input id="is_priority" name="is_priority" type="checkbox" {{ out("home_postprocess.html", "checked(settings.MANUAL_POSTPROCESS_PRIORITY)", [], False) }}>
+                        <span style="line-height: 0; font-size: 12px;"><i>&nbsp;{{ out("home_postprocess.html", "_('(Check it to replace the file even if it exists at higher quality)')", [], False) }}</i></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <b class="pull-lg-right pull-md-right pull-sm-right">{{ out("home_postprocess.html", "_('Delete files and folders')", [], False) }}</b>
+                    </div>
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <input id="delete_on" name="delete_on" type="checkbox" {{ out("home_postprocess.html", "checked(settings.MANUAL_POSTPROCESS_DELETE)", [], False) }}>
+                        <span style="line-height: 0; font-size: 12px;"><i>&nbsp;{{ out("home_postprocess.html", "_('(Check it to delete files and folders like auto processing)')", [], False) }}</i></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <b class="pull-lg-right pull-md-right pull-sm-right">{{ out("home_postprocess.html", "_('Don\\'t use processing queue')", [], False) }}</b>
+                    </div>
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                        <input id="no_queue" name="no_queue" type="checkbox" {{ out("home_postprocess.html", "checked(settings.MANUAL_POSTPROCESS_NO_QUEUE)", [], False) }}>
+                        <span style="line-height: 0; font-size: 12px;"><i>{{ out("home_postprocess.html", "_('(If checked this will return the result of the process here, but may be slow!)')", [], False) }}</i></span>
+                    </div>
+                </div>
+{% if py("home_postprocess.html", "settings.USE_FAILED_DOWNLOADS") %}                    <div class="row">
+                        <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                            <b class="pull-lg-right pull-md-right pull-sm-right">{{ out("home_postprocess.html", "_('Mark download as failed')", [], False) }}</b>
+                        </div>
+                        <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                            <input id="failed" name="failed" type="checkbox" {{ out("home_postprocess.html", "checked(settings.MANUAL_POSTPROCESS_FAILED)", [], False) }}>
+                        </div>
+                    </div>
+{% endif %}                <div class="row">
+                    <div class="col-md-12">
+                        <input id="submit" class="btn" type="submit" value="{{ out("home_postprocess.html", "_('Process')", [], False) }}" />
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

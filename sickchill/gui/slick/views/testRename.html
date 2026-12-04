@@ -1,0 +1,97 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxsLmhlbHBlci5jb21tb24gaW1wb3J0IHRyeV9pbnRcbiIsICJkZWZzIjogW119
+%%#}
+{% extends "layouts/main.html" %}
+
+
+{% block scripts %}{{ ensure("testRename.html") }}
+    <script type="text/javascript" src="{{ out("testRename.html", "static_url('js/lib/jquery.redirect.min.js')", [], False) }}"></script>
+    <script type="text/javascript" src="{{ out("testRename.html", "static_url('js/testRename.js')", [], False) }}" xmlns="http://www.w3.org/1999/html"></script>
+{% endblock %}
+
+{% block content %}{{ ensure("testRename.html") }}
+    <div class="row">
+        <div class="col-md-12">
+{% if py("testRename.html", "not header is UNDEFINED") %}                <h1 class="header">{{ out("testRename.html", "header", [], False) }}</h1>
+{% else %}                <h1 class="title">{{ out("testRename.html", "title", [], False) }}</h1>
+{% endif %}        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <input type="hidden" id="showID" value="{{ out("testRename.html", "show.indexerid", [], False) }}" />
+
+            <h3>{{ out("testRename.html", "_('Preview of the proposed name changes')", [], False) }}</h3>
+            <blockquote>
+{% if py("testRename.html", "show.air_by_date and settings.NAMING_CUSTOM_ABD") %}                    {{ out("testRename.html", "settings.NAMING_ABD_PATTERN", [], False) }}
+{% elif py("testRename.html", "show.is_sports and settings.NAMING_CUSTOM_SPORTS") %}                    {{ out("testRename.html", "settings.NAMING_SPORTS_PATTERN", [], False) }}
+{% elif py("testRename.html", "show.is_anime and settings.NAMING_CUSTOM_ANIME") %}                    {{ out("testRename.html", "settings.NAMING_CUSTOM_ANIME", [], False) }}
+{% else %}                    {{ out("testRename.html", "settings.NAMING_PATTERN", [], False) }}
+{% endif %}            </blockquote>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <h2>{{ out("testRename.html", "_('All Seasons')", [], False) }}</h2>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <input type="checkbox" class="seriesCheck" id="select-all" title="Check" />
+            <label for="select-all">{{ out("testRename.html", "_('select all')", [], False) }}</label>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <input type="submit" value="{{ out("testRename.html", "_('Rename Selected')", [], False) }}" class="btn btn-success" />
+            <a href="{{ out("testRename.html", "scRoot", [], False) }}/home/displayShow?show={{ out("testRename.html", "show.indexerid", [], False) }}" class="btn btn-danger">
+                {{ out("testRename.html", "_('Cancel Rename')", [], False) }}
+            </a>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+{% for current_season in py("testRename.html", "sorted(show.episodes, reverse=True, key=lambda x: try_int(x))") %}{{ push_frame() }}{{ loop_bind(loop, current_season=current_season) }}            <div class="row">
+                <div class="col-md-12">
+                    <h2>{{ out("testRename.html", "('Season '+ str(current_season), 'Specials')[try_int(current_season, None) == 0]", [], False) }}</h2>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="horizontal-scroll">
+                        <table id="testRenameTable" class="sickchillTable">
+                            <thead>
+                                <tr class="seasoncols" id="season-{{ out("testRename.html", "current_season", [], False) }}-cols">
+                                    <th class="col-checkbox"><input type="checkbox" title="check_season" class="seasonCheck" id="{{ out("testRename.html", "current_season", [], False) }}" /></th>
+                                    <th class="nowrap">{{ out("testRename.html", "_('Episode')", [], False) }}</th>
+                                    <th class="col-name">{{ out("testRename.html", "_('Old Location')", [], False) }}</th>
+                                    <th class="col-name">{{ out("testRename.html", "_('New Location')", [], False) }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+{% for current_episode in py("testRename.html", "sorted(show.episodes[current_season], reverse=True)") %}{{ push_frame() }}{{ loop_bind(loop, current_episode=current_episode) }}                                {{ exec_py("testRename.html", "\nepisode_object = show.episodes[current_season][current_episode]\nif not (episode_object and episode_object.location):\n    continue\n\nepisode_list = episode_object.sorted_episode_list\nif episode_object.episode != min(episode_list):\n    continue\n\nlocation = episode_object.location[len(show.get_location)+1:]\nextension = location.split('.')[-1]\nnew_location = episode_object.proper_path() + '.' + extension\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
+                                <tr class="season-{{ out("testRename.html", "current_season", [], False) }} {{ out("testRename.html", "('wanted', 'good')[location == new_location]", [], False) }} seasonstyle">
+                                    <td class="col-checkbox">
+{% if py("testRename.html", "location != new_location") %}                                            <input type="checkbox" class="epCheck" id="{{ out("testRename.html", "episode_object.x_format", [], False) }}" name="{{ out("testRename.html", "episode_object.x_format", [], False) }}" title="Episode check" />
+{% endif %}                                    </td>
+                                    <td align="center" valign="top" class="nowrap">{{ out("testRename.html", "episode_object.dash_format", [], False) }}</td>
+                                    <td width="50%" class="col-name">{{ out("testRename.html", "location", [], False) }}</td>
+                                    <td width="50%" class="col-name">{{ out("testRename.html", "new_location", [], False) }}</td>
+
+                                </tr>
+{{ pop_frame() }}{% endfor %}                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+{{ pop_frame() }}{% endfor %}        </div>
+    </div>
+    <br/>
+    <div class="row">
+        <div class="col-md-12">
+            <input type="submit" value="{{ out("testRename.html", "_('Rename Selected')", [], False) }}" class="btn btn-success" />
+            <a href="{{ out("testRename.html", "scRoot", [], False) }}/home/displayShow?show={{ out("testRename.html", "show.indexerid", [], False) }}" class="btn btn-danger">
+                {{ out("testRename.html", "_('Cancel Rename')", [], False) }}
+            </a>
+        </div>
+    </div>
+{% endblock %}

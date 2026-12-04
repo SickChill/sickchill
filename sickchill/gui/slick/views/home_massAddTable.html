@@ -1,0 +1,31 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxsLmhlbHBlci5oZWxwZXJzIGltcG9ydCBhbm9uX3VybFxuaW1wb3J0IHNpY2tjaGlsbFxuIiwgImRlZnMiOiBbXX0=
+%%#}
+{{ ensure("home_massAddTable.html") }}
+
+<table id="addRootDirTable" class="sickchillTable tablesorter">
+    <thead>
+    <tr>
+        <th class="col-checkbox"><input type="checkbox" id="checkAll" checked></th>
+        <th>{{ out("home_massAddTable.html", "_('Directory')", [], False) }}</th>
+        <th width="20%">{{ out("home_massAddTable.html", "_('Show Name (tvshow.nfo)')", [], False) }}
+        <th width="20%">{{ out("home_massAddTable.html", "_('Indexer')", [], False) }}</th>
+    </tr>
+    </thead>
+    <tbody>
+{% for curDir in py("home_massAddTable.html", "filter(lambda x: not x[\"added_already\"], dirList)") %}{{ push_frame() }}{{ loop_bind(loop, curDir=curDir) }}            {{ exec_py("home_massAddTable.html", "\nindexer = 0\nshow_id = curDir['dir']\nif curDir['existing_info'][0]:\n    show_id = show_id + '|' + str(curDir['existing_info'][0]) + '|' + str(curDir['existing_info'][1])\n    indexer = curDir['existing_info'][2]\n\n    if curDir['existing_info'][0]:\n        indexer = curDir['existing_info'][2]\n    elif settings.INDEXER_DEFAULT > 0:\n        indexer = settings.INDEXER_DEFAULT\n") }}
+            <tr>
+                <td class="col-checkbox"><input type="checkbox" id="{{ out("home_massAddTable.html", "show_id", [], False) }}" class="dirCheck" checked></td>
+                <td><label for="{{ out("home_massAddTable.html", "show_id", [], False) }}">{{ out("home_massAddTable.html", "curDir['display_dir']", [], False) }}</label></td>
+{% if py("home_massAddTable.html", "curDir['existing_info'][1] and indexer > 0") %}                    <td>
+                        <a href="{{ out("home_massAddTable.html", "anon_url(sickchill.indexer[indexer].show_url, curDir['existing_info'][0])", [], False) }}">{{ out("home_massAddTable.html", "curDir['existing_info'][1]", [], False) }}</a>
+                    </td>
+{% else %}                    <td>?</td>
+{% endif %}                <td class="text-center">
+                    <select name="indexer">
+{% for index, curIndexer in py("home_massAddTable.html", "sickchill.indexer") %}{{ push_frame() }}{{ loop_bind(loop, index=index, curIndexer=curIndexer) }}                            <option value="{{ out("home_massAddTable.html", "index", [], False) }}" {{ out("home_massAddTable.html", "selected(index == indexer)", [], False) }}>{{ out("home_massAddTable.html", "curIndexer.name", [], False) }}</option>
+{{ pop_frame() }}{% endfor %}                    </select>
+                </td>
+            </tr>
+{{ pop_frame() }}{% endfor %}    </tbody>
+</table>

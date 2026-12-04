@@ -9,7 +9,7 @@ from sickchill.views.routes import Route
 @Route("/manage/manageSearches(/?.*)", name="manage:searches")
 class ManageSearches(Manage):
     def index(self):
-        t = PageTemplate(rh=self, filename="manage_manageSearches.mako")
+        t = PageTemplate(rh=self, filename="manage_manageSearches.html")
 
         # TODO: Add fancy ajax table that shows progress of each thread in the UI
         # t.backlog_search_pi = settings.backlogSearchScheduler.action.getProgressIndicator()

@@ -1,0 +1,7 @@
+{% macro quality_pill(label, css_class, title="", quality=0) %}
+<span title="{{ title }}" data-quality="{{ quality }}" class="{{ css_class }}">{{ label }}</span>
+{% endmacro %}
+
+{% macro status_pill(label, css_class) %}
+<span class="status pill-{{ css_class }}">{{ label }}</span>
+{% endmacro %}

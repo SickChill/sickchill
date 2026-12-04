@@ -1,10 +1,9 @@
-from tornado.web import addslash
-
 import sickchill.start
 from sickchill import settings
 from sickchill.helper import config
 from sickchill.views.common import PageTemplate
 from sickchill.views.home import Home
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -12,7 +11,7 @@ from sickchill.views.routes import Route
 class PostProcess(Home):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="home_postprocess.mako")
+        t = PageTemplate(rh=self, filename="home_postprocess.html")
         return t.render(
             title=_("Post Processing"),
             header=_("Post Processing"),
