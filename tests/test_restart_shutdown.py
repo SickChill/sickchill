@@ -1,61 +1,80 @@
 from __future__ import annotations
 
+import socket
 import sys
+import time
 from unittest.mock import Mock, patch
+
+import pytest
 
 from sickchill import settings
 from sickchill.helper.event_queue import Events
 from sickchill.views.server_settings import SCWebServer
 
 
-def test_web_server_shutdown_stops_the_serving_ioloop():
-    server = SCWebServer.__new__(SCWebServer)
-    server.alive = True
-    http_server = Mock()
-    ioloop = Mock()
-    server.server = http_server
-    server.ioloop = ioloop
-
-    server.shutdown()
-
-    assert server.alive is False
-    ioloop.add_callback.assert_called_once_with(server._stop_serving)
-    ioloop.stop.assert_not_called()
-    http_server.stop.assert_not_called()
-
-    server._stop_serving()
-
-    http_server.stop.assert_called_once_with()
-    ioloop.stop.assert_called_once_with()
-    assert server.server is None
+def _wait_until_serving(server: SCWebServer) -> int:
+    deadline = time.time() + 5
+    while time.time() < deadline:
+        if server._serving and server.server is not None:
+            return server.server.port
+        if not server.is_alive() and not server.alive:
+            break
+        time.sleep(0.02)
+    raise AssertionError("web server did not start listening")
 
 
-@patch("sickchill.views.server_settings.IOLoop")
-@patch("sickchill.views.server_settings.logger")
-def test_run_honors_shutdown_requested_before_ioloop(_logger, ioloop_cls):
-    listener = Mock()
-    ioloop = Mock()
-    ioloop_cls.current.return_value = ioloop
+def test_shutdown_releases_the_listen_port():
+    server = SCWebServer({"host": "127.0.0.1", "port": 0, "enable_https": False})
+    server.start()
+    try:
+        port = _wait_until_serving(server)
+        probe = socket.create_connection(("127.0.0.1", port), timeout=2)
+        probe.close()
+    finally:
+        server.shutdown()
+        server.join(10)
 
-    server = SCWebServer.__new__(SCWebServer)
-    server.alive = True
-    server.enable_https = False
-    server.options = {"host": "127.0.0.1", "port": 8081}
-    server.app = Mock()
-    server.app.listen.return_value = listener
-    server.server = None
-    server.ioloop = None
+    assert server.is_alive() is False
+    rebound = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        rebound.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        rebound.bind(("127.0.0.1", port))
+    finally:
+        rebound.close()
 
+
+def test_run_honors_shutdown_requested_before_start():
+    server = SCWebServer({"host": "127.0.0.1", "port": 0, "enable_https": False})
     server.shutdown()
     server.run()
 
-    server.app.listen.assert_called_once()
-    listener.stop.assert_called_once_with()
-    ioloop.start.assert_not_called()
-    ioloop.stop.assert_called_once_with()
-    ioloop.close.assert_called_once_with(True)
-    assert server.server is None
     assert server.alive is False
+    assert server.server is None
+    assert server._serving is False
+
+
+def test_dual_stack_empty_host_listens():
+    probe = None
+    try:
+        probe = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+        probe.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        probe.bind(("::", 0))
+    except OSError:
+        pytest.skip("IPv6 is not available")
+    finally:
+        if probe is not None:
+            probe.close()
+
+    server = SCWebServer({"host": "", "port": 0, "enable_https": False})
+    server.start()
+    try:
+        port = _wait_until_serving(server)
+        client = socket.create_connection(("::1", port), timeout=2)
+        client.close()
+    finally:
+        server.shutdown()
+        server.join(10)
+    assert server.is_alive() is False
 
 
 def _restore_restart_settings(started, no_restart, fullname, args):
@@ -83,7 +102,6 @@ def test_restart_spawns_after_web_server_stops(halt, save_all, logger, remove_pi
         app = SickChill.__new__(SickChill)
         app.web_server = Mock()
         app.web_server.is_alive.return_value = False
-        app.flask_server = None
 
         app.shutdown(Events.SystemEvent.RESTART)
 
@@ -122,7 +140,6 @@ def test_restart_does_not_spawn_if_web_server_still_running(halt, save_all, logg
         app = SickChill.__new__(SickChill)
         app.web_server = Mock()
         app.web_server.is_alive.return_value = True
-        app.flask_server = None
 
         app.shutdown(Events.SystemEvent.RESTART)
 

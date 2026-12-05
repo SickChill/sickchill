@@ -1,0 +1,97 @@
+{% extends "layouts/main.html" %}
+
+{% block scripts %}{{ ensure("addShows_addExistingShow.html") }}
+<script src="{{ out("addShows_addExistingShow.html", "static_url('js/plotTooltip.js')", [], False) }}"></script>
+<script src="{{ out("addShows_addExistingShow.html", "static_url('js/blackwhite.js')", [], False) }}"></script>
+{% endblock %}
+{% block content %}{{ ensure("addShows_addExistingShow.html") }}
+<div class="col-md-12">
+    <div class="row">
+        <div class="col-md-12">
+            {% if py("addShows_addExistingShow.html", "not header is UNDEFINED") %}
+            <h1 class="header">{{ out("addShows_addExistingShow.html", "header", [], False) }}</h1>
+            {% else %}
+            <h1 class="title">{{ out("addShows_addExistingShow.html", "title", [], False) }}</h1>
+            {% endif %}
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <div id="config-components">
+                <ul>
+                    <li><a href="#core-component-group1">{{ out("addShows_addExistingShow.html", "_('Add Existing Show')", [], False) }}</a></li>
+                </ul>
+
+                <div id="core-component-group1" class="tab-pane active component-group">
+
+                    <form
+                        id="addShowForm"
+                        accept-charset="utf-8"
+                        action="{{ out("addShows_addExistingShow.html", "scRoot", [], False) }}/addShows/addExistingShows"
+                        method="post"
+                    >
+
+                        <div id="tabs">
+                            <ul>
+                                <li><a href="#tabs-1">{{ out("addShows_addExistingShow.html", "_('Manage Directories')", [], False) }}</a></li>
+                                <li><a href="#tabs-2">{{ out("addShows_addExistingShow.html", "_('Customize Options')", [], False) }}</a></li>
+                            </ul>
+                            <div id="tabs-1" class="existingtabs">
+                                {% include "inc_rootDirs.html" %}
+                            </div>
+                            <div id="tabs-2" class="existingtabs">
+                                {% include "inc_addShowOptions.html" %}
+                            </div>
+                        </div>
+                        <br>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <p>{{ out("addShows_addExistingShow.html", "_('SickChill can add existing shows, using the current options, by using locally stored NFO/XML metadata to eliminate user interaction. If you would rather have SickChill prompt you to customize each show, then use the checkbox below.')", [], False) }}</p>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <input
+                                    id="promptForSettings"
+                                    type="checkbox"
+                                    name="promptForSettings"
+                                >
+                                <label for="promptForSettings">{{ out("addShows_addExistingShow.html", "_('Prompt me to set settings for each show')", [], False) }}</label>
+                            </div>
+                        </div>
+                        <br>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <h5>{{ out("addShows_addExistingShow.html", "_(\"Displaying folders within these directories which aren't already added to SickChill\")", [], False) }}</h5>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <ul id="rootDirStaticList"></ul>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div id="tableDiv" class="horizontal-scroll"></div>
+                            </div>
+                        </div>
+                        <br>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <input
+                                    id="submitShowDirs"
+                                    type="button"
+                                    class="btn btn-primary"
+                                    value="{{ out("addShows_addExistingShow.html", "_('Submit')", [], False) }}"
+                                >
+                            </div>
+                        </div>
+
+                    </form>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

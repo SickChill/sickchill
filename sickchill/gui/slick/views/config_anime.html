@@ -1,0 +1,183 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxsLmhlbHBlci5maWx0ZXJzIGltcG9ydCBoaWRlXG5mcm9tIHNpY2tjaGlsbC5oZWxwZXIuaGVscGVycyBpbXBvcnQgYW5vbl91cmxcbiIsICJkZWZzIjogW119
+%%#}
+{% extends "layouts/config.html" %}
+
+{% block tabs %}{{ ensure("config_anime.html") }}
+<li><a href="#animedb-settings">{{ out("config_anime.html", "_('AnimeDB Settings')", [], False) }}</a></li>
+<li><a href="#anime-look-feel">{{ out("config_anime.html", "_('Look &amp; Feel')", [], False) }}</a></li>
+{% endblock %}
+
+{% block pages %}{{ ensure("config_anime.html") }}
+<form
+    id="configForm"
+    action="saveAnime"
+    method="post"
+>
+
+    <!-- /component-group //-->
+    <div id="animedb-settings" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <div class="component-group-desc">
+                    <span class="icon-notifiers-anime" title="AniDB"></span>
+                    <h3><a
+                            href="{{ out("config_anime.html", "anon_url('http://anidb.info')", [], False) }}"
+                            rel="noreferrer"
+                            target="_blank"
+                        >AniDB</a></h3>
+                    <p>{{ out("config_anime.html", "_('AniDB is non-profit database of anime information that is freely open to the public')", [], False) }}</p>
+                </div>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_anime.html", "_('Enable')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <input
+                                id="use_anidb"
+                                type="checkbox"
+                                class="enabler"
+                                name="use_anidb"
+                                {{ out("config_anime.html", "checked(settings.USE_ANIDB)", [], False) }}
+                            >
+                            <label for="use_anidb">{{ out("config_anime.html", "_('should SickChill use data from AniDB?')", [], False) }}</label>
+                        </div>
+                    </div>
+
+                    <div id="content_use_anidb" {{ out("config_anime.html", "hidden(settings.USE_ANIDB)", [], False) }}>
+
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                <label class="component-title" for="anidb_username">{{ out("config_anime.html", "_('AniDB Username')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="anidb_username"
+                                            type="text"
+                                            class="form-control input-sm input350 pull-left"
+                                            autocapitalize="off"
+                                            autocomplete="no"
+                                            name="anidb_username"
+                                            title="Username"
+                                            value="{{ out("config_anime.html", "settings.ANIDB_USERNAME", [], False) }}"
+                                        >
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <span class="component-desc">{{ out("config_anime.html", "_('username of your AniDB account')", [], False) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                <label class="component-title" for="anidb_password">{{ out("config_anime.html", "_('AniDB Password')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="anidb_password"
+                                            type="password"
+                                            class="form-control input-sm input350 pull-left"
+                                            autocapitalize="off"
+                                            autocomplete="no"
+                                            name="anidb_password"
+                                            title="Password"
+                                            value="{{ out("config_anime.html", "settings.ANIDB_PASSWORD", ["hide"], False) }}"
+                                        >
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <span class="component-desc">{{ out("config_anime.html", "_('password of your AniDB account')", [], False) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                <label class="component-title">{{ out("config_anime.html", "_('AniDB MyList')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 component-desc">
+                                <input
+                                    id="anidb_use_mylist"
+                                    type="checkbox"
+                                    name="anidb_use_mylist"
+                                    {{ out("config_anime.html", "checked(settings.ANIDB_USE_MYLIST)", [], False) }}
+                                >
+                                <label for="anidb_use_mylist">{{ out("config_anime.html", "_('do you want to add the PostProcessed episodes to the MyList?')", [], False) }}</label>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+        </div>
+    </div>
+
+    <!-- /component-group //-->
+    <div id="anime-look-feel" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <div class="component-group-desc">
+                    <span class="icon-notifiers-look" title="look"></span>
+                    <h3>{{ out("config_anime.html", "_('Look and Feel')", [], False) }}</h3>
+                    <p>{{ out("config_anime.html", "_('How should the anime functions show and behave.')", [], False) }}</p>
+                </div>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_anime.html", "_('Split show lists')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <input
+                                id="split_home"
+                                type="checkbox"
+                                class="enabler"
+                                name="split_home"
+                                {{ out("config_anime.html", "checked(settings.ANIME_SPLIT_HOME)", [], False) }}
+                                title="Split"
+                            >
+                            <label for="split_home">{{ out("config_anime.html", "_('separate anime and normal shows in groups')", [], False) }}</label>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+
+            <div id="content_split_home" {{ out("config_anime.html", "hidden(settings.ANIME_SPLIT_HOME)", [], False) }}>
+                <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                    <fieldset class="component-group-list">
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                <label class="component-title">{{ out("config_anime.html", "_('Split in tabs')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                <input
+                                    id="split_home_in_tabs"
+                                    type="checkbox"
+                                    name="split_home_in_tabs"
+                                    {{ out("config_anime.html", "checked(settings.ANIME_SPLIT_HOME_IN_TABS)", [], False) }}
+                                    title="Split in tabs"
+                                >
+                                <label for="split_home_in_tabs">{{ out("config_anime.html", "_('use tabs for when splitting show lists')", [], False) }}</label>
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</form>
+{% endblock %}

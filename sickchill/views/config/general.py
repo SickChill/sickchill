@@ -1,7 +1,5 @@
 import os
 
-from tornado.web import addslash
-
 import sickchill.start
 from sickchill import logger, settings
 from sickchill.common import Quality
@@ -10,6 +8,7 @@ from sickchill.init_helpers import setup_gettext
 from sickchill.providers.metadata.fanart_api import register_posted_fanart_client_key, update_fanart_client_key
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -17,7 +16,7 @@ from sickchill.views.routes import Route
 class ConfigGeneral(Config):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="config_general.mako")
+        t = PageTemplate(rh=self, filename="config_general.html")
 
         return t.render(
             title=_("Config - General"), header=_("General Configuration"), topmenu="config", submenu=self.ConfigMenu(), controller="config", action="index"

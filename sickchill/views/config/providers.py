@@ -1,8 +1,6 @@
 import json
 import os
 
-from tornado.web import addslash
-
 import sickchill.start
 from sickchill import logger, settings
 from sickchill.helper import config, ui
@@ -12,6 +10,7 @@ from sickchill.providers.newznab import NewznabProvider
 from sickchill.providers.rsstorrent import TorrentRssProvider
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -36,7 +35,7 @@ class ConfigProviders(Config):
             except Exception as error:
                 logger.debug("Could not fully load provider settings for Providers UI: %s", error)
 
-        t = PageTemplate(rh=self, filename="config_providers.mako")
+        t = PageTemplate(rh=self, filename="config_providers.html")
 
         return t.render(
             submenu=self.ConfigMenu(),

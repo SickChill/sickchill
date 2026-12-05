@@ -8,7 +8,6 @@ import threading
 
 import rarfile
 from configobj import ConfigObj
-from tornado.locale import load_gettext_translations
 
 import sickchill
 from sickchill import clients, db, logger, providers, settings, update_manager
@@ -28,7 +27,7 @@ from sickchill.helper.config import (
     peek_setting_str,
 )
 from sickchill.helper.network_timezones import sc_now
-from sickchill.init_helpers import locale_dir, setup_gettext
+from sickchill.init_helpers import setup_gettext
 from sickchill.notifiers import notifications_queue
 from sickchill.process import post_processing_queue
 from sickchill.providers.newznab import NewznabProvider
@@ -83,8 +82,6 @@ def initialize(console_logging: bool = True, debug: bool = False, dbdebug: bool 
         settings.GUI_LANG = check_setting_str(settings.CFG, "GUI", "language")
 
         setup_gettext(settings.GUI_LANG)
-
-        load_gettext_translations(locale_dir, "messages")
 
         settings.CACHE_DIR = os.path.normpath(os.path.join(settings.DATA_DIR, "cache"))
 

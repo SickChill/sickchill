@@ -1,10 +1,11 @@
-from tornado.web import addslash
+from markupsafe import Markup, escape
 
 import sickchill.start
 from sickchill import settings
 from sickchill.helper import config
 from sickchill.views.common import PageTemplate
 from sickchill.views.home import Home
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -12,7 +13,7 @@ from sickchill.views.routes import Route
 class PostProcess(Home):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="home_postprocess.mako")
+        t = PageTemplate(rh=self, filename="home_postprocess.html")
         return t.render(
             title=_("Post Processing"),
             header=_("Post Processing"),
@@ -73,6 +74,6 @@ class PostProcess(Home):
             return result or ""
 
         if result:
-            result = result.replace("\n", "<br>\n")
+            result = Markup("<br>\n").join(escape(line) for line in str(result).split("\n"))
 
         return self._genericMessage("Postprocessing results", result)

@@ -319,10 +319,7 @@ class Logger(object):
         self.loggers = [
             logging.getLogger("sickchill"),
             logging.getLogger("sickchill.movie"),
-            logging.getLogger("tornado.general"),
-            logging.getLogger("tornado.application"),
             logging.getLogger("subliminal"),
-            logging.getLogger("tornado.access"),
             logging.getLogger("imdbpy.parser.http.piculet"),
             logging.getLogger("imdbpy.parser.http.domparser"),
             logging.getLogger("sqlalchemy.engine"),
@@ -370,7 +367,7 @@ class Logger(object):
 
         # set minimum logging level allowed for loggers
         for logger in self.loggers:
-            if logger.name in ("subliminal", "tornado.access", "tornado.general", "imdbpy.parser.http.piculet", "imdbpy.parser.http.domparser"):
+            if logger.name in ("subliminal", "imdbpy.parser.http.piculet", "imdbpy.parser.http.domparser"):
                 logger.setLevel("CRITICAL")
             elif (logger.name.startswith("sqlalchemy") or logger.name.startswith("imdb")) and not self.database_logging:
                 logger.setLevel("WARNING")

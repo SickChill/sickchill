@@ -1,8 +1,6 @@
 import json
 import re
 
-from tornado.web import HTTPError
-
 import sickchill
 from sickchill import settings
 from sickchill.helper.helpers import make_indexer_session
@@ -10,6 +8,7 @@ from sickchill.providers.metadata.generic import GenericMetadata
 from sickchill.show.indexers.handler import ShowIndexer
 from sickchill.show.Show import Show
 from sickchill.views.home import Home
+from sickchill.views.http import HTTPError
 from sickchill.views.routes import Route
 
 

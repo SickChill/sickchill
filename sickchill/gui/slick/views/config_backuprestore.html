@@ -1,0 +1,96 @@
+{% extends "layouts/config.html" %}
+
+{% block tabs %}{{ ensure("config_backuprestore.html") }}
+<li><a href="#backup">{{ out("config_backuprestore.html", "_('Backup')", [], False) }}</a></li>
+<li><a href="#restore">{{ out("config_backuprestore.html", "_('Restore')", [], False) }}</a></li>
+{% endblock %}
+
+{% block pages %}{{ ensure("config_backuprestore.html") }}
+<form action="backuprestore" method="post">
+
+    <!-- /component-group1 //-->
+    <div id="backup" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <h3>{{ out("config_backuprestore.html", "_('Backup')", [], False) }}</h3>
+                <p><b>{{ out("config_backuprestore.html", "_('Backup your main database file and config.')", [], False) }}</b></p>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
+
+                    <div class="field-pair row">
+                        <div class="col-md-12">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    {{ out("config_backuprestore.html", "_('Select the folder you wish to save your backup file to')", [], False) }}:
+                                </div>
+                                <div class="col-md-12">
+                                    <input
+                                        id="backupDirectory"
+                                        type="text"
+                                        class="form-control input-sm input350"
+                                        autocapitalize="off"
+                                        name="backupDirectory"
+                                        title="Backup directory"
+                                    >
+                                    <input
+                                        id="backup-submit"
+                                        type="button"
+                                        class="btn btn-inline"
+                                        value="{{ out("config_backuprestore.html", "_('Backup')", [], False) }}"
+                                    >
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="backup-result" class="Backup"></div>
+                </fieldset>
+            </div>
+        </div>
+    </div>
+
+    <!-- /component-group2 //-->
+    <div id="restore" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <h3>{{ out("config_backuprestore.html", "_('Restore')", [], False) }}</h3>
+                <p><b>{{ out("config_backuprestore.html", "_('Restore your main database file and config.')", [], False) }}</b></p>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
+
+                    <div class="field-pair row">
+                        <div class="col-md-12">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    {{ out("config_backuprestore.html", "_('Select the backup file you wish to restore')", [], False) }}:
+                                </div>
+                                <div class="col-md-12">
+                                    <input
+                                        id="backupFile"
+                                        type="text"
+                                        class="form-control input-sm input350"
+                                        autocapitalize="off"
+                                        name="backupFile"
+                                        title="Backup directory"
+                                    >
+                                    <input
+                                        id="restore-submit"
+                                        type="button"
+                                        class="btn btn-inline"
+                                        value="{{ out("config_backuprestore.html", "_('Restore')", [], False) }}"
+                                    >
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="restore-result" class="Restore"></div>
+                </fieldset>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+<!-- Disable save button -->
+{% block saveButton %}{{ ensure("config_backuprestore.html") }}{% endblock %}

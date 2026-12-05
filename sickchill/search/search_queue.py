@@ -312,6 +312,52 @@ class ManualSearchQueueItem(generic_queue.QueueItem):
         self.finish()
 
 
+def _live_status(episode):
+    """Current episode status. The database wins when a later request already saved it."""
+    memory = getattr(episode, "status", None)
+    memory = memory if isinstance(memory, int) else None
+    show = getattr(episode, "show", None)
+    season = getattr(episode, "season", None)
+    number = getattr(episode, "episode", None)
+    indexer_id = getattr(show, "indexerid", None)
+    if indexer_id is None or season is None or number is None:
+        return memory
+    try:
+        from sickchill import db
+
+        rows = db.DBConnection().select(
+            "SELECT status FROM tv_episodes WHERE showid = ? AND season = ? AND episode = ?",
+            [indexer_id, int(season), int(number)],
+        )
+    except Exception:
+        return memory
+    if not rows:
+        return memory
+    try:
+        return int(rows[0]["status"])
+    except (TypeError, ValueError, KeyError, IndexError):
+        return memory
+
+
+def _backlog_blocked():
+    return tuple(common.Quality.ARCHIVED) + (common.UNAIRED, common.SKIPPED, common.IGNORED)
+
+
+def _failed_blocked():
+    return (common.UNAIRED, common.SKIPPED, common.IGNORED)
+
+
+def _still_allowed(episode, blocked) -> bool:
+    status = _live_status(episode)
+    if status is None:
+        return True
+    return status not in blocked
+
+
+def _result_still_allowed(result, blocked) -> bool:
+    return all(_still_allowed(episode, blocked) for episode in (getattr(result, "episodes", None) or []))
+
+
 class BacklogQueueItem(generic_queue.QueueItem):
     def __init__(self, show, segment):
         super().__init__("Backlog", BACKLOG_SEARCH)
@@ -324,13 +370,18 @@ class BacklogQueueItem(generic_queue.QueueItem):
     def run(self):
         super().run()
 
-        if not self.show.paused:
+        blocked = _backlog_blocked()
+        self.segment = [episode for episode in self.segment if _still_allowed(episode, blocked)]
+        if not self.show.paused and self.segment:
             try:
                 logger.info(f"Beginning backlog search for: [{self.show.name}]")
                 searchResult = search.search_providers(self.show, self.segment, False)
 
                 if searchResult:
                     for result in searchResult:
+                        if not _result_still_allowed(result, blocked):
+                            logger.info(f"Skipping {result.name}: episode status changed before the snatch")
+                            continue
                         # just use the first result for now
                         logger.info(f"Downloading {result.name} from {result.provider.name}")
                         search.snatch_episode(result)
@@ -393,6 +444,8 @@ class FailedQueueItem(generic_queue.QueueItem):
         super().run()
         self.started = True
 
+        blocked = _failed_blocked()
+        self.segment = [episode for episode in self.segment if _still_allowed(episode, blocked)]
         try:
             for epObj in self.segment:
                 History().mark_failed(epObj)
@@ -400,10 +453,13 @@ class FailedQueueItem(generic_queue.QueueItem):
 
             # If it is wanted, self.downCurQuality doesn't matter
             # if it isn't wanted, we need to make sure to not overwrite the existing ep that we reverted to!
-            search_result = search.search_providers(self.show, self.segment, True)
+            search_result = search.search_providers(self.show, self.segment, True) if self.segment else None
 
             if search_result:
                 for result in search_result:
+                    if not _result_still_allowed(result, blocked):
+                        logger.info(f"Skipping {result.name}: episode status changed before the snatch")
+                        continue
                     # Same per-result fallback as a manual search. Stop this result after one success.
                     candidates = [result] + [item for item in getattr(result, "alternatives", []) or [] if item is not result]
                     seen_urls = set()

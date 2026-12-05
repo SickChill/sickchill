@@ -12,7 +12,7 @@ class LoginHandler(BaseHandler):
         if self.get_current_user():
             self.redirect(next_ or "/" + settings.DEFAULT_PAGE + "/")
         else:
-            t = PageTemplate(rh=self, filename="login.mako")
+            t = PageTemplate(rh=self, filename="login.html")
             self.finish(t.render(title=_("Login"), header=_("Login"), topmenu="login", login_error=login_error))
 
     def post(self, next_=None):
