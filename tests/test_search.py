@@ -18,7 +18,7 @@ from sickchill.search.search import (
     search_providers,
     snatch_episode,
 )
-from sickchill.search.search_queue import DailySearchQueueItem, FailedQueueItem, ManualSearchQueueItem
+from sickchill.search.search_queue import BacklogQueueItem, DailySearchQueueItem, FailedQueueItem, ManualSearchQueueItem
 from sickchill.search.tvcache import TVCache
 from sickchill.tv import TVEpisode, TVShow
 from tests import conftest
@@ -711,6 +711,107 @@ class DailyReleaseSubmissionTests(unittest.TestCase):
             [call.args[0].url for call in snatched.call_args_list],
             ["http://indexer/dead", "http://indexer/good", "http://indexer/other"],
         )
+
+    def test_failed_search_does_not_retry_a_skipped_episode(self):
+        show = SimpleNamespace(indexerid=9_000_000_001, name="Show", paused=False)
+        episode = SimpleNamespace(pretty_name="Show S01E01", status=common.SKIPPED, season=1, episode=1, show=show)
+        item = FailedQueueItem(show, [episode])
+
+        with (
+            patch("sickchill.search.search_queue.History") as history,
+            patch("sickchill.db.DBConnection", side_effect=RuntimeError("no db")),
+            patch("sickchill.search.search_queue.search.search_providers") as providers,
+            patch("sickchill.search.search_queue.search.snatch_episode") as snatched,
+        ):
+            item.run()
+
+        history.return_value.mark_failed.assert_not_called()
+        providers.assert_not_called()
+        snatched.assert_not_called()
+
+    def test_failed_search_still_retries_an_archived_episode(self):
+        show = SimpleNamespace(indexerid=9_000_000_001, name="Show", paused=False)
+        episode = SimpleNamespace(pretty_name="Show S01E01", status=common.ARCHIVED, season=1, episode=1, show=show)
+        item = FailedQueueItem(show, [episode])
+
+        with (
+            patch("sickchill.search.search_queue.History") as history,
+            patch("sickchill.db.DBConnection", side_effect=RuntimeError("no db")),
+            patch("sickchill.search.search_queue.search.search_providers", return_value=None) as providers,
+        ):
+            item.run()
+
+        history.return_value.mark_failed.assert_called_once_with(episode)
+        providers.assert_called_once()
+
+    def test_failed_search_skips_a_snatch_after_the_status_changes(self):
+        show = SimpleNamespace(indexerid=9_000_000_001, name="Show", paused=False)
+        episode = SimpleNamespace(pretty_name="Show S01E01", status=common.WANTED, season=1, episode=1, show=show)
+        result = SimpleNamespace(
+            name="Show.S01E01",
+            url="http://indexer/good",
+            provider=SimpleNamespace(name="Indexer"),
+            episodes=[episode],
+            alternatives=[],
+        )
+        item = FailedQueueItem(show, [episode])
+
+        def search(*_args, **_kwargs):
+            episode.status = common.SKIPPED
+            return [result]
+
+        with (
+            patch("sickchill.search.search_queue.History") as history,
+            patch("sickchill.db.DBConnection", side_effect=RuntimeError("no db")),
+            patch("sickchill.search.search_queue.search.search_providers", side_effect=search),
+            patch("sickchill.search.search_queue.search.snatch_episode") as snatched,
+            patch("sickchill.search.search_queue.settings.CPU_PRESET", "HIGH"),
+            patch("sickchill.search.search_queue.time.sleep"),
+        ):
+            item.run()
+
+        history.return_value.mark_failed.assert_called_once_with(episode)
+        snatched.assert_not_called()
+
+    def test_backlog_search_uses_the_saved_status(self):
+        show = SimpleNamespace(indexerid=9_000_000_001, name="Show", paused=False)
+        episode = SimpleNamespace(status=common.WANTED, season=1, episode=1, show=show)
+        item = BacklogQueueItem(show, [episode])
+
+        class Connection(object):
+            def select(self, *_args, **_kwargs):
+                return [{"status": common.SKIPPED}]
+
+        with (
+            patch("sickchill.db.DBConnection", return_value=Connection()),
+            patch("sickchill.search.search_queue.search.search_providers") as providers,
+            patch("sickchill.search.search_queue.search.snatch_episode") as snatched,
+        ):
+            item.run()
+
+        providers.assert_not_called()
+        snatched.assert_not_called()
+
+    def test_backlog_search_skips_a_snatch_after_the_status_changes(self):
+        show = SimpleNamespace(indexerid=9_000_000_001, name="Show", paused=False)
+        episode = SimpleNamespace(status=common.WANTED, season=1, episode=1, show=show)
+        result = SimpleNamespace(name="Show.S01E01", provider=SimpleNamespace(name="Indexer"), episodes=[episode])
+        item = BacklogQueueItem(show, [episode])
+
+        def search(*_args, **_kwargs):
+            episode.status = common.IGNORED
+            return [result]
+
+        with (
+            patch("sickchill.db.DBConnection", side_effect=RuntimeError("no db")),
+            patch("sickchill.search.search_queue.search.search_providers", side_effect=search),
+            patch("sickchill.search.search_queue.search.snatch_episode") as snatched,
+            patch("sickchill.search.search_queue.settings.CPU_PRESET", "HIGH"),
+            patch("sickchill.search.search_queue.time.sleep"),
+        ):
+            item.run()
+
+        snatched.assert_not_called()
 
 
 class ResultRankingTests(unittest.TestCase):

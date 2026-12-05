@@ -18,7 +18,7 @@ class HomeChangeLog(Home):
             changes_url = "https://raw.githubusercontent.com/SickChill/sickchill/master/CHANGES.md"
             changes = _("Could not load changes from the repo. [Click here for CHANGES.md]") + f"({changes_url})"
 
-        t = PageTemplate(rh=self, filename="markdown.mako")
+        t = PageTemplate(rh=self, filename="markdown.html")
         data = markdown2.markdown(changes if changes else _("The was a problem connecting to github, please refresh and try again"), extras=["header-ids"])
 
         return t.render(

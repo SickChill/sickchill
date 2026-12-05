@@ -1,0 +1,149 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxsLmhlbHBlci5oZWxwZXJzIGltcG9ydCBhbm9uX3VybFxuZnJvbSB1cmxsaWIucGFyc2UgaW1wb3J0IHF1b3RlX3BsdXNcbiIsICJkZWZzIjogW119
+%%#}
+{% extends "layouts/main.html" %}
+
+{% block metas %}{{ ensure("trendingShows.html") }}
+<meta data-content="{{ out("trendingShows.html", "settings.SORT_ARTICLE", [], False) }}" data-var="settings.SORT_ARTICLE">
+<meta data-content="{{ out("trendingShows.html", "settings.GRAMMAR_ARTICLES", [], False) }}" data-var="settings.GRAMMAR_ARTICLES">
+{% endblock %}
+{% block scripts %}{{ ensure("trendingShows.html") }}
+<script src="{{ out("trendingShows.html", "static_url('js/trendingShows.js')", [], False) }}"></script>
+{% endblock %}
+{% block content %}{{ ensure("trendingShows.html") }}
+<div id="container">
+    {% if py("trendingShows.html", "not trending_shows") %}
+    <div class="trakt_show" style="width:100%; margin-top:20px; text-align:left; padding:1em;">
+        {% if py("trendingShows.html", "list_status and list_status.get(\"code\") not in (None, \"ok\")") %}
+        <div class="alert alert-warning">
+            {% if py("trendingShows.html", "list_status.get(\"title\")") %} <strong>{{ out("trendingShows.html", "list_status[\"title\"]", [], False) }}</strong>
+            {% endif %}{% if py("trendingShows.html", "list_status.get(\"message\")") %}
+            <p>{{ out("trendingShows.html", "list_status[\"message\"]", [], False) }}</p>
+            {% endif %}{% if py("trendingShows.html", "list_status.get(\"settings_url\") and list_status.get(\"settings_label\")") %}
+            <p>
+                <a class="btn btn-primary" href="{{ out("trendingShows.html", "list_status['settings_url']", [], False) }}">
+                    {{ out("trendingShows.html", "list_status[\"settings_label\"]", [], False) }}
+                </a>
+            </p>
+            {% endif %}
+        </div>
+        {% else %}
+        <p class="red-text">{{ out("trendingShows.html", "_('No shows returned for this list.')", [], False) }}</p>
+        {% endif %}
+    </div>
+    {% elif py("trendingShows.html", "discovery_source == \"trakt\"") %}{% for cur_show in py("trendingShows.html", "trending_shows") %}{{ push_frame() }}{{ loop_bind(loop, cur_show=cur_show) }} {{ exec_py("trendingShows.html", "\nshow = cur_show.get(\"show\") or cur_show\nids = show.get(\"ids\") or {}\ntitle = show.get(\"title\") or \"\"\nrating = show.get(\"rating\") or 0\nvotes = show.get(\"votes\") or 0\ntvdb_id = ids.get(\"tvdb\")\nslug = ids.get(\"slug\") or \"\"\nshow_url = \"http://www.trakt.tv/shows/%s\" % slug if slug else \"#\"\nimage_path = cur_show.get(\"image_path\") or \"\"\nindexer_id = cur_show.get(\"indexer_id\") or \"\"\nrating_pct = int(round(float(rating) * 10)) if rating else 0\n") }}
+    <div
+        class="trakt_show"
+        data-name="{{ out("trendingShows.html", "title", ["h"], False) }}"
+        data-rating="{{ out("trendingShows.html", "rating_pct", ["h"], False) }}"
+        data-source="trakt"
+        data-votes="{{ out("trendingShows.html", "votes", ["h"], False) }}"
+    >
+        <div class="traktContainer">
+            <div class="trakt-image">
+                <a
+                    class="trakt-image"
+                    href="{{ out("trendingShows.html", "anon_url(show_url)", [], False) }}"
+                    rel="noreferrer"
+                    target="_blank"
+                >
+                    <img
+                        class="trakt-image"
+                        alt=""
+                        data-src-cache="{{ out("trendingShows.html", "static_url('cache/' + image_path, include_version=True) if image_path else static_url('images/poster.png')", [], False) }}"
+                        data-src-indexer-id="{{ out("trendingShows.html", "indexer_id", ["h"], False) }}"
+                        height="273px"
+                        src=""
+                        width="186px"
+                    >
+                </a>
+            </div>
+
+            <div class="show-title">
+                {% if py("trendingShows.html", "title") %} {{ out("trendingShows.html", "title", ["h"], False) }}
+                {% else %} <span>&nbsp;</span>
+                {% endif %} </div>
+
+            <div class="clearfix">
+                {% if py("trendingShows.html", "rating") %}
+                <p>{{ out("trendingShows.html", "rating_pct", ["h"], False) }}% <span class="displayshow-icon-heart"></span></p>
+                {% endif %}{% if py("trendingShows.html", "votes") %} <i>{{ out("trendingShows.html", "votes", ["h"], False) }} {{ out("trendingShows.html", "_('votes')", [], False) }}</i>
+                {% endif %}
+                <div class="traktShowTitleIcons">
+                    {% if py("trendingShows.html", "cur_show.get(\"already_added\")") %} <span class="btn btn-xs disabled">{{ out("trendingShows.html", "_('In Library')", [], False) }}</span>
+                    {% elif py("trendingShows.html", "tvdb_id") %} <a class="btn btn-xs"
+                        href="{{ out("trendingShows.html", "scRoot", [], False) }}/addShows/addShowByID?indexer_id={{ out("trendingShows.html", "tvdb_id", [], False) }}&amp;show_name={{ out("trendingShows.html", "quote_plus(title)", [], False) }}">{{ out("trendingShows.html", "_('Add Show')", [], False) }}</a>
+                    {% if py("trendingShows.html", "black_list") %} <a class="btn btn-xs"
+                        href="{{ out("trendingShows.html", "scRoot", [], False) }}/addShows/addShowToBlacklist?indexer_id={{ out("trendingShows.html", "tvdb_id", [], False) }}">{{ out("trendingShows.html", "_('Remove Show')", [], False) }}</a>
+                    {% endif %}{% else %} <a class="btn btn-xs"
+                        href="{{ out("trendingShows.html", "scRoot", [], False) }}/addShows/newShow/?search_string={{ out("trendingShows.html", "quote_plus(title)", [], False) }}&amp;exact=1">{{ out("trendingShows.html", "_('Search / Add')", [], False) }}</a>
+                    {% endif %} </div>
+            </div>
+        </div>
+    </div>
+    {{ pop_frame() }}{% endfor %}{% else %}{% for cur_show in py("trendingShows.html", "trending_shows") %}{{ push_frame() }}{{ loop_bind(loop, cur_show=cur_show) }} {{ exec_py("trendingShows.html", "\ntitle = cur_show.get(\"title\") or \"\"\nrating = cur_show.get(\"rating\") or 0\nvotes = cur_show.get(\"votes\") or 0\nposter = cur_show.get(\"poster_url\") or \"\"\ndetail = cur_show.get(\"detail_url\") or \"#\"\nyear = cur_show.get(\"year\")\nairdate = cur_show.get(\"airdate\") or \"\"\ntmdb_id = cur_show.get(\"tmdb_id\")\ntvdb_id = cur_show.get(\"tvdb_id\")\nalready = cur_show.get(\"already_added\")\nsource = cur_show.get(\"source\") or \"\"\nlanguage = cur_show.get(\"language\") or \"\"\n# rating display: TMDB is 0–10; TVMaze average is 0–10\nrating_pct = int(round(float(rating) * 10)) if rating else 0\n") }}
+    <div
+        class="trakt_show"
+        data-airdate="{{ out("trendingShows.html", "airdate", ["h"], False) }}"
+        data-language="{{ out("trendingShows.html", "language", ["h"], False) }}"
+        data-name="{{ out("trendingShows.html", "title", ["h"], False) }}"
+        data-rating="{{ out("trendingShows.html", "rating_pct", ["h"], False) }}"
+        data-source="{{ out("trendingShows.html", "source", ["h"], False) }}"
+        data-tvdb-id="{{ out("trendingShows.html", "(tvdb_id or '')", ["h"], False) }}"
+        data-votes="{{ out("trendingShows.html", "votes", ["h"], False) }}"
+    >
+        <div class="traktContainer">
+            <div class="trakt-image">
+                <a
+                    class="trakt-image"
+                    href="{{ out("trendingShows.html", "anon_url(detail)", [], False) }}"
+                    rel="noreferrer"
+                    target="_blank"
+                >
+                    {% if py("trendingShows.html", "poster") %}
+                    <img
+                        class="trakt-image"
+                        alt=""
+                        height="273px"
+                        src="{{ out("trendingShows.html", "poster", [], False) }}"
+                        width="186px"
+                    >
+                    {% else %}
+                    <img
+                        class="trakt-image"
+                        alt=""
+                        height="273px"
+                        src="{{ out("trendingShows.html", "static_url('images/poster.png')", [], False) }}"
+                        width="186px"
+                    >
+                    {% endif %}
+                </a>
+            </div>
+
+            <div class="show-title {{ out("trendingShows.html", "('has-tvdb' if tvdb_id else 'no-tvdb') if source == 'tvmaze' else ''", [], False) }}">
+                {% if py("trendingShows.html", "title") %} {{ out("trendingShows.html", "title", ["h"], False) }}
+                {% if py("trendingShows.html", "year") %} ({{ out("trendingShows.html", "year", ["h"], False) }})
+                {% endif %}{% else %} <span>&nbsp;</span>
+                {% endif %}{% if py("trendingShows.html", "source == \"tvmaze\" and airdate") %} <br><small>{{ out("trendingShows.html", "_('Airdate')", [], False) }}: {{ out("trendingShows.html", "airdate", ["h"], False) }}</small>
+                {% endif %} </div>
+
+            <div class="clearfix">
+                {% if py("trendingShows.html", "rating") %}
+                <p>{{ out("trendingShows.html", "rating_pct", ["h"], False) }}% <span class="displayshow-icon-heart"></span></p>
+                {% endif %}{% if py("trendingShows.html", "votes") %} <i>{{ out("trendingShows.html", "votes", ["h"], False) }} {{ out("trendingShows.html", "_('votes')", [], False) }}</i>
+                {% endif %}
+                <div class="traktShowTitleIcons">
+                    {% if py("trendingShows.html", "already") %} <span class="btn btn-xs disabled">{{ out("trendingShows.html", "_('In Library')", [], False) }}</span>
+                    {% elif py("trendingShows.html", "source == \"tmdb\" and tmdb_id") %} <a class="btn btn-xs"
+                        href="{{ out("trendingShows.html", "scRoot", [], False) }}/addShows/addShowFromTMDB?tmdb_id={{ out("trendingShows.html", "tmdb_id", [], False) }}&amp;show_name={{ out("trendingShows.html", "quote_plus(title)", [], False) }}&amp;year={{ out("trendingShows.html", "year or ''", [], False) }}">{{ out("trendingShows.html", "_('Add Show')", [], False) }}</a>
+                    {% elif py("trendingShows.html", "tvdb_id") %} <a class="btn btn-xs"
+                        href="{{ out("trendingShows.html", "scRoot", [], False) }}/addShows/addShowByID?indexer_id={{ out("trendingShows.html", "tvdb_id", [], False) }}&amp;show_name={{ out("trendingShows.html", "quote_plus(title)", [], False) }}">{{ out("trendingShows.html", "_('Add Show')", [], False) }}</a>
+                    {% else %} <a class="btn btn-xs"
+                        href="{{ out("trendingShows.html", "scRoot", [], False) }}/addShows/newShow/?search_string={{ out("trendingShows.html", "quote_plus(title)", [], False) }}&amp;exact=1">{{ out("trendingShows.html", "_('Search / Add')", [], False) }}</a>
+                    {% endif %} </div>
+            </div>
+        </div>
+    </div>
+    {{ pop_frame() }}{% endfor %}{% endif %}
+</div>
+{% endblock %}

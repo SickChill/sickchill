@@ -23,6 +23,10 @@ def db_full_path(filename="sickchill.db", suffix=None):
     """
     if suffix:
         filename = "{0}.{1}".format(filename, suffix)
+    # An empty DATA_DIR joins to a relative path and sqlite creates the file in
+    # the working directory. That stray database then becomes the data dir.
+    if not settings.DATA_DIR:
+        raise RuntimeError("DATA_DIR is not set; refusing to open a database in the working directory")
     return os.path.join(settings.DATA_DIR, filename)
 
 

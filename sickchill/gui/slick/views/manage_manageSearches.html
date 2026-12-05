@@ -1,0 +1,121 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
+%%#}
+{% extends "layouts/main.html" %}
+
+{% block scripts %}{{ ensure("manage_manageSearches.html") }}
+<script src="{{ out("manage_manageSearches.html", "static_url('js/plotTooltip.js')", [], False) }}"></script>
+{% endblock %}
+{% block content %}{{ ensure("manage_manageSearches.html") }}
+<div class="row">
+    <div class="col-md-12">
+        <h1 class="header">{{ out("manage_manageSearches.html", "header", [], False) }}</h1>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <h3>{{ out("manage_manageSearches.html", "_('Backlog Search')", [], False) }}:</h3>
+        <a class="btn" href="{{ out("manage_manageSearches.html", "scRoot", [], False) }}/manage/manageSearches/forceBacklog"><i class="icon-exclamation-sign"></i> {{ out("manage_manageSearches.html", "_('Force')", [], False) }}</a>
+        <a class="btn" href="{{ out("manage_manageSearches.html", "scRoot", [], False) }}/manage/manageSearches/pauseBacklog?paused={{ out("manage_manageSearches.html", "('1', '0')[backlogPaused]", [], False) }}"><i class="icon-{{ out("manage_manageSearches.html", "('paused', 'play')[backlogPaused]", [], False) }}"></i> {{ out("manage_manageSearches.html", "('Pause', 'Unpause')[backlogPaused]", [], False) }}</a>
+        {{ out("manage_manageSearches.html", "((_('Not in progress'), _('In Progress'))[backlogRunning], _('Paused'))[backlogPaused]", [], False) }}
+    </div>
+</div>
+<br>
+<div class="row">
+    <div class="col-md-12">
+        <h3>{{ out("manage_manageSearches.html", "_('Daily Search')", [], False) }}:</h3>
+        <a class="btn" href="{{ out("manage_manageSearches.html", "scRoot", [], False) }}/manage/manageSearches/forceSearch"><i class="icon-exclamation-sign"></i> {{ out("manage_manageSearches.html", "_('Force')", [], False) }}</a>
+        {{ out("manage_manageSearches.html", "(_('Not in progress'), _('In Progress'))[dailySearchStatus]", [], False) }}
+    </div>
+</div>
+<br>
+<div class="row">
+    <div class="col-md-12">
+        <h3>{{ out("manage_manageSearches.html", "_('Find Propers Search')", [], False) }}:</h3>
+        <a class="btn {{ out("manage_manageSearches.html", "disabled(settings.DOWNLOAD_PROPERS)", [], False) }}" href="{{ out("manage_manageSearches.html", "scRoot", [], False) }}/manage/manageSearches/forceFindPropers"><i class="icon-exclamation-sign"></i> {{ out("manage_manageSearches.html", "_('Force')", [], False) }}</a>
+        {{ out("manage_manageSearches.html", "(_('Not in progress'), _('In Progress'))[findPropersStatus] if settings.DOWNLOAD_PROPERS else _('Propers search disabled')", [], False) }}
+    </div>
+</div>
+<br>
+<div class="row">
+    <div class="col-md-12">
+        <h3>{{ out("manage_manageSearches.html", "_('Subtitle Search')", [], False) }}:</h3>
+        <a class="btn {{ out("manage_manageSearches.html", "disabled(settings.USE_SUBTITLES)", [], False) }}" href="{{ out("manage_manageSearches.html", "scRoot", [], False) }}/manage/manageSearches/forceSubtitlesFinder"><i class="icon-exclamation-sign"></i> {{ out("manage_manageSearches.html", "_('Force')", [], False) }}</a>
+        {{ out("manage_manageSearches.html", "(_('Not in progress'), _('In Progress'))[subtitlesFinderStatus] if settings.USE_SUBTITLES else _('Subtitle search disabled')", [], False) }}
+    </div>
+</div>
+<br>
+<div class="row">
+    <div class="col-md-12">
+        <h3>{{ out("manage_manageSearches.html", "_('Auto Post Processor')", [], False) }}:</h3>
+        <a class="btn {{ out("manage_manageSearches.html", "disabled(settings.PROCESS_AUTOMATICALLY)", [], False) }}" href="{{ out("manage_manageSearches.html", "scRoot", [], False) }}/manage/manageSearches/forceAutoPostProcess">
+            <i class="icon-exclamation-sign"></i> {{ out("manage_manageSearches.html", "_('Force')", [], False) }}
+        </a>
+        {{ out("manage_manageSearches.html", "(_('Not in progress'), _('In Progress'))[autoPostProcessorStatus] if settings.PROCESS_AUTOMATICALLY else _('Auto Post Processor disabled')", [], False) }}
+    </div>
+</div>
+<br>
+{% if py("manage_manageSearches.html", "settings.DEVELOPER") %}
+<div class="row">
+    <div class="col-md-12">
+        <h3>{{ out("manage_manageSearches.html", "_('Show Updater')", [], False) }}:</h3>
+        <a class="btn" href="{{ out("manage_manageSearches.html", "scRoot", [], False) }}/manage/manageSearches/forceShowUpdater">
+            <i class="icon-exclamation-sign"></i> {{ out("manage_manageSearches.html", "_('Force')", [], False) }}
+        </a>
+        {{ out("manage_manageSearches.html", "(_('Not in progress'), _('In Progress'))[showUpdaterStatus]", [], False) }}
+        <span class="text-muted">({{ out("manage_manageSearches.html", "_('developer')", [], False) }})</span>
+    </div>
+</div>
+<br>
+{% endif %}
+<div class="row">
+    <div class="col-md-12">
+        <h3>{{ out("manage_manageSearches.html", "_('Search Queue')", [], False) }}:</h3>
+        {% if py("manage_manageSearches.html", "connectivityStatus == 'paused'") %}
+        <p class="text-warning">{{ out("manage_manageSearches.html", "_('Queue paused – no internet')", [], False) }}</p>
+        {% elif py("manage_manageSearches.html", "connectivityStatus == 'checking'") %}
+        <p>{{ out("manage_manageSearches.html", "_('Connectivity check in progress')", [], False) }}</p>
+        {% endif %}
+        <table>
+            <tr>
+                <td>{{ out("manage_manageSearches.html", "_('Backlog')", [], False) }}:</td>
+                <td><i>{{ out("manage_manageSearches.html", "queueLength['backlog']", [], False) }} {{ out("manage_manageSearches.html", "_('pending items')", [], False) }}</i></td>
+            </tr>
+            <tr>
+                <td>{{ out("manage_manageSearches.html", "_('Daily')", [], False) }}:</td>
+                <td><i>{{ out("manage_manageSearches.html", "queueLength['daily']", [], False) }} {{ out("manage_manageSearches.html", "_('pending items')", [], False) }}</i></td>
+            </tr>
+            <tr>
+                <td>{{ out("manage_manageSearches.html", "_('Manual')", [], False) }}:</td>
+                <td><i>{{ out("manage_manageSearches.html", "queueLength['manual']", [], False) }} {{ out("manage_manageSearches.html", "_('pending items')", [], False) }}</i></td>
+            </tr>
+            <tr>
+                <td>{{ out("manage_manageSearches.html", "_('Failed')", [], False) }}:</td>
+                <td><i>{{ out("manage_manageSearches.html", "queueLength['failed']", [], False) }} {{ out("manage_manageSearches.html", "_('pending items')", [], False) }}</i></td>
+            </tr>
+            {% if py("manage_manageSearches.html", "queueLength.get('connectivity')") %}
+            <tr>
+                <td>{{ out("manage_manageSearches.html", "_('Connectivity')", [], False) }}:</td>
+                <td><i>{{ out("manage_manageSearches.html", "queueLength['connectivity']", [], False) }} {{ out("manage_manageSearches.html", "_('pending items')", [], False) }}</i></td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+</div>
+<br>
+<div class="row">
+    <div class="col-md-12">
+        <h3>{{ out("manage_manageSearches.html", "_('Post Processing Queue')", [], False) }}:</h3>
+        <table>
+            <tr>
+                <td>{{ out("manage_manageSearches.html", "_('Auto')", [], False) }}:</td>
+                <td><i>{{ out("manage_manageSearches.html", "processing_queue['auto']", [], False) }} {{ out("manage_manageSearches.html", "_('pending items')", [], False) }}</i></td>
+            </tr>
+            <tr>
+                <td>{{ out("manage_manageSearches.html", "_('Manual')", [], False) }}:</td>
+                <td><i>{{ out("manage_manageSearches.html", "processing_queue['manual']", [], False) }} {{ out("manage_manageSearches.html", "_('pending items')", [], False) }}</i></td>
+            </tr>
+        </table>
+    </div>
+</div>
+{% endblock %}

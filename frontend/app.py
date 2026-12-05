@@ -1,45 +1,102 @@
 """
-This is the global flask application under which all web interfaces for sickchill media types run on
+Flask application for the SickChill web UI.
+
+``create_app`` builds the app for the test client and for ``SCWebServer``.
+Importing this module does not listen.
 """
 
-import threading
+import builtins
 from logging.config import dictConfig
 
-from flask import Flask
+from flask import Flask, g, jsonify, redirect, request
 
-from frontend.config import blueprint as config_blueprint
-from frontend.movies import blueprint as movies_blueprint
-from frontend.shows import blueprint as shows_blueprint
+from frontend.api import make_blueprint as make_api_blueprint
+from frontend.shows.views import make_blueprint as make_shows_blueprint
+from sickchill import settings
+from sickchill.helper import helpers
+from sickchill.services.ui.auth import request_is_allowed
 
 
-class FlaskServer(threading.Thread):
-    """Flask application class to set up the sickchill flask webserver interface"""
+def _translate(message: str) -> str:
+    fn = getattr(builtins, "_", None)
+    if callable(fn):
+        return fn(message)
+    return message
 
-    def __init__(self, host, port):
-        super().__init__(name="FLASK")
-        self.app = None
-        self.host = host
-        self.port = port
-        self.daemon = True
-        self.alive = True
 
-    def run(self):
-        """Run the flask server"""
-        self.app = Flask("SickFlask", template_folder="frontend/templates", static_folder="frontend/static", static_url_path="/static")
-        self.app.config.from_object(DevelopmentConfig)
+def _theme_name() -> str:
+    if settings.THEME_NAME in {"dark", "light"}:
+        return settings.THEME_NAME
+    return "dark"
 
-        self.app.register_blueprint(config_blueprint)
-        self.app.register_blueprint(shows_blueprint)
-        self.app.register_blueprint(movies_blueprint)
-        routes = "\n\t\t".join(f"{rule}" for rule in self.app.url_map.iter_rules())
-        self.app.logger.debug(f"{self.app.name} Route:\n\t\t{routes}")
 
-        self.app.run(host=self.host, port=self.port, use_reloader=False)
+def inject_ui() -> dict:
+    theme = _theme_name()
+    colors = {"dark": "#15528F", "light": "#333333"}
+    return {
+        "web_root": settings.WEB_ROOT or "",
+        "theme_name": theme,
+        "theme_color": colors[theme],
+        "current_user": bool(getattr(g, "current_user", False)),
+        "anon_redirect": helpers.anon_url,
+        "gui_lang": settings.GUI_LANG or "en",
+        "_": _translate,
+    }
 
-    def stop(self):
-        """Stop the flask server"""
-        self.alive = False
-        del self.app
+
+def _ui_path() -> str:
+    path = request.path or "/"
+    root = settings.WEB_ROOT or ""
+    if root and root != "/" and path.startswith(root):
+        path = path[len(root) :] or "/"
+    return path
+
+
+def require_user():
+    """Gate only the new ``/shows`` and ``/api/ui`` pages.
+
+    Legacy handlers apply their own login check. ``/api/<key>`` checks the
+    key in the path and must not be redirected to the login form.
+    """
+    path = _ui_path()
+    if path.startswith(("/static/", "/login")):
+        return None
+    if not (path == "/shows" or path.startswith(("/shows/", "/api/ui/")) or path == "/api/ui"):
+        return None
+    allowed = request_is_allowed(
+        cookie_value=request.cookies.get("sickchill_user"),
+        authorization=request.headers.get("Authorization"),
+        remote_ip=request.remote_addr,
+        cf_cookie=request.cookies.get("CF_Authorization"),
+        cf_assertion=request.headers.get("Cf-Access-Jwt-Assertion"),
+    )
+    g.current_user = allowed
+    if allowed:
+        return None
+    if path.startswith("/api/ui"):
+        return jsonify(error="unauthorized"), 401
+    return redirect((settings.WEB_ROOT or "") + "/login/")
+
+
+def _mount(blueprint, suffix: str):
+    root = settings.WEB_ROOT or ""
+    blueprint.url_prefix = f"{root}{suffix}"
+    return blueprint
+
+
+def create_app(config_object: type | None = None) -> Flask:
+    """Build the Flask app. Does not bind a port."""
+    app = Flask(__name__, template_folder="templates", static_folder="static", static_url_path="/static")
+    app.config.from_object(config_object or BaseConfig)
+    app.jinja_options = {**app.jinja_options, "autoescape": True}
+    app.context_processor(inject_ui)
+    app.before_request(require_user)
+    app.register_blueprint(_mount(make_shows_blueprint(), "/shows"))
+    app.register_blueprint(_mount(make_api_blueprint(), "/api/ui"))
+    from sickchill.views.dispatch import register
+
+    register(app)
+    return app
 
 
 class BaseConfig:
@@ -47,7 +104,7 @@ class BaseConfig:
     Base config class
     """
 
-    DEBUG = True
+    DEBUG = False
     TESTING = False
 
 

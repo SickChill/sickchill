@@ -156,7 +156,7 @@ class Home(WebRoot):
         self.from_edit = None
 
     def _genericMessage(self, subject=None, message=None):
-        t = PageTemplate(rh=self, filename="genericMessage.mako")
+        t = PageTemplate(rh=self, filename="genericMessage.html")
         return t.render(message=message, subject=subject, topmenu="home", title="")
 
     @staticmethod
@@ -199,7 +199,7 @@ class Home(WebRoot):
             return ""
 
     def index(self):
-        t = PageTemplate(rh=self, filename="home.mako")
+        t = PageTemplate(rh=self, filename="home.html")
         selected_root = self.get_body_argument("root", "")
         selected_root_dir = self._root_dir_from_selection(selected_root)
 
@@ -226,7 +226,7 @@ class Home(WebRoot):
         )
 
     def filter(self):
-        t = PageTemplate(rh=self, filename="home.mako")
+        t = PageTemplate(rh=self, filename="home.html")
 
         selected_root = self.get_body_argument("root", "")
         page = try_int(self.get_argument("p", default="0"))
@@ -836,7 +836,7 @@ class Home(WebRoot):
             for subject in backend_dirs:
                 root_dir[subject] = helpers.disk_usage_hr(subject)
 
-        t = PageTemplate(rh=self, filename="status.mako")
+        t = PageTemplate(rh=self, filename="status.html")
         return t.render(
             title=_("Status"),
             header=_("Status"),
@@ -862,7 +862,7 @@ class Home(WebRoot):
         if not Restart.restart(pid):
             return self.redirect("/" + settings.DEFAULT_PAGE + "/")
 
-        t = PageTemplate(rh=self, filename="restart.mako")
+        t = PageTemplate(rh=self, filename="restart.html")
 
         return t.render(
             title=_("Home"),
@@ -892,7 +892,7 @@ class Home(WebRoot):
                 # do a hard restart
                 settings.events.put(settings.events.SystemEvent.RESTART)
 
-                t = PageTemplate(rh=self, filename="restart.mako")
+                t = PageTemplate(rh=self, filename="restart.html")
                 return t.render(
                     title=_("Home"),
                     header=_("Restarting SickChill"),
@@ -953,7 +953,7 @@ class Home(WebRoot):
             "SELECT * FROM tv_episodes WHERE showid = ? AND season >= ? ORDER BY season DESC, episode DESC", [show_obj.indexerid, min_season]
         )
 
-        t = PageTemplate(rh=self, filename="displayShow.mako")
+        t = PageTemplate(rh=self, filename="displayShow.html")
         submenu = [{"title": _("Edit"), "path": f"home/editShow?show={show_obj.indexerid}", "icon": "fa fa-pencil"}]
 
         try:
@@ -1006,9 +1006,9 @@ class Home(WebRoot):
                     "icon": "fa fa-trash",
                 }
             )
-            submenu.append({"title": _("Re-scan files"), "path": f"home/refreshShow?show={show_obj.indexerid}&amp;force=1", "icon": "fa fa-refresh"})
+            submenu.append({"title": _("Re-scan files"), "path": f"home/refreshShow?show={show_obj.indexerid}&force=1", "icon": "fa fa-refresh"})
             # noinspection PyPep8
-            submenu.append({"title": _("Force Full Update"), "path": f"home/updateShow?show={show_obj.indexerid}&amp;force=1", "icon": "fa fa-exchange"})
+            submenu.append({"title": _("Force Full Update"), "path": f"home/updateShow?show={show_obj.indexerid}&force=1", "icon": "fa fa-exchange"})
             # noinspection PyPep8
             submenu.append(
                 {
@@ -1274,7 +1274,7 @@ class Home(WebRoot):
         )
 
         if not (location or any_qualities or best_qualities or season_folders):
-            t = PageTemplate(rh=self, filename="editShow.mako")
+            t = PageTemplate(rh=self, filename="editShow.html")
             groups = []
             whitelist = []
             blacklist = []
@@ -1974,7 +1974,7 @@ class Home(WebRoot):
             return self._genericMessage(_("Error"), _("Can't rename episodes when the show dir is missing."))
 
         show_obj.get_all_episodes(has_location=True)
-        t = PageTemplate(rh=self, filename="testRename.mako")
+        t = PageTemplate(rh=self, filename="testRename.html")
         submenu = [{"title": _("Edit"), "path": f"home/editShow?show={show_obj.indexerid}", "icon": "ui-icon ui-icon-pencil"}]
 
         return t.render(
@@ -2060,7 +2060,7 @@ class Home(WebRoot):
 
         # TODO: If no cache results do a search on indexers and post back to this method.
 
-        t = PageTemplate(rh=self, filename="manual_search_show_releases.mako")
+        t = PageTemplate(rh=self, filename="manual_search_show_releases.html")
         submenu = [{"title": _("Edit"), "path": f"home/editShow?show={show}", "icon": "fa fa-pencil"}]
         return t.render(
             submenu=submenu,

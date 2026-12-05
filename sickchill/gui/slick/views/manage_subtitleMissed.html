@@ -1,0 +1,88 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5nc1xuZnJvbSBzaWNrY2hpbGwuc2hvdyBpbXBvcnQgc3VidGl0bGVzXG4iLCAiZGVmcyI6IFtdfQ==
+%%#}
+{% extends "layouts/main.html" %}
+
+{% block content %}{{ ensure("manage_subtitleMissed.html") }}
+<div id="content960">
+    {% if py("manage_subtitleMissed.html", "not header is UNDEFINED") %}
+    <h1 class="header">{{ out("manage_subtitleMissed.html", "header", [], False) }}</h1>
+    {% else %}
+    <h1 class="title">{{ out("manage_subtitleMissed.html", "title", [], False) }}</h1>
+    {% endif %}{% if py("manage_subtitleMissed.html", "whichSubs") %} {{ exec_py("manage_subtitleMissed.html", "subsLanguage = subtitles.name_from_code(whichSubs) if not whichSubs == 'all' else 'All' ") }}
+    {% endif %}{% if py("manage_subtitleMissed.html", "not whichSubs or (whichSubs and not ep_counts)") %}{% if py("manage_subtitleMissed.html", "whichSubs") %}
+    <h2>{{ out("manage_subtitleMissed.html", "_('All of your episodes have {subsLanguage} subtitles.').format(subsLanguage=subsLanguage)", [], False) }}</h2>
+    <br>
+    {% endif %}
+    <form action="{{ out("manage_subtitleMissed.html", "scRoot", [], False) }}/manage/subtitleMissed" method="get">
+        {% if py("manage_subtitleMissed.html", "settings.SUBTITLES_MULTI") %} {{ out("manage_subtitleMissed.html", "_('Manage episodes without')", [], False) }}
+        <select class="form-control form-control-inline input-sm" name="whichSubs">
+            <option value="all">{{ out("manage_subtitleMissed.html", "_('All')", [], False) }}</option>
+            {% for sub_code in py("manage_subtitleMissed.html", "subtitles.wanted_languages()") %}{{ push_frame() }}{{ loop_bind(loop, sub_code=sub_code) }}
+            <option value="{{ out("manage_subtitleMissed.html", "sub_code", [], False) }}">{{ out("manage_subtitleMissed.html", "subtitles.name_from_code(sub_code)", [], False) }}</option>
+            {{ pop_frame() }}{% endfor %}{% else %} {{ out("manage_subtitleMissed.html", "_('Manage episodes without')", [], False) }}
+            <select class="form-control form-control-inline input-sm" name="whichSubs">
+                {% if py("manage_subtitleMissed.html", "not subtitles.wanted_languages()") %}
+                <option value="all">{{ out("manage_subtitleMissed.html", "_('All')", [], False) }}</option>
+                {% else %}{% for index, sub_code in py("manage_subtitleMissed.html", "enumerate(subtitles.wanted_languages())") %}{{ push_frame() }}{{ loop_bind(loop, index=index, sub_code=sub_code) }}{% if py("manage_subtitleMissed.html", "index == 0") %}
+                <option value="und">{{ out("manage_subtitleMissed.html", "subtitles.name_from_code(sub_code)", [], False) }}</option>
+                {% endif %}{{ pop_frame() }}{% endfor %}{% endif %}{% endif %}
+            </select>
+            <input
+                type="submit"
+                class="btn"
+                value="{{ out("manage_subtitleMissed.html", "_('Manage')", [], False) }}"
+            >
+        </form>
+
+            {% else %}
+            <input
+                id="selectSubLang"
+                type="hidden"
+                name="selectSubLang"
+                value="{{ out("manage_subtitleMissed.html", "whichSubs", [], False) }}"
+            >
+            <form action="{{ out("manage_subtitleMissed.html", "scRoot", [], False) }}/manage/downloadSubtitleMissed" method="post">
+                {% if py("manage_subtitleMissed.html", "settings.SUBTITLES_MULTI") %}
+                <h2>{{ out("manage_subtitleMissed.html", "_('Episodes without {subsLanguage} subtitles.').format(subsLanguage=subsLanguage)", [], False) }}</h2>
+                {% else %}{% for index, sub_code in py("manage_subtitleMissed.html", "enumerate(subtitles.wanted_languages())") %}{{ push_frame() }}{{ loop_bind(loop, index=index, sub_code=sub_code) }}{% if py("manage_subtitleMissed.html", "index == 0") %}
+                <h2>{{ out("manage_subtitleMissed.html", "_('Episodes without {subtitleLanguage} (undefined) subtitles.').format(subtitleLanguage=subtitles.name_from_code(sub_code))", [], False) }}</h2>
+                {% endif %}{{ pop_frame() }}{% endfor %}{% endif %} <br>
+                {{ out("manage_subtitleMissed.html", "_('Download missed subtitles for selected episodes')", [], False) }}
+                <input
+                    type="submit"
+                    class="btn btn-inline"
+                    value="Go"
+                >
+                <div>
+                    <button type="button" class="btn btn-xs selectAllShows">{{ out("manage_subtitleMissed.html", "_('Select all')", [], False) }}</button>
+                    <button type="button" class="btn btn-xs deselectAllShows">{{ out("manage_subtitleMissed.html", "_('Clear all')", [], False) }}</button>
+                </div>
+                <br>
+                <table class="sickchillTable manageTable">
+                    {% for cur_indexer_id in py("manage_subtitleMissed.html", "sorted_show_ids") %}{{ push_frame() }}{{ loop_bind(loop, cur_indexer_id=cur_indexer_id) }}
+                    <tr id="{{ out("manage_subtitleMissed.html", "cur_indexer_id", [], False) }}">
+                        <th style="width: 1%;">
+                            <input
+                                id="allCheck-{{ out("manage_subtitleMissed.html", "cur_indexer_id", [], False) }}"
+                                type="checkbox"
+                                class="allCheck"
+                                checked="checked"
+                                name="{{ out("manage_subtitleMissed.html", "cur_indexer_id", [], False) }}-all"
+                            >
+                        </th>
+                        <th style="text-align: left;" colspan="3">
+                            <a class="whitelink" href="{{ out("manage_subtitleMissed.html", "scRoot", [], False) }}/home/displayShow?show={{ out("manage_subtitleMissed.html", "cur_indexer_id", [], False) }}">{{ out("manage_subtitleMissed.html", "show_names[cur_indexer_id]", [], False) }}</a> ({{ out("manage_subtitleMissed.html", "ep_counts[cur_indexer_id]", [], False) }})
+                            <input
+                                id="{{ out("manage_subtitleMissed.html", "cur_indexer_id", [], False) }}"
+                                type="button"
+                                class="pull-right get_more_eps btn"
+                                value="Expand"
+                            >
+                        </th>
+                    </tr>
+                    {{ pop_frame() }}{% endfor %}
+                </table>
+            </form>
+            {% endif %} </div>
+            {% endblock %}

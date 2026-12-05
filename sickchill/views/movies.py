@@ -10,11 +10,11 @@ logger = logging.getLogger("sickchill.movie")
 
 class MoviesHandler(WebRoot):
     def _genericMessage(self, subject=None, message=None):
-        t = PageTemplate(rh=self, filename="genericMessage.mako")
+        t = PageTemplate(rh=self, filename="genericMessage.html")
         return t.render(message=message, subject=subject, topmenu="movies", title="")
 
     def index(self):
-        t = PageTemplate(rh=self, filename="movies/index.mako")
+        t = PageTemplate(rh=self, filename="movies/index.html")
         return t.render(
             title=_("Movies"),
             header=_("Movie List"),
@@ -32,7 +32,7 @@ class MoviesHandler(WebRoot):
         search_results = []
         if query:
             search_results = settings.movie_list.search_tmdb(query=query, year=year, language=language, adult=adult)
-        t = PageTemplate(rh=self, filename="movies/search.mako")
+        t = PageTemplate(rh=self, filename="movies/search.html")
         return t.render(
             title=_("Movies"),
             header=_("Movie Search"),
@@ -69,7 +69,7 @@ class MoviesHandler(WebRoot):
 
             settings.movie_list.delete(pk)
 
-        t = PageTemplate(rh=self, filename="movies/remove.mako")
+        t = PageTemplate(rh=self, filename="movies/remove.html")
         return t.render(
             title=_("Movies"),
             header=_("Movie Remove"),
@@ -84,7 +84,7 @@ class MoviesHandler(WebRoot):
         if not movie:
             return self._genericMessage(_("Error"), _("Movie not found"))
 
-        t = PageTemplate(rh=self, filename="movies/details.mako")
+        t = PageTemplate(rh=self, filename="movies/details.html")
         return t.render(
             title=_("Movies"),
             header=_("Movie Remove"),

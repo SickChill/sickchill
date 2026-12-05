@@ -1,0 +1,41 @@
+{% extends "layouts/main.html" %}
+
+{% block css %}{{ ensure("movies/index.html") }}
+{% endblock %}
+{% block scripts %}{{ ensure("movies/index.html") }}
+{% endblock %}
+{% block content %}{{ ensure("movies/index.html") }}
+<div id="movie-list">
+    {% for movie in py("movies/index.html", "movies") %}{{ push_frame() }}{{ loop_bind(loop, movie=movie) }}
+    <div class="poster-container col-md-3">
+        <div class="movie-container">
+            <div class="movie-image">
+                <a href="{{ out("movies/index.html", "reverse_url('movies-details', 'details', movie.slug)", [], False) }}">
+                    <img
+                        class="movie-image"
+                        alt=""
+                        data-src="{{ out("movies/index.html", "movie.imdb_data['base']['image']['url']", [], False) }}"
+                        src="{{ out("movies/index.html", "static_url('images/poster.png')", [], False) }}"
+                    >
+                </a>
+            </div>
+
+            <div class="movie-information">
+                <div class="movie-title">
+                    {{ out("movies/index.html", "movie.name", [], False) }}
+                </div>
+
+                <div class="movie-date">
+                    {{ out("movies/index.html", "movie.date", [], False) }}
+                </div>
+
+                <div class="movie-details">
+                    <table class="movie-details">
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {{ pop_frame() }}{% endfor %}
+</div>
+{% endblock %}

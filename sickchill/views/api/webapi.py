@@ -10,8 +10,6 @@ import urllib.parse
 from pathlib import Path
 from typing import ClassVar
 
-from tornado.web import RequestHandler
-
 import sickchill
 from sickchill import db, logger, settings
 from sickchill.common import (
@@ -44,6 +42,7 @@ from sickchill.show.Show import Show
 from sickchill.system.Restart import Restart
 from sickchill.system.Shutdown import Shutdown
 from sickchill.update_manager import UpdateManager
+from sickchill.views.http import BaseHandler
 
 indexer_ids = ["indexerid", "tvdbid"]
 
@@ -67,7 +66,7 @@ result_type_map = {
 
 
 # noinspection PyAbstractClass
-class ApiHandler(RequestHandler):
+class ApiHandler(BaseHandler):
     """api class that returns json results"""
 
     version = 5  # use an int since float-point is unpredictable
@@ -255,7 +254,7 @@ class ApiCall(ApiHandler):
 
     # noinspection PyMissingConstructor
     def __init__(self, args, kwargs):
-        # Not a Tornado RequestHandler instance path — do not call RequestHandler.__init__.
+        # Command objects are not HTTP handlers. Do not call BaseHandler.__init__.
         self.rh = None
         self.indexer = 1
         self._missing = []

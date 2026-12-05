@@ -1,11 +1,10 @@
 import json
 import os
 
-from tornado.web import addslash
-
 from sickchill import logger
 from sickchill.init_helpers import get_current_version, get_git_revision
 from sickchill.views.common import PageTemplate
+from sickchill.views.http import addslash
 from sickchill.views.index import WebRoot
 from sickchill.views.routes import Route
 
@@ -43,7 +42,7 @@ class Config(WebRoot):
 
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="config.mako")
+        t = PageTemplate(rh=self, filename="config.html")
         try:
             import getpass
 

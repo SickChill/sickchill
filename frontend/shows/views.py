@@ -1,21 +1,29 @@
-from flask import Blueprint, render_template
+"""Shows blueprint."""
 
-from sickchill import logger, settings
+from flask import Blueprint, abort, render_template
 
-blueprint = Blueprint("shows", __name__, template_folder="templates", static_folder="static", url_prefix="/shows")
-
-# from sickchill.tv import TVEpisode, TVShow
-
-
-@blueprint.route("/")
-def shows():
-    logger.info("Loading shows page")
-    logger.debug(f"Shows: {settings.show_list}")
-    return render_template("shows.html", shows=settings.show_list)
+from sickchill import logger
+from sickchill.services.ui.episodes import show_detail
+from sickchill.services.ui.shows import list_shows
 
 
-@blueprint.route("/show/")
-def show():
-    logger.info("Loading show details page")
-    logger.debug(f"Shows: {settings.show_list}")
-    return render_template("show.html", show=None)
+def make_blueprint() -> Blueprint:
+    blueprint = Blueprint("shows", __name__, template_folder="templates", url_prefix="/shows")
+
+    @blueprint.route("/")
+    def shows():
+        rows = list_shows()
+        logger.info(f"Loading shows page ({len(rows)} shows)")
+        return render_template("shows.html", shows=rows)
+
+    @blueprint.route("/<int:indexerid>/")
+    def show_page(indexerid: int):
+        detail = show_detail(indexerid)
+        if detail is None:
+            abort(404)
+        return render_template("show_detail.html", show=detail)
+
+    return blueprint
+
+
+blueprint = make_blueprint()

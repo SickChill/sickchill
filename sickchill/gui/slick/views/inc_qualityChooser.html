@@ -1,0 +1,69 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxsLmNvbW1vbiBpbXBvcnQgUXVhbGl0eSwgcXVhbGl0eVByZXNldHMsIHF1YWxpdHlQcmVzZXRTdHJpbmdzXG4iLCAiZGVmcyI6IFtdfQ==
+%%#}
+{{ ensure("inc_qualityChooser.html") }}
+
+{{ exec_py("inc_qualityChooser.html", "\nif show is not UNDEFINED:\n    __quality = int(show.quality)\nelse:\n    __quality = int(settings.QUALITY_DEFAULT)\n\nanyQualities, bestQualities = Quality.splitQuality(__quality)\noverall_quality = Quality.combineQualities(anyQualities, bestQualities)\n") }}
+
+<div class="row">
+    <div class="col-md-12">
+        <select
+            id="qualityPreset"
+            class="form-control input-sm input100"
+            name="quality_preset"
+            title="qualityPreset"
+        >
+            <option value="0">Custom</option>
+            {% for curPreset in py("inc_qualityChooser.html", "qualityPresets") %}{{ push_frame() }}{{ loop_bind(loop, curPreset=curPreset) }}
+            <option
+                value="{{ out("inc_qualityChooser.html", "curPreset", [], False) }}"
+                {{ out("inc_qualityChooser.html", "selected(curPreset == overall_quality)", [], False) }}
+                style="{{ out("inc_qualityChooser.html", "('', 'padding-left: 15px;')[qualityPresetStrings[curPreset].endswith('0p')]", [], False) }}"
+            >{{ out("inc_qualityChooser.html", "qualityPresetStrings[curPreset]", [], False) }}</option>
+            {{ pop_frame() }}{% endfor %}
+        </select>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div id="customQualityWrapper">
+            <div id="customQuality" style="padding-left: 0;">
+                {{ out("inc_qualityChooser.html", "_('<p><b><u>Preferred</u></b> qualities will replace those in <b><u>allowed</u></b>, even if they are lower.</p>')", [], True) }}
+
+                <div style="padding-right: 40px; text-align: left; float: left;">
+                    <h5>{{ out("inc_qualityChooser.html", "_('Allowed')", [], False) }}</h5>
+                    {{ exec_py("inc_qualityChooser.html", "anyQualityList = [x for x in Quality.qualityStrings if x > Quality.NONE] ") }}
+                    <select
+                        id="anyQualities"
+                        class="form-control form-control-inline input-sm"
+                        multiple="multiple"
+                        name="anyQualities"
+                        size="{{ out("inc_qualityChooser.html", "len(anyQualityList)", [], False) }}"
+                        title="anyQualities"
+                    >
+                        {% for curQuality in py("inc_qualityChooser.html", "sorted(anyQualityList)") %}{{ push_frame() }}{{ loop_bind(loop, curQuality=curQuality) }}
+                        <option value="{{ out("inc_qualityChooser.html", "curQuality", [], False) }}" {{ out("inc_qualityChooser.html", "selected(curQuality in anyQualities)", [], False) }}>{{ out("inc_qualityChooser.html", "Quality.qualityStrings[curQuality]", [], False) }}</option>
+                        {{ pop_frame() }}{% endfor %}
+                    </select>
+                </div>
+
+                <div style="text-align: left; float: left;">
+                    <h5>{{ out("inc_qualityChooser.html", "_('Preferred')", [], False) }}</h5>
+                    {{ exec_py("inc_qualityChooser.html", "bestQualityList = [x for x in Quality.qualityStrings if Quality.SDTV <= x < Quality.UNKNOWN] ") }}
+                    <select
+                        id="bestQualities"
+                        class="form-control form-control-inline input-sm"
+                        multiple="multiple"
+                        name="bestQualities"
+                        size="{{ out("inc_qualityChooser.html", "len(bestQualityList)", [], False) }}"
+                        title="bestQualities"
+                    >
+                        {% for curQuality in py("inc_qualityChooser.html", "sorted(bestQualityList)") %}{{ push_frame() }}{{ loop_bind(loop, curQuality=curQuality) }}
+                        <option value="{{ out("inc_qualityChooser.html", "curQuality", [], False) }}" {{ out("inc_qualityChooser.html", "selected(curQuality in bestQualities)", [], False) }}>{{ out("inc_qualityChooser.html", "Quality.qualityStrings[curQuality]", [], False) }}</option>
+                        {{ pop_frame() }}{% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

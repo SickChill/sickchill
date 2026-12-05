@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros/pills.html" import status_pill %}
+{% block title %}{{ show.name }}{% endblock %}
+{% block content %}
+    <h1>{{ show.name }}</h1>
+    <p>{{ show.network }} {{ show.status }}</p>
+    <table>
+        <thead>
+            <tr>
+                <th>Season</th>
+                <th>Episode</th>
+                <th>Title</th>
+                <th>Airdate</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for episode in show.episodes %}
+                <tr>
+                    <td>{{ episode.season }}</td>
+                    <td>{{ episode.episode }}</td>
+                    <td>{{ episode.title }}</td>
+                    <td>{{ episode.airdate }}</td>
+                    <td>{{ status_pill(episode.status_name, episode.status_css) }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}

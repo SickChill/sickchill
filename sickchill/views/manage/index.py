@@ -60,7 +60,7 @@ class Manage(Home, WebRoot):
         """
         Render the mass update landing page.
         """
-        t = PageTemplate(rh=self, filename="manage.mako")
+        t = PageTemplate(rh=self, filename="manage.html")
         return t.render(
             title=_("Mass Update"),
             header=_("Mass Update"),
@@ -116,7 +116,7 @@ class Manage(Home, WebRoot):
         else:
             status_list = []
 
-        t = PageTemplate(rh=self, filename="manage_episodeStatuses.mako")
+        t = PageTemplate(rh=self, filename="manage_episodeStatuses.html")
 
         # if we have no status then this is as far as we need to go
         if not status_list:
@@ -267,7 +267,7 @@ class Manage(Home, WebRoot):
         the selection form only.
         """
         which_subs = self.get_query_argument("whichSubs", None)
-        t = PageTemplate(rh=self, filename="manage_subtitleMissed.mako")
+        t = PageTemplate(rh=self, filename="manage_subtitleMissed.html")
 
         if not which_subs:
             return t.render(
@@ -389,7 +389,7 @@ class Manage(Home, WebRoot):
         Render the backlog overview page.
         """
 
-        t = PageTemplate(rh=self, filename="manage_backlogOverview.mako")
+        t = PageTemplate(rh=self, filename="manage_backlogOverview.html")
 
         show_counts = {}
         show_categories = {}
@@ -486,7 +486,7 @@ class Manage(Home, WebRoot):
         Determines shared field values across selected shows so the form can
         display common settings or leave mixed settings unset.
         """
-        t = PageTemplate(rh=self, filename="manage_massEdit.mako")
+        t = PageTemplate(rh=self, filename="manage_massEdit.html")
 
         edit = self.get_body_arguments("edit")
 
@@ -856,7 +856,7 @@ class Manage(Home, WebRoot):
 
         failed_results, dead_results = _failed_download_rows(failed_db_con, limit)
 
-        t = PageTemplate(rh=self, filename="manage_failedDownloads.mako")
+        t = PageTemplate(rh=self, filename="manage_failedDownloads.html")
 
         return t.render(
             limit=limit,

@@ -1,0 +1,61 @@
+{{ ensure("inc_rootDirs.html") }}{{ exec_py("inc_rootDirs.html", "\nfrom sickchill import settings\n\nif settings.ROOT_DIRS:\n    backend_pieces = settings.ROOT_DIRS.split('|')\n    backend_default = 'rd-' + backend_pieces[0]\n    backend_dirs = backend_pieces[1:]\nelse:\n    backend_default = ''\n    backend_dirs = []\n") }}
+
+<div class="row">
+    <div class="col-md-12">
+        <span id="sampleRootDir"></span>
+
+        <input
+            id="whichDefaultRootDir"
+            type="hidden"
+            value="{{ out("inc_rootDirs.html", "backend_default", [], False) }}"
+        >
+        <div class="rootdir-selectbox">
+            <select
+                id="rootDirs"
+                name="rootDir"
+                size="6"
+                title="Root directory"
+            >
+                {% for cur_dir in py("inc_rootDirs.html", "backend_dirs") %}{{ push_frame() }}{{ loop_bind(loop, cur_dir=cur_dir) }}
+                <option value="{{ out("inc_rootDirs.html", "cur_dir", [], False) }}">{{ out("inc_rootDirs.html", "cur_dir", [], False) }}</option>
+                {{ pop_frame() }}{% endfor %}
+            </select>
+        </div>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div id="rootDirsControls" class="rootdir-controls">
+            <input
+                id="addRootDir"
+                type="button"
+                class="btn"
+                value="{{ out("inc_rootDirs.html", "_('New')", [], False) }}"
+            >
+            <input
+                id="editRootDir"
+                type="button"
+                class="btn"
+                value="{{ out("inc_rootDirs.html", "_('Edit')", [], False) }}"
+            >
+            <input
+                id="deleteRootDir"
+                type="button"
+                class="btn"
+                value="{{ out("inc_rootDirs.html", "_('Delete')", [], False) }}"
+            >
+            <input
+                id="defaultRootDir"
+                type="button"
+                class="btn"
+                value="{{ out("inc_rootDirs.html", "_('Set as default')", [], False) }} *"
+            >
+        </div>
+        <input
+            id="rootDirText"
+            type="text"
+            style="display: none"
+            autocapitalize="off"
+        >
+    </div>
+</div>

@@ -1,0 +1,60 @@
+{% extends "layouts/main.html" %}
+
+{% block metas %}{{ ensure("restart.html") }}
+<meta data-content="{{ out("restart.html", "sc_default_page", [], False) }}" data-var="scDefaultPage">
+{% endblock %}
+
+{% block css %}{{ ensure("restart.html") }}
+<style>
+        .upgrade-notification {
+            display: none;
+        }
+</style>
+{% endblock %}
+
+{% block content %}{{ ensure("restart.html") }}
+<div class="row">
+    <div class="col-md-12">
+        <h2>{{ out("restart.html", "_('Performing Restart')", [], False) }}</h2>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="messages">
+            <div id="shut_down_message">
+                {{ out("restart.html", "_('Waiting for SickChill to shut down')", [], False) }}:
+                <span id="shut_down_loading" class="loading-spinner16"></span>
+                <span
+                    id="shut_down_success"
+                    class="displayshow-icon-enable"
+                    style="display: none;"
+                ></span>
+            </div>
+
+            <div id="restart_message" style="display: none;">
+                {{ out("restart.html", "_('Waiting for SickChill to start again')", [], False) }}:
+                <span id="restart_loading" class="loading-spinner16"></span>
+                <span
+                    id="restart_success"
+                    class="displayshow-icon-enable"
+                    style="display: none;"
+                ></span>
+                <span
+                    id="restart_failure"
+                    class="displayshow-icon-disable"
+                    style="display: none;"
+                ></span>
+            </div>
+
+            <div id="refresh_message" style="display: none;">
+                {{ out("restart.html", "_('Loading the default page')", [], False) }}:
+                <span id="refresh_loading" class="loading-spinner16"></span>
+            </div>
+
+            <div id="restart_fail_message" style="display: none;">
+                {{ out("restart.html", "_('Error: The restart has timed out, perhaps something prevented SickChill from starting again?')", [], False) }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

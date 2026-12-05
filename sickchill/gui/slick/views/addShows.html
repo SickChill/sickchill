@@ -1,0 +1,120 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbC5jbGllbnRzLnRyYWt0X2FwaSBpbXBvcnQgdHJha3RfY3JlZGVudGlhbHNfY29uZmlndXJlZFxuIiwgImRlZnMiOiBbXX0=
+%%#}
+{% extends "layouts/main.html" %}
+
+{% block content %}{{ ensure("addShows.html") }}
+<div id="addShowPortal">
+    <div class="row">
+        <div class="col-md-12">
+            {% if py("addShows.html", "not header is UNDEFINED") %}
+            <h1 class="header">{{ out("addShows.html", "header", [], False) }}</h1>
+            {% else %}
+            <h1 class="title">{{ out("addShows.html", "title", [], False) }}</h1>
+            {% endif %}
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <a
+                id="btnNewShow"
+                class="btn btn-large"
+                href="{{ out("addShows.html", "static_url('addShows/newShow/', include_version=False)", [], False) }}"
+            >
+                <div class="button">
+                    <div class="add-list-icon-addnewshow"></div>
+                </div>
+                <div class="buttontext">
+                    <h3>{{ out("addShows.html", "_('Add New Show')", [], False) }}</h3>
+                    <p>{{ out("addShows.html", "_('For shows that you haven\\'t downloaded yet, this option finds a show on theTVDB.com, creates a directory for its episodes, and adds it to SickChill.')", [], False) }}</p>
+                </div>
+            </a>
+        </div>
+    </div>
+    <br>
+    <div class="row">
+        <div class="col-md-12">
+            <a
+                id="btnNewShow"
+                class="btn btn-large"
+                href="{{ out("addShows.html", "static_url('addShows/trendingShows/?tmdbList=trending', include_version=False)", [], False) }}"
+            >
+                <div class="button">
+                    <div class="add-list-icon-tmdb-tvmaze" title="TMDB / TVMaze">
+                        <img
+                            class="add-list-logo add-list-logo-tmdb"
+                            alt="TMDB"
+                            src="{{ out("addShows.html", "static_url('images/tmdb_logo.svg')", [], False) }}"
+                        >
+                        <img
+                            class="add-list-logo add-list-logo-tvmaze"
+                            alt="TVMaze"
+                            src="{{ out("addShows.html", "static_url('images/tvmaze_icon.png')", [], False) }}"
+                        >
+                    </div>
+                </div>
+                <div class="buttontext">
+                    <h3>{{ out("addShows.html", "_('Add From TMDB Lists')", [], False) }}</h3>
+                    <p>{{ out("addShows.html", "_('TMDB trending, popular, top rated, and on-the-air shows, or')", [], False) }}<br>{{ out("addShows.html", "_('TVMaze upcoming series premieres, then add them via TheTVDB when an id is known.')", [], False) }}</p>
+                </div>
+            </a>
+        </div>
+    </div>
+    <br>
+    {% if py("addShows.html", "trakt_credentials_configured()") %}
+    <div class="row">
+        <div class="col-md-12">
+            <a
+                id="btnNewShow"
+                class="btn btn-large"
+                href="{{ out("addShows.html", "static_url('addShows/trendingShows/?traktList=anticipated', include_version=False)", [], False) }}"
+            >
+                <div class="button">
+                    <div class="add-list-icon-addtrakt"></div>
+                </div>
+                <div class="buttontext">
+                    <h3>{{ out("addShows.html", "_('Add From Trakt Lists')", [], False) }}</h3>
+                    <p>{{ out("addShows.html", "_('For shows that you haven\\'t downloaded yet, this option lets you choose a show from one of the Trakt lists to add to SickChill.')", [], False) }}</p>
+                </div>
+            </a>
+        </div>
+    </div>
+    <br>
+    {% endif %}
+    <div class="row">
+        <div class="col-md-12">
+            <a
+                id="btnNewShow"
+                class="btn btn-large"
+                href="{{ out("addShows.html", "static_url('addShows/popularShows/', include_version=False)", [], False) }}"
+            >
+                <div class="button">
+                    <div class="add-list-icon-addimdb"></div>
+                </div>
+                <div class="buttontext">
+                    <h3>{{ out("addShows.html", "_('Add From IMDB\\'s Popular Shows')", [], False) }}</h3>
+                    <p>{{ out("addShows.html", "_('View IMDB\\'s list of the most popular shows. This feature uses IMDB\\'s MOVIEMeter algorithm to identify popular TV Series.')", [], False) }}</p>
+                </div>
+            </a>
+        </div>
+    </div>
+    <br>
+    <div class="row">
+        <div class="col-md-12">
+            <a
+                id="btnExistingShow"
+                class="btn btn-large"
+                href="{{ out("addShows.html", "static_url('addShows/existingShows/', include_version=False)", [], False) }}"
+            >
+                <div class="button">
+                    <div class="add-list-icon-addexistingshow"></div>
+                </div>
+                <div class="buttontext">
+                    <h3>{{ out("addShows.html", "_('Add Existing Shows')", [], False) }}</h3>
+                    <p>{{ out("addShows.html", "_('Use this option to add shows that already have a folder created on your hard drive. SickChill will scan your existing metadata/episodes and add the show accordingly.')", [], False) }}</p>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

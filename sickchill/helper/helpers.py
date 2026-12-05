@@ -33,7 +33,6 @@ from cachecontrol import CacheControl
 from cryptography.hazmat.primitives import serialization
 from guessit import guessit
 from text_unidecode import unidecode
-from tornado._locale_data import LOCALE_NAMES
 from urllib3 import disable_warnings
 
 import sickchill
@@ -41,6 +40,7 @@ from sickchill import adba, db, logger, settings
 from sickchill.common import Quality
 from sickchill.helper import SUBTITLE_EXTENSIONS, episode_num, pretty_file_size
 from sickchill.helper.common import USER_AGENT, is_media_file, remove_extension, replace_extension
+from sickchill.helper.locale_names import LOCALE_NAMES
 from sickchill.show.Show import Show
 from sickchill.show.tagger.episode import EpisodeTags
 

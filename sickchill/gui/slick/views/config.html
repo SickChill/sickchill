@@ -1,0 +1,287 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHVybGxpYi5wYXJzZSBpbXBvcnQgcXVvdGVcblxuZnJvbSBzaWNrY2hpbGwgaW1wb3J0IHNldHRpbmdzXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgZGJcbmZyb20gc2lja2NoaWxsLmhlbHBlci5oZWxwZXJzIGltcG9ydCBhbm9uX3VybFxuaW1wb3J0IHN5c1xuaW1wb3J0IHBsYXRmb3JtXG4iLCAiZGVmcyI6IFtdfQ==
+%%#}
+{% extends "layouts/main.html" %}
+
+{% block content %}{{ ensure("config.html") }}
+<div class="row">
+    <div class="col-md-12">
+        {% if py("config.html", "not header is UNDEFINED") %}
+        <h1 class="header">{{ out("config.html", "header", [], False) }}</h1>
+        {% else %}
+        <h1 class="title">{{ out("config.html", "title", [], False) }}</h1>
+        {% endif %}
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-sickchill"></i>&nbsp;&nbsp;SickChill Info:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                <div class="row">
+                    <div class="col-md-12">
+                        {{ out("config.html", "_('Install')", [], False) }}:
+                        <a href="{{ out("config.html", "anon_url('https://pypi.org/project/sickchill/')", [], False) }}">
+                            pip
+                        </a>
+                    </div>
+                </div>
+                {% if py("config.html", "sc_version") %}
+                <div class="row">
+                    <div class="col-md-12">
+                        Version:
+                        <a
+                            href="{{ out("config.html", "anon_url('https://github.com/SickChill/SickChill/releases/tag/%s' % sc_version)", [], False) }}"
+                            rel="noreferrer"
+                            target="_blank"
+                        >
+                            {{ out("config.html", "sc_version", [], False) }}
+                        </a>
+                    </div>
+                </div>
+                {% endif %}{% if py("config.html", "sc_branch or sc_revision") %}
+                <div class="row">
+                    <div class="col-md-12">
+                        {{ out("config.html", "_('Revision')", [], False) }}:
+                        {% if py("config.html", "sc_branch and sc_branch != 'HEAD'") %} <a
+                            href="{{ out("config.html", "anon_url('https://github.com/SickChill/sickchill/tree/%s' % quote(sc_branch, safe=''))", [], False) }}"
+                            rel="noreferrer"
+                            target="_blank"
+                        >{{ out("config.html", "sc_branch", [], False) }}</a>@
+                        {% elif py("config.html", "sc_branch") %} {{ out("config.html", "sc_branch", [], False) }}@
+                        {% endif %}{% if py("config.html", "sc_revision") %} {{ out("config.html", "sc_revision[:12]", [], False) }}
+                        {% endif %} </div>
+                </div>
+                {% endif %}
+                <div class="row">
+                    <div class="col-md-12">
+                        Database Version: {{ out("config.html", "'{}.{}'.format(*db.DBConnection().version)", [], False) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-python"></i>&nbsp;&nbsp;{{ out("config.html", "_('Python Version')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "sys.version[:120]", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-ssl"></i>&nbsp;&nbsp;{{ out("config.html", "_('SSL Version')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "ssl_version", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-os"></i>&nbsp;&nbsp;{{ out("config.html", "_('OS')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "platform.platform()", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-locale"></i>&nbsp;&nbsp;{{ out("config.html", "_('Locale')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "'.'.join([str(loc) for loc in sc_locale])", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="config-group-divider"></div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-user"></i>&nbsp;&nbsp;{{ out("config.html", "_('User')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "sc_user", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-dir"></i>&nbsp;&nbsp;{{ out("config.html", "_('Program Folder')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "settings.PROG_DIR", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-config"></i>&nbsp;&nbsp;{{ out("config.html", "_('Config File')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "settings.CONFIG_FILE", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-db"></i>&nbsp;&nbsp;{{ out("config.html", "_('Database Files')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {% for file_name in py("config.html", "db.db_cons") %}{{ push_frame() }}{{ loop_bind(loop, file_name=file_name) }}
+                <div class="row">
+                    <div class="col-md-12">
+                        {{ out("config.html", "db.db_full_path(file_name)", [], False) }}
+                    </div>
+                </div>
+                {{ pop_frame() }}{% endfor %}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-cache"></i>&nbsp;&nbsp;{{ out("config.html", "_('Cache Folder')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "settings.CACHE_DIR", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-log"></i>&nbsp;&nbsp;{{ out("config.html", "_('Log Folder')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "settings.LOG_DIR", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-python"></i>&nbsp;&nbsp;{{ out("config.html", "_('Executable')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "sys.executable", [], False) }}
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-arguments"></i>&nbsp;&nbsp;{{ out("config.html", "_('Main Script')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "settings.MY_FULLNAME", [], False) }}
+            </div>
+        </div>
+        <br>
+        {% if py("config.html", "settings.MY_ARGS") %}
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-arguments"></i>&nbsp;&nbsp;{{ out("config.html", "_('Arguments')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "\" \".join(settings.MY_ARGS)", [], False) }}
+            </div>
+        </div>
+        <br>
+        {% endif %}{% if py("config.html", "settings.WEB_ROOT") %}
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-folder"></i>&nbsp;&nbsp;{{ out("config.html", "_('Web Root')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                {{ out("config.html", "settings.WEB_ROOT", [], False) }}
+            </div>
+        </div>
+        <br>
+        {% endif %}
+        <div class="config-group-divider"></div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-web"></i>&nbsp;&nbsp;{{ out("config.html", "_('Website')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                <a
+                    href="{{ out("config.html", "anon_url('https://sickchill.github.io/')", [], False) }}"
+                    rel="noreferrer"
+                    target="_blank"
+                >
+                    https://sickchill.github.io/
+                </a>
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-wiki"></i>&nbsp;&nbsp;{{ out("config.html", "_('Wiki')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                <a
+                    href="{{ out("config.html", "anon_url('https://github.com/SickChill/SickChill/wiki')", [], False) }}"
+                    rel="noreferrer"
+                    target="_blank"
+                >
+                    https://github.com/SickChill/SickChill/wiki
+                </a>
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="icon16-config-github"></i>&nbsp;&nbsp;{{ out("config.html", "_('Source')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                <a
+                    href="{{ out("config.html", "anon_url('https://github.com/SickChill/SickChill/')", [], False) }}"
+                    rel="noreferrer"
+                    target="_blank"
+                >
+                    https://github.com/SickChill/SickChill/
+                </a>
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="fa fa-fw fa-discord" style="color: #6B8ADB"></i>{{ out("config.html", "_('Discord')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                <a href="https://discord.gg/U8WPBdf" rel="noreferrer">
+                    https://discord.gg/U8WPBdf
+                </a>
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="fa fa-fw fa-slack" style="color: #3A0B36"></i>{{ out("config.html", "_('Slack')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                <a href="https://sickchill.slack.com" rel="noreferrer">
+                    Workspace
+                </a>
+                <a href="https://join.slack.com/t/sickchill/shared_invite/zt-60hql14k-u7eJ3Dbl91Cb2LZgtqKpUw" rel="noreferrer">
+                    (Invite)
+                </a>
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+                <i class="fa fa-fw fa-telegram" style="color: #38789A"></i>{{ out("config.html", "_('Telegram')", [], False) }}:
+            </div>
+            <div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+                <a href="https://t.me/sickchill" rel="noreferrer">
+                    https://t.me/sickchill
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

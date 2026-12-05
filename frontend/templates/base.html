@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="{{ gui_lang }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="{{ theme_color }}">
+    <meta data-var="scRoot" data-content="{{ web_root }}">
+    <title>{% block title %}SickChill{% endblock %}</title>
+    {% block metas %}{% endblock %}
+    {% block head %}{% endblock %}
+</head>
+<body data-frontend="flask" data-theme="{{ theme_name }}">
+    <nav>
+        <a href="{{ web_root }}/shows/">Shows</a>
+    </nav>
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

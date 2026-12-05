@@ -12,12 +12,7 @@
   "homepage": "https://github.com/SickChill/SickChill#readme",
   "scripts": {
     "test": "xo --verbose && ava --verbose",
-    "security": "snyk test",
-    "build": "webpack --mode=production --node-env=production",
-    "build:dev": "webpack --mode=development",
-    "build:prod": "webpack --mode=production --node-env=production",
-    "watch": "webpack --watch",
-    "serve": "webpack serve"
+    "security": "snyk test"
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",

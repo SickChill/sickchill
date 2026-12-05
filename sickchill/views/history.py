@@ -57,7 +57,7 @@ class History(WebRoot):
                 history["actions"].append(action)
                 history["actions"].sort(key=lambda x: x["time"], reverse=True)
 
-        t = PageTemplate(rh=self, filename="history.mako")
+        t = PageTemplate(rh=self, filename="history.html")
         submenu = [
             {"title": _("Remove Selected"), "path": "history/removeHistory", "icon": "fa fa-eraser", "class": "removehistory", "confirm": False},
             {"title": _("Clear History"), "path": "history/clearHistory", "icon": "fa fa-trash", "class": "clearhistory", "confirm": True},

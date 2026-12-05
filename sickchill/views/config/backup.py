@@ -1,12 +1,11 @@
 import os
 
-from tornado.web import addslash
-
 import sickchill.update_manager
 from sickchill import logger, settings
 from sickchill.helper import helpers
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -14,7 +13,7 @@ from sickchill.views.routes import Route
 class ConfigBackupRestore(Config):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="config_backuprestore.mako")
+        t = PageTemplate(rh=self, filename="config_backuprestore.html")
 
         return t.render(
             submenu=self.ConfigMenu(),
