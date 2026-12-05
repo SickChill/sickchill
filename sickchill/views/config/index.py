@@ -57,13 +57,6 @@ class Config(WebRoot):
         except Exception:
             sc_locale = "Unknown", "Unknown"
 
-        try:
-            import ssl
-
-            ssl_version = ssl.OPENSSL_VERSION
-        except Exception:
-            ssl_version = "Unknown"
-
         sc_branch, sc_revision = get_git_revision()
         return t.render(
             submenu=self.ConfigMenu(),
@@ -72,7 +65,6 @@ class Config(WebRoot):
             topmenu="config",
             sc_user=sc_user,
             sc_locale=sc_locale,
-            ssl_version=ssl_version,
             sc_version=get_current_version(),
             sc_branch=sc_branch,
             sc_revision=sc_revision,

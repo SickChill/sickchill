@@ -62,6 +62,32 @@ class ProcessEpisodeQuietTests(unittest.TestCase):
         self.assertEqual(result, "HTML")
         handler._genericMessage.assert_called_once()
 
+    @patch("sickchill.views.manage.post_processing.settings")
+    def test_results_page_hides_script_success_marker(self, mock_settings):
+        queued = "Manual post processing task for /downloads/show was added to the queue\nProcessing succeeded\n"
+        mock_settings.postProcessorTaskScheduler.action.add_item.return_value = queued
+        handler = self._handler(form={"proc_dir": "/downloads/show"})
+        handler.processEpisode()
+        message = handler._genericMessage.call_args.args[1]
+        self.assertIn("was added to the queue", str(message))
+        self.assertNotIn("Processing succeeded", str(message))
+        self.assertNotIn("<span", str(message))
+        self.assertIn(
+            "Processing succeeded for /downloads/show/episode.mkv", str(handler._visible_result("Processing succeeded for /downloads/show/episode.mkv\n"))
+        )
+
+    @patch("sickchill.views.manage.post_processing.settings")
+    def test_quiet_keeps_script_success_marker(self, mock_settings):
+        queued = "Manual post processing task for /downloads/show was added to the queue\nProcessing succeeded\n"
+        legacy = "Manual post processing task for /downloads/show was added to the queue\n<br\\><span class='hidden'>Processing succeeded</span>"
+        mock_settings.postProcessorTaskScheduler.action.add_item.return_value = queued
+        handler = self._handler(query={"dir": "/downloads/show", "quiet": "1"})
+        self.assertEqual(handler.processEpisode(), queued)
+        visible = handler._visible_result(legacy)
+        self.assertNotIn("Processing succeeded", str(visible))
+        self.assertNotIn("<span", str(visible))
+        self.assertIn("was added to the queue", str(visible))
+
     def test_missing_dir_redirects(self):
         handler = self._handler()
         self.assertEqual(handler.processEpisode(), "REDIRECT")

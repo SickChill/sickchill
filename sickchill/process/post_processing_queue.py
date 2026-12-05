@@ -9,6 +9,8 @@ from sickchill.process.processTV import log_helper, process_dir
 
 MANUAL_POST_PROCESS = 120
 AUTO_POST_PROCESS = 100
+# nzbToMedia treats this line as success. The results page does not show it.
+SCRIPT_SUCCESS_LINE = "Processing succeeded"
 
 # TODO: Add html to the server status page showing processing tasks in the queue
 # TODO: Add html to the management section to pause/unpause the processing queue
@@ -136,7 +138,7 @@ class ProcessingQueue(generic_queue.GenericQueue):
 
             item.set_params(directory, filename, method, force, is_priority, delete, failed, mode)
             message = log_helper("A task for {info} was already in the processing queue, updating the settings for that task".format(**replacements))
-            return message + r"<br\><span class='hidden'>Processing succeeded</span>"
+            return f"{message}{SCRIPT_SUCCESS_LINE}\n"
         else:
             item = PostProcessorTask(directory, filename, method, force, is_priority, delete, failed, mode)
             if no_queue:
@@ -147,7 +149,7 @@ class ProcessingQueue(generic_queue.GenericQueue):
             else:
                 super().add_item(item)
                 message = log_helper("{mode} post processing task for {info} was added to the queue".format(**replacements))
-                return message + r"<br\><span class='hidden'>Processing succeeded</span>"
+                return f"{message}{SCRIPT_SUCCESS_LINE}\n"
 
 
 class PostProcessorTask(generic_queue.QueueItem):

@@ -58,7 +58,7 @@ from sickchill.helper.exceptions import (
 )
 from sickchill.helper.network_timezones import sc_now, sc_today
 from sickchill.process import postProcessor
-from sickchill.process.name_parser.parser import InvalidNameException, InvalidShowException, NameParser
+from sickchill.process.name_parser.parser import InvalidNameException, InvalidShowException, NameParser, name_parser_cache
 from sickchill.show import subtitles
 from sickchill.show.blackandwhitelist import BlackAndWhiteList
 from sickchill.show.indexers.imdb_api import Imdb, ImdbFacade, imdb_country_fields
@@ -197,7 +197,11 @@ class TVShow(object):
 
     @anime.setter
     def anime(self, value: int) -> None:
+        previous = self._anime
         self.__refresh_if_changed("anime", value)
+        # Searches parse without a show object, so the mode is not always in the cache key.
+        if previous != self._anime:
+            name_parser_cache.drop_show(self.indexer, self.indexerid)
 
     @property
     def is_sports(self) -> bool:
