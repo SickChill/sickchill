@@ -272,6 +272,50 @@ def test_sql_generation_failure_restores_the_episode(monkeypatch):
     assert queued == []
 
 
+def test_status_update_persists_the_sql_statement(monkeypatch):
+    from sickchill.services.ui.episodes import set_episode_status
+
+    episode = _episode(1, 3, SKIPPED)
+    sql = "UPDATE tv_episodes SET status = ?"
+    parameters = [WANTED]
+    episode.get_sql = lambda: [sql, parameters]
+    show = _show({1: {3: episode}})
+    recorded = []
+    monkeypatch.setattr(settings, "show_list", [show])
+    monkeypatch.setattr(settings, "USE_TRAKT", False)
+    monkeypatch.setattr(settings, "searchQueueScheduler", SimpleNamespace(action=SimpleNamespace(add_item=lambda _item: None)))
+
+    def mass_action(statements):
+        recorded.append(statements)
+
+    monkeypatch.setattr("sickchill.db.DBConnection", lambda: SimpleNamespace(mass_action=mass_action))
+    detail = set_episode_status(303, ["1x3"], WANTED)
+    assert recorded == [[[sql, parameters]]]
+    assert "1x3" in detail["updated"]
+    assert episode.status == WANTED
+
+
+def test_partial_episode_cache_loads_the_rest(monkeypatch):
+    from sickchill.services.ui.episodes import show_detail
+
+    cached = _episode(1, 1, SKIPPED, title="Cached")
+    stored = _episode(1, 2, WANTED, title="From DB")
+    show = _show({1: {1: cached}})
+    loaded = []
+
+    def load():
+        loaded.append(True)
+        show.episodes = {1: {1: cached, 2: stored}}
+
+    show.load_episodes_from_db = load
+    monkeypatch.setattr(settings, "show_list", [show])
+    detail = show_detail(303)
+    assert [row["title"] for row in detail["episodes"]] == ["Cached", "From DB"]
+    assert loaded == [True]
+    show_detail(303)
+    assert loaded == [True]
+
+
 def test_failed_status_write_restores_the_episode(monkeypatch):
     from sickchill.services.ui.episodes import set_episode_status
 

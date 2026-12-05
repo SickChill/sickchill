@@ -789,6 +789,7 @@ class TVShow(object):
         if show_name and showid:
             logger.debug(f"{showid}: Finished loading all episodes for {show_name} from the DB")
 
+        self._episodes_loaded = True
         return scanned_episodes
 
     def load_episodes_from_indexer(self, force_all: bool = False):

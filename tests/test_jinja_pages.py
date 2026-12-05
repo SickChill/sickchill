@@ -422,3 +422,20 @@ _('Direct')
 """
     extracted = list(extract_html(BytesIO(source.encode()), ["_"], [], {"encoding": "utf-8"}))
     assert [(item[0], item[2][0]) for item in extracted] == [(1, "SickChill's built-in project key."), (2, "Direct")]
+
+
+def test_html_extractor_joins_adjacent_string_literals():
+    from sickchill.gui.html_extract import extract_html
+    from sickchill.gui.jinja_pages import views_dir
+
+    with open(os.path.join(views_dir(), "config_postProcessing.html"), "rb") as handle:
+        messages = [item[2][0] for item in extract_html(handle, ["_"], [], {"encoding": "utf-8"})]
+    full = "<b>EXPERTS ONLY.</b><br>Enable only if you know what <b>circular symbolic links</b> are,<br>and can <b>verify that you have none</b>."
+    assert full in messages
+    assert "<b>EXPERTS ONLY.</b><br>" not in messages
+
+    source = """{{ out("page.html", "_('SickChill\\\\'s ' 'built-in key.')", [], False) }}
+_('Keep' ' this')
+"""
+    extracted = [item[2][0] for item in extract_html(BytesIO(source.encode()), ["_"], [], {"encoding": "utf-8"})]
+    assert extracted == ["SickChill's built-in key.", "Keep this"]

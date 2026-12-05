@@ -73,18 +73,29 @@ def episode_rows(show) -> list[dict]:
     return rows
 
 
-def _ensure_episodes_loaded(show) -> None:
-    """Fill the in-memory cache from ``tv_episodes`` when startup left it empty.
-
-    ``load_shows_from_db`` only calls ``next_episode``, which does not create
-    episode objects. The show page and both episode JSON routes share this.
-    """
+def _cached_episode_count(show) -> int:
     seasons = getattr(show, "episodes", None) or {}
-    if any(seasons.values()):
+    return sum(1 for season in seasons.values() if season for episode in season.values() if episode)
+
+
+def _ensure_episodes_loaded(show) -> None:
+    """Load the full episode set before the show page is built.
+
+    Startup leaves the cache empty. ``get_episode`` can also leave a single row
+    in it. Either way the cache is not the database set until a full load finishes.
+    """
+    if getattr(show, "_episodes_loaded", False):
         return
     loader = getattr(show, "load_episodes_from_db", None)
-    if callable(loader):
-        loader()
+    if not callable(loader):
+        return
+    before = _cached_episode_count(show)
+    loader()
+    if getattr(show, "_episodes_loaded", False):
+        return
+    # Test doubles fill the cache without setting the flag. A failed load leaves the count unchanged.
+    if _cached_episode_count(show) not in {0, before}:
+        show._episodes_loaded = True
 
 
 def show_detail(indexer_id: int) -> dict | None:
