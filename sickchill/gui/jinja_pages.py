@@ -23,6 +23,7 @@ import os
 import re
 import textwrap
 from collections.abc import Callable
+from types import CodeType
 
 import markupsafe
 from jinja2 import BaseLoader, Environment, Template
@@ -38,6 +39,9 @@ _COMPILED: dict[str, CompiledPage] = {}
 _ENV: Environment | None = None
 _FRAGMENTS: dict[str, Template] = {}
 _REWRITES: dict[str, str] = {}
+# Home renders the same blocks once per show. Compile each block once.
+_EVAL_CODE: dict[tuple[bool, str], CodeType] = {}
+_EXEC_CODE: dict[str, CodeType] = {}
 
 
 class CompileError(Exception):
@@ -677,8 +681,11 @@ def _loop_controls(code: str) -> set[str]:
     """Return jumps that belong to the surrounding template loop.
 
     A ``break`` or ``continue`` inside a Python ``for`` or ``while``, or inside
-    a nested function, stays in that block.
+    a nested function, stays in that block. Skip the parse when those words are
+    absent. A word inside a string still reaches the tree and is not a jump.
     """
+    if "continue" not in code and "break" not in code:
+        return set()
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -929,7 +936,7 @@ def _make_def(template_name: str, args: list[tuple[str, str | None]], fragment: 
         frames = _frames.get()
         frames.append(dict(bound))
         try:
-            rendered = _environment().from_string(fragment).render()
+            rendered = _fragment(fragment).render()
         finally:
             frames.pop()
         return Markup(rendered)
@@ -1090,6 +1097,25 @@ def _format_value(value, filters: tuple[str, ...], raw: bool):
     return Markup(markupsafe.escape(value))
 
 
+def _eval_code(source: str, *, rewrite: bool) -> CodeType:
+    key = (rewrite, source)
+    code = _EVAL_CODE.get(key)
+    if code is None:
+        prepared = _rewrite_authored_html(source) if rewrite else source
+        code = compile(prepared, "<sickchill-template>", "eval")
+        _EVAL_CODE[key] = code
+    return code
+
+
+def _exec_code(source: str) -> CodeType:
+    code = _EXEC_CODE.get(source)
+    if code is None:
+        runnable = _rewrite_authored_html(_rewrite_loop_control(source))
+        code = compile(runnable, "<sickchill-template>", "exec")
+        _EXEC_CODE[source] = code
+    return code
+
+
 def out(template_name: str, expr: str, filters: list | tuple = (), raw: bool = False):
     """Format one template expression.
 
@@ -1099,13 +1125,12 @@ def out(template_name: str, expr: str, filters: list | tuple = (), raw: bool = F
     """
     del raw
     filters = tuple(filters)
-    prepared = _rewrite_authored_html(expr)
-    value = eval(prepared, _bind_html_helpers(_namespace(template_name)))
+    value = eval(_eval_code(expr, rewrite=True), _bind_html_helpers(_namespace(template_name)))
     return _format_value(value, filters, _expression_is_raw(expr, filters))
 
 
 def py(template_name: str, expr: str):
-    return eval(expr, _namespace(template_name))
+    return eval(_eval_code(expr, rewrite=False), _namespace(template_name))
 
 
 def exec_py(template_name: str, code: str):
@@ -1116,9 +1141,8 @@ def exec_py(template_name: str, code: str):
     _bind_html_helpers(namespace)
     before = {key: namespace[key] for key in namespace}
     control = ""
-    runnable = _rewrite_authored_html(_rewrite_loop_control(code))
     try:
-        exec(runnable, namespace)  # noqa: S102 - template code block, same trust as Mako
+        exec(_exec_code(code), namespace)  # noqa: S102 - template code block, same trust as Mako
     except _LoopContinue:
         control = "continue"
     except _LoopBreak:
@@ -1309,6 +1333,8 @@ def clear_cache() -> None:
     _COMPILED.clear()
     _REWRITES.clear()
     _FRAGMENTS.clear()
+    _EVAL_CODE.clear()
+    _EXEC_CODE.clear()
     _ENV = None
 
 

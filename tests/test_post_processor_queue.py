@@ -85,6 +85,22 @@ def _processor(path, _release_name, _process_method, _is_priority, fail_name="a.
     return processor
 
 
+class QueueAcceptMessageTests(unittest.TestCase):
+    def test_queued_task_uses_a_plain_success_line(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        queue = ProcessingQueue()
+        result = queue.add_item(folder, mode="manual")
+        self.assertIn("was added to the queue", result)
+        self.assertTrue(result.endswith("Processing succeeded\n"))
+        self.assertNotIn("<", result)
+
+        again = queue.add_item(folder, mode="manual")
+        self.assertIn("already in the processing queue", again)
+        self.assertTrue(again.endswith("Processing succeeded\n"))
+        self.assertNotIn("<", again)
+
+
 class DeleteFolderSymlinkTests(unittest.TestCase):
     def test_directory_symlink_is_not_removed(self):
         root = tempfile.mkdtemp()

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import logging
 import unittest
+from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from sickchill.common import ANIME_ABSOLUTE, ANIME_NONE, ANIME_SEASON_EPISODE
-from sickchill.process.name_parser.parser import NameParser
+from sickchill.process.name_parser.parser import NameParser, name_parser_cache
 from sickchill.show import scene_exceptions
 
 TYBW_NAME = "Bleach - Thousand Year Blood War - S01E41 - GOD OF THUNDER.mkv"
@@ -207,3 +208,146 @@ class AnimeNumberingSceneExceptionTests(unittest.TestCase):
         self.assertEqual(result.season_number, 2)
         self.assertEqual(result.episode_numbers, [21])
         mocks["exception_rows"].assert_not_called()
+
+
+class ParserCacheIdentityTests(unittest.TestCase):
+    def setUp(self):
+        name_parser_cache.data.clear()
+
+    def tearDown(self):
+        name_parser_cache.data.clear()
+
+    @contextmanager
+    def _patches(self, show, rows):
+        with (
+            patch("sickchill.show.scene_exceptions.get_scene_exception_by_name", return_value=rows[0]),
+            patch("sickchill.show.scene_exceptions.get_scene_exception_by_name_multiple", return_value=rows),
+            patch("sickchill.helper.helpers.get_show", return_value=show),
+            patch("sickchill.helper.helpers.get_all_episodes_from_absolute_number", return_value=(2, [21])),
+            patch("sickchill.helper.helpers.get_absolute_number_from_season_and_episode", return_value=400),
+            patch("sickchill.show.scene_numbering.get_indexer_numbering", side_effect=lambda *args, **kwargs: (args[2], args[3])),
+            patch("sickchill.show.scene_numbering.get_indexer_absolute_numbering", side_effect=lambda *args, **kwargs: args[2]),
+        ):
+            yield
+
+    def test_cache_key_includes_skip_and_anime_mode(self):
+        show = _show(ANIME_SEASON_EPISODE)
+        parser = NameParser(show_object=show, parse_method="anime")
+        season_key = parser._cache_key(TYBW_NAME, skip_scene_detection=False)
+        self.assertEqual(season_key, (TYBW_NAME, (1, 74796), "anime", False, ANIME_SEASON_EPISODE))
+
+        show.anime = ANIME_ABSOLUTE
+        absolute_key = parser._cache_key(TYBW_NAME, skip_scene_detection=False)
+        self.assertEqual(absolute_key, (TYBW_NAME, (1, 74796), "anime", False, ANIME_ABSOLUTE))
+        self.assertNotEqual(absolute_key, season_key)
+
+        skip_key = parser._cache_key(TYBW_NAME, skip_scene_detection=True)
+        self.assertEqual(skip_key, (TYBW_NAME, (1, 74796), "anime", True, ANIME_ABSOLUTE))
+        self.assertEqual(parser._cache_key(TYBW_NAME, skip_scene_detection=True), skip_key)
+
+        show.is_scene = True
+        self.assertEqual(parser._cache_key(TYBW_NAME, skip_scene_detection=True), skip_key)
+
+        bare = NameParser(parse_method="anime")
+        self.assertEqual(bare._cache_key("x"), ("x", None, "anime", False, None))
+        self.assertNotEqual(bare._cache_key("x", True), bare._cache_key("x", False))
+
+    def test_skip_scene_detection_does_not_reuse_exception_season(self):
+        show = _show(ANIME_SEASON_EPISODE)
+        parser = NameParser(show_object=show, parse_method="anime")
+        with self._patches(show, [(74796, 17)]):
+            detected = parser.parse(TYBW_NAME, cache_result=True, skip_scene_detection=False)
+            detected_again = parser.parse(TYBW_NAME, cache_result=True, skip_scene_detection=False)
+            skipped = parser.parse(TYBW_NAME, cache_result=True, skip_scene_detection=True)
+            skipped_again = parser.parse(TYBW_NAME, cache_result=True, skip_scene_detection=True)
+            detected_still = parser.parse(TYBW_NAME, cache_result=True, skip_scene_detection=False)
+
+        self.assertEqual(detected.season_number, 17)
+        self.assertEqual(detected.episode_numbers, [41])
+        self.assertIs(detected_again, detected)
+        self.assertEqual(skipped.season_number, 1)
+        self.assertEqual(skipped.episode_numbers, [41])
+        self.assertIsNot(skipped, detected)
+        self.assertIs(skipped_again, skipped)
+        self.assertIs(detected_still, detected)
+        self.assertEqual(detected_still.season_number, 17)
+
+    def test_show_object_mode_change_reparses(self):
+        show = _show(ANIME_SEASON_EPISODE)
+        parser = NameParser(show_object=show, parse_method="anime")
+        with self._patches(show, [(74796, 17)]):
+            first = parser.parse(TYBW_NAME, cache_result=True)
+            show.anime = ANIME_ABSOLUTE
+            second = parser.parse(TYBW_NAME, cache_result=True)
+
+        self.assertEqual(first.season_number, 17)
+        self.assertIsNot(second, first)
+        self.assertEqual(second.season_number, 17)
+        self.assertEqual(second.episode_numbers, [41])
+
+    def test_enabled_scene_numbering_returns_converted_episode(self):
+        show = _show(ANIME_SEASON_EPISODE, scene=True)
+        parser = NameParser(show_object=show, parse_method="anime")
+
+        def scene_to_indexer(_indexer_id, _indexer, season, episode, fallback_to_xem=True):
+            return season, episode + 1
+
+        with (
+            self._patches(show, [(74796, 17)]),
+            patch("sickchill.show.scene_numbering.get_indexer_numbering", side_effect=scene_to_indexer),
+        ):
+            result = parser.parse(TYBW_NAME, cache_result=True)
+
+        self.assertEqual(result.season_number, 17)
+        self.assertEqual(result.episode_numbers, [42])
+
+    def test_drop_show_removes_only_that_show(self):
+        bleach = SimpleNamespace(show=SimpleNamespace(indexer=1, indexerid=74796))
+        other = SimpleNamespace(show=SimpleNamespace(indexer=1, indexerid=1))
+        same_id_other_indexer = SimpleNamespace(show=SimpleNamespace(indexer=2, indexerid=74796))
+        name_parser_cache[("a", None, "anime", False, None)] = bleach
+        name_parser_cache[("b", (1, 74796), "anime", True, ANIME_SEASON_EPISODE)] = bleach
+        name_parser_cache[("c", None, "normal", False, None)] = other
+        name_parser_cache[("d", (2, 74796), "anime", False, ANIME_ABSOLUTE)] = same_id_other_indexer
+
+        name_parser_cache.drop_show(1, 74796)
+
+        self.assertEqual(list(name_parser_cache.data), [("c", None, "normal", False, None), ("d", (2, 74796), "anime", False, ANIME_ABSOLUTE)])
+
+    def test_no_show_object_cache_follows_drop_show(self):
+        show = _show(ANIME_SEASON_EPISODE)
+        parser = NameParser(parse_method="anime")
+        with self._patches(show, [(74796, 17)]):
+            first = parser.parse(TYBW_NAME, cache_result=True)
+            show.anime = ANIME_ABSOLUTE
+            stale = parser.parse(TYBW_NAME, cache_result=True)
+            name_parser_cache.drop_show(show.indexer, show.indexerid)
+            second = parser.parse(TYBW_NAME, cache_result=True)
+
+        self.assertEqual(first.season_number, 17)
+        self.assertIs(stale, first)
+        self.assertIsNot(second, first)
+        self.assertEqual(second.season_number, 17)
+
+    def test_anime_setter_drops_cache_only_when_mode_changes(self):
+        from sickchill.tv import TVShow
+
+        show = TVShow.__new__(TVShow)
+        show._anime = ANIME_SEASON_EPISODE
+        show._scene = 0
+        show.indexer = 1
+        show.indexerid = 74796
+        show.dirty = False
+
+        with patch("sickchill.tv.name_parser_cache") as cache:
+            show.anime = ANIME_ABSOLUTE
+        cache.drop_show.assert_called_once_with(1, 74796)
+        self.assertEqual(show.anime, ANIME_ABSOLUTE)
+
+        with patch("sickchill.tv.name_parser_cache") as cache:
+            show.anime = ANIME_ABSOLUTE
+        cache.drop_show.assert_not_called()
+
+        with patch("sickchill.tv.name_parser_cache") as cache:
+            show.scene = 1
+        cache.drop_show.assert_not_called()

@@ -500,11 +500,14 @@ class NameParser(object):
 
         return number
 
-    def _cache_key(self, name):
+    def _cache_key(self, name, skip_scene_detection=False):
         show_id = None
+        anime_mode = None
         if self.show_object is not None:
             show_id = (getattr(self.show_object, "indexer", None), getattr(self.show_object, "indexerid", None))
-        return (name, show_id, self.parse_method)
+            # Mode 1 and 2 share parse_method "anime", but numbering reads show.anime.
+            anime_mode = getattr(self.show_object, "anime", None)
+        return (name, show_id, self.parse_method, bool(skip_scene_detection), anime_mode)
 
     @staticmethod
     def _file_result_complete(result):
@@ -611,7 +614,7 @@ class NameParser(object):
         if self.naming_pattern:
             cache_result = False
 
-        cache_key = self._cache_key(name)
+        cache_key = self._cache_key(name, skip_scene_detection)
         if cache_result:
             cached = name_parser_cache[cache_key]
             if cached:
@@ -814,6 +817,17 @@ class NameParserCache(object):
             self.data[key] = value
             while len(self.data) > self.max_size:
                 self.data.popitem(last=False)
+
+    def drop_show(self, indexer, indexerid):
+        """Forget cached parses for this show so a numbering-mode change is parsed again."""
+        with self.lock:
+            stale = [
+                key
+                for key, result in self.data.items()
+                if getattr(getattr(result, "show", None), "indexer", None) == indexer and getattr(getattr(result, "show", None), "indexerid", None) == indexerid
+            ]
+            for key in stale:
+                del self.data[key]
 
 
 name_parser_cache = NameParserCache()
