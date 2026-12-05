@@ -214,6 +214,16 @@ class TVTests(conftest.SickChillTestDBCase):
         reload.assert_called_once_with(1, 1, row=row)
         self.assertTrue(scanned[1][1])
 
+    def test_flush_episodes_marks_the_cache_incomplete(self):
+        show = TVShow(1, 93)
+        show.episodes = {1: {1: object()}}
+        show._episodes_loaded = True
+
+        show.flush_episodes()
+
+        self.assertEqual(show.episodes, {})
+        self.assertFalse(show._episodes_loaded)
+
     def _run_indexer_batch(self, show, episode, rows, cursor, sql, get_sql_calls):
         episode.dirty = True
         show.episodes[1] = {episode.episode: episode}

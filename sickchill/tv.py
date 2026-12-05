@@ -312,6 +312,8 @@ class TVShow(object):
             self.episodes[current_season].clear()
 
         self.episodes.clear()
+        # show_detail treats a set flag as a complete cache. An empty cache is not complete.
+        self._episodes_loaded = False
 
     def refresh(self, force: bool = False, front: bool = False) -> tuple[Union[str, None], "TVShow"]:
         """
