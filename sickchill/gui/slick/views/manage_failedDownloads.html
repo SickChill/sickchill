@@ -90,6 +90,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                                 id="remove-{{ out("manage_failedDownloads.html", "hItem[\"release\"]", ["u"], False) }}"
                                 type="checkbox"
                                 class="removeCheck"
+                                aria-label="{{ out("manage_failedDownloads.html", "_('Remove {release}').format(release=hItem['release'])", [], False) }}"
                             >
                         </td>
                     </tr>

@@ -21,6 +21,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
         <form action="{{ out("manage_episodeStatuses.html", "scRoot", [], False) }}/manage/episodeStatuses" method="get">
             <label for="whichStatus">{{ out("manage_episodeStatuses.html", "_('Manage episodes with status')", [], False) }}</label>
             <select
+                id="whichStatus"
                 class="form-control form-control-inline input-sm"
                 name="whichStatus"
                 title="whichStatus"
@@ -70,6 +71,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 
             <label for="newStatus">{{ out("manage_episodeStatuses.html", "_('Set checked shows/episodes to')", [], False) }}</label>
             <select
+                id="newStatus"
                 class="form-control form-control-inline input-sm"
                 name="newStatus"
                 title="newStatus"

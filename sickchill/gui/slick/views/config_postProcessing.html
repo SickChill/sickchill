@@ -337,8 +337,8 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3MucGF0aFxuaW1wb3J0IGRhdGV0aW1lXG5pbXBvcnQgcGxhdGZv
                                         class="form-control input-sm input350"
                                         name="file_timestamp_timezone"
                                     >
-                                        {% for curTimezone in py("config_postProcessing.html", "(_('local'), _('network'))") %}{{ push_frame() }}{{ loop_bind(loop, curTimezone=curTimezone) }}
-                                        <option value="{{ out("config_postProcessing.html", "curTimezone", [], False) }}" {{ out("config_postProcessing.html", "selected(settings.FILE_TIMESTAMP_TIMEZONE == curTimezone)", [], False) }}>{{ out("config_postProcessing.html", "curTimezone", [], False) }}</option>
+                                        {% for curTimezone in py("config_postProcessing.html", "(('local', _('local')), ('network', _('network')))") %}{{ push_frame() }}{{ loop_bind(loop, curTimezone=curTimezone) }}
+                                        <option value="{{ out("config_postProcessing.html", "curTimezone[0]", [], False) }}" {{ out("config_postProcessing.html", "selected(settings.FILE_TIMESTAMP_TIMEZONE == curTimezone[0])", [], False) }}>{{ out("config_postProcessing.html", "curTimezone[1]", [], False) }}</option>
                                         {{ pop_frame() }}{% endfor %}
                                     </select>
                                 </div>
@@ -652,12 +652,14 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3MucGF0aFxuaW1wb3J0IGRhdGV0aW1lXG5pbXBvcnQgcGxhdGZv
                                             title="naming_pattern"
                                             value="{{ out("config_postProcessing.html", "settings.NAMING_PATTERN", [], False) }}"
                                         >
-                                        <span
+                                        <button
                                             id="show_naming_key"
+                                            type="button"
                                             class="displayshow-icon-legend"
-                                            class="legend"
+                                            style="border: 0; padding: 0;"
+                                            aria-label="{{ out("config_postProcessing.html", "_('Toggle Naming Legend')", [], False) }}"
                                             title="{{ out("config_postProcessing.html", "_('Toggle Naming Legend')", [], False) }}"
-                                        ></span>
+                                        ></button>
                                     </div>
                                 </div>
                                 <div class="row">
@@ -988,12 +990,14 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3MucGF0aFxuaW1wb3J0IGRhdGV0aW1lXG5pbXBvcnQgcGxhdGZv
                                                                 title="naming_abd_pattern"
                                                                 value="{{ out("config_postProcessing.html", "settings.NAMING_ABD_PATTERN", [], False) }}"
                                                             >
-                                                            <span
+                                                            <button
                                                                 id="show_naming_abd_key"
+                                                                type="button"
                                                                 class="displayshow-icon-legend"
-                                                                class="legend"
+                                                                style="border: 0; padding: 0;"
+                                                                aria-label="{{ out("config_postProcessing.html", "_('Toggle ABD Naming Legend')", [], False) }}"
                                                                 title="{{ out("config_postProcessing.html", "_('Toggle ABD Naming Legend')", [], False) }}"
-                                                            ></span>
+                                                            ></button>
                                                         </div>
                                                     </div>
 
@@ -1208,12 +1212,14 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3MucGF0aFxuaW1wb3J0IGRhdGV0aW1lXG5pbXBvcnQgcGxhdGZv
                                                                 title="naming_sports_pattern"
                                                                 value="{{ out("config_postProcessing.html", "settings.NAMING_SPORTS_PATTERN", [], False) }}"
                                                             >
-                                                            <span
+                                                            <button
                                                                 id="show_naming_sports_key"
+                                                                type="button"
                                                                 class="displayshow-icon-legend"
-                                                                class="legend"
+                                                                style="border: 0; padding: 0;"
+                                                                aria-label="{{ out("config_postProcessing.html", "_('Toggle Sports Naming Legend')", [], False) }}"
                                                                 title="{{ out("config_postProcessing.html", "_('Toggle Sports Naming Legend')", [], False) }}"
-                                                            ></span>
+                                                            ></button>
                                                         </div>
                                                     </div>
 
@@ -1425,12 +1431,14 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3MucGF0aFxuaW1wb3J0IGRhdGV0aW1lXG5pbXBvcnQgcGxhdGZv
                                                                 title="naming_anime_pattern"
                                                                 value="{{ out("config_postProcessing.html", "settings.NAMING_ANIME_PATTERN", [], False) }}"
                                                             >
-                                                            <span
+                                                            <button
                                                                 id="show_naming_anime_key"
+                                                                type="button"
                                                                 class="displayshow-icon-legend"
-                                                                class="legend"
+                                                                style="border: 0; padding: 0;"
+                                                                aria-label="{{ out("config_postProcessing.html", "_('Toggle Anime Naming Legend')", [], False) }}"
                                                                 title="{{ out("config_postProcessing.html", "_('Toggle Anime Naming Legend')", [], False) }}"
-                                                            ></span>
+                                                            ></button>
                                                         </div>
                                                     </div>
 

@@ -252,6 +252,26 @@ def test_paused_show_saves_wanted_without_a_search(monkeypatch):
     assert failed.status == FAILED
 
 
+def test_sql_generation_failure_restores_the_episode(monkeypatch):
+    from sickchill.services.ui.episodes import StatusUpdateError, set_episode_status
+
+    episode = _episode(1, 3, SKIPPED)
+    episode.dirty = True
+    episode.release_name = "group"
+    episode.get_sql = lambda: None
+    show = _show({1: {3: episode}})
+    queued = []
+    monkeypatch.setattr(settings, "show_list", [show])
+    monkeypatch.setattr(settings, "USE_TRAKT", False)
+    monkeypatch.setattr(settings, "searchQueueScheduler", SimpleNamespace(action=SimpleNamespace(add_item=queued.append)))
+
+    with pytest.raises(StatusUpdateError, match="Could not save episode status"):
+        set_episode_status(303, ["1x3"], WANTED)
+    assert episode.status == SKIPPED
+    assert episode.release_name == "group"
+    assert queued == []
+
+
 def test_failed_status_write_restores_the_episode(monkeypatch):
     from sickchill.services.ui.episodes import set_episode_status
 

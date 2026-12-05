@@ -183,3 +183,48 @@ def test_cloudflare_decode_allows_only_rs256(monkeypatch):
     assert seen["audience"] == "policy-aud"
     assert seen["key"] == ("rsa", {"kty": "RSA", "alg": "RS256"})
     assert calls == [("https://team.cloudflareaccess.com/cdn-cgi/access/certs", "json", 10)]
+
+
+def test_cloudflare_failed_lookup_retries_before_the_key_ttl(monkeypatch):
+    from sickchill.helper import helpers
+    from sickchill.services.ui import auth
+
+    now = {"t": 1000.0}
+    monkeypatch.setattr(auth.time, "monotonic", lambda: now["t"])
+    monkeypatch.setattr(settings, "CF_AUTH_DOMAIN", "https://team.cloudflareaccess.com")
+    calls = []
+
+    def get_url(url, returns=None, timeout=None):
+        calls.append(now["t"])
+        return {}
+
+    auth._cf_keys["keys"] = None
+    auth._cf_keys["at"] = 0.0
+    monkeypatch.setattr(helpers, "getURL", get_url)
+    try:
+        assert auth._cloudflare_keys() == []
+        now["t"] = 1029.0
+        assert auth._cloudflare_keys() == []
+        assert calls == [1000.0]
+        now["t"] = 1030.0
+        assert auth._cloudflare_keys() == []
+        assert calls == [1000.0, 1030.0]
+
+        calls.clear()
+        auth._cf_keys["keys"] = None
+
+        def get_keys(url, returns=None, timeout=None):
+            calls.append(now["t"])
+            return {"keys": [{"kty": "RSA"}]}
+
+        monkeypatch.setattr(helpers, "getURL", get_keys)
+        assert auth._cloudflare_keys() == [{"kty": "RSA"}]
+        now["t"] = 1629.0
+        assert auth._cloudflare_keys() == [{"kty": "RSA"}]
+        assert calls == [1030.0]
+        now["t"] = 1630.0
+        assert auth._cloudflare_keys() == [{"kty": "RSA"}]
+        assert calls == [1030.0, 1630.0]
+    finally:
+        auth._cf_keys["keys"] = None
+        auth._cf_keys["at"] = 0.0

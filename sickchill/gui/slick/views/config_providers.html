@@ -46,7 +46,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
 
                     {% if py("config_providers.html", "not settings.USE_NZBS or not settings.USE_TORRENTS") %}
                     <blockquote style="margin: 20px 0;">NZB/{{ out("config_providers.html", "_('Torrent and NZB providers can be toggled in ')", [], False) }}
-                        <b><a class="primary" href="/config/search">Search Settings</a></b></blockquote>
+                        <b><a class="primary" href="{{ out("config_providers.html", "scRoot", [], False) }}/config/search">Search Settings</a></b></blockquote>
                     {% else %} <br>
                     {% endif %}
                     {% if py("config_providers.html", "settings.USE_TORRENTS") %}
@@ -184,6 +184,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                             </div>
                             <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                 <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}"
                                     type="checkbox"
                                     name="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}"
                                     {{ out("config_providers.html", "checked(provider.daily_enabled)", [], False) }}
@@ -203,6 +204,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                             </div>
                             <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                 <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}"
                                     type="checkbox"
                                     name="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}"
                                     {{ out("config_providers.html", "checked(provider.backlog_enabled)", [], False) }}
@@ -229,6 +231,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                                 <div class="row">
                                     <div class="col-md-12">
                                         <input
+                                            id="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}"
                                             type="radio"
                                             name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
                                             value="season"
@@ -240,6 +243,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                                 <div class="row">
                                     <div class="col-md-12">
                                         <input
+                                            id="{{ out("config_providers.html", "provider.get_id(\"_search_mode_eponly\")", [], False) }}"
                                             type="radio"
                                             name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
                                             value="episode"
@@ -313,6 +317,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                             </div>
                             <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                 <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}"
                                     type="checkbox"
                                     name="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}"
                                     {{ out("config_providers.html", "checked(provider.daily_enabled)", [], False) }}
@@ -332,6 +337,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                             </div>
                             <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                 <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}"
                                     type="checkbox"
                                     name="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}"
                                     {{ out("config_providers.html", "checked(provider.backlog_enabled)", [], False) }}
@@ -370,6 +376,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                                 <div class="row">
                                     <div class="col-md-12">
                                         <input
+                                            id="{{ out("config_providers.html", "provider.get_id(\"_search_mode_eponly\")", [], False) }}"
                                             type="radio"
                                             name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
                                             value="episode"
@@ -849,6 +856,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                             </div>
                             <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                 <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}"
                                     type="checkbox"
                                     name="{{ out("config_providers.html", "provider.get_id(\"_enable_daily\")", [], False) }}"
                                     {{ out("config_providers.html", "checked(provider.daily_enabled)", [], False) }}
@@ -868,6 +876,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                             </div>
                             <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                 <input
+                                    id="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}"
                                     type="checkbox"
                                     name="{{ out("config_providers.html", "provider.get_id(\"_enable_backlog\")", [], False) }}"
                                     {{ out("config_providers.html", "checked(provider.backlog_enabled)", [], False) }}
@@ -895,6 +904,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                                 <div class="row">
                                     <div class="col-md-12">
                                         <input
+                                            id="{{ out("config_providers.html", "provider.get_id(\"_search_mode_sponly\")", [], False) }}"
                                             type="radio"
                                             name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
                                             value="season"
@@ -906,6 +916,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGls
                                 <div class="row">
                                     <div class="col-md-12">
                                         <input
+                                            id="{{ out("config_providers.html", "provider.get_id(\"_search_mode_eponly\")", [], False) }}"
                                             type="radio"
                                             name="{{ out("config_providers.html", "provider.get_id(\"_search_mode\")", [], False) }}"
                                             value="episode"

@@ -507,6 +507,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                                 id="{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}"
                                 type="checkbox"
                                 class="seasonCheck"
+                                aria-label="{{ out("displayShow.html", "_('Select all episodes in season {season}').format(season=epResult[\"season\"])", [], False) }}"
                             >
                         </th>
                         <th class="col-metadata" data-sorter="false">{{ out("displayShow.html", "_('NFO')", [], False) }}</th>
@@ -545,6 +546,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                                     id="{{ out("displayShow.html", "epStr", [], False) }}"
                                     type="checkbox"
                                     class="epCheck"
+                                    aria-label="{{ out("displayShow.html", "_('Select season {season} episode {episode}').format(season=epResult[\"season\"], episode=epResult[\"episode\"])", [], False) }}"
                                     name="{{ out("displayShow.html", "epStr", [], False) }}"
                                 >
                                 {% endif %}

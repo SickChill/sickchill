@@ -45,6 +45,7 @@ def _basic_auth(authorization: str | None) -> bool:
 
 
 _CF_KEY_TTL = 600
+_CF_FAIL_TTL = 30
 _cf_keys: dict = {"at": 0.0, "keys": None}
 
 
@@ -52,15 +53,15 @@ def _cloudflare_keys() -> list:
     """Certificate keys, cached so each authenticated request does not fetch them."""
     now = time.monotonic()
     cached = _cf_keys["keys"]
-    if cached is not None and now - _cf_keys["at"] < _CF_KEY_TTL:
+    # An empty list is a failed lookup. Retry that sooner than a successful key set.
+    ttl = _CF_KEY_TTL if cached else _CF_FAIL_TTL
+    if cached is not None and now - _cf_keys["at"] < ttl:
         return cached
     payload = helpers.getURL(f"{settings.CF_AUTH_DOMAIN}/cdn-cgi/access/certs", returns="json", timeout=10)
     keys = payload.get("keys") if isinstance(payload, dict) else None
-    if not keys:
-        return []
     _cf_keys["at"] = now
-    _cf_keys["keys"] = keys
-    return keys
+    _cf_keys["keys"] = keys or []
+    return _cf_keys["keys"]
 
 
 def _cloudflare(cf_cookie: str | None, cf_assertion: str | None) -> bool:

@@ -10,6 +10,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                 <input
                     id="checkAll"
                     type="checkbox"
+                    aria-label="{{ out("home_massAddTable.html", "_('Select all directories')", [], False) }}"
                     checked
                 >
             </th>
@@ -19,7 +20,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
     </tr>
     </thead>
                 <tbody>
-                    {% for curDir in py("home_massAddTable.html", "filter(lambda x: not x[\"added_already\"], dirList)") %}{{ push_frame() }}{{ loop_bind(loop, curDir=curDir) }} {{ exec_py("home_massAddTable.html", "\nindexer = 0\nshow_id = curDir['dir']\nif curDir['existing_info'][0]:\n    show_id = show_id + '|' + str(curDir['existing_info'][0]) + '|' + str(curDir['existing_info'][1])\n    indexer = curDir['existing_info'][2]\n\n    if curDir['existing_info'][0]:\n        indexer = curDir['existing_info'][2]\n    elif settings.INDEXER_DEFAULT > 0:\n        indexer = settings.INDEXER_DEFAULT\n") }}
+                    {% for curDir in py("home_massAddTable.html", "filter(lambda x: not x[\"added_already\"], dirList)") %}{{ push_frame() }}{{ loop_bind(loop, curDir=curDir) }} {{ exec_py("home_massAddTable.html", "\nindexer = 0\nshow_id = curDir['dir']\nif curDir['existing_info'][0]:\n    show_id = show_id + '|' + str(curDir['existing_info'][0]) + '|' + str(curDir['existing_info'][1])\n    indexer = curDir['existing_info'][2]\nelif settings.INDEXER_DEFAULT > 0:\n    indexer = settings.INDEXER_DEFAULT\n") }}
                     <tr>
                         <td class="col-checkbox">
                             <input
@@ -40,7 +41,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                         <td>?</td>
                         {% endif %}
                         <td class="text-center">
-                            <select name="indexer">
+                            <select aria-label="{{ out("home_massAddTable.html", "_('Indexer for {directory}').format(directory=curDir['display_parent'] + curDir['display_name'])", [], False) }}" name="indexer">
                                 {% for index, curIndexer in py("home_massAddTable.html", "sickchill.indexer") %}{{ push_frame() }}{{ loop_bind(loop, index=index, curIndexer=curIndexer) }}
                                 <option value="{{ out("home_massAddTable.html", "index", [], False) }}" {{ out("home_massAddTable.html", "selected(index == indexer)", [], False) }}>{{ out("home_massAddTable.html", "curIndexer.name", [], False) }}</option>
                                 {{ pop_frame() }}{% endfor %}

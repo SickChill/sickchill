@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import ast
 import html
 import json
 import os
+from io import BytesIO
+from types import SimpleNamespace
 
 import pytest
 from markupsafe import Markup
@@ -261,9 +264,16 @@ def test_try_render_unwraps_linter_placeholders():
         assert str(rendered) == "7"
         plain = jinja_pages.try_render("{{ 8 }}", "fallback", "Exception")
         assert str(plain) == "8"
+        assert len(jinja_pages._FRAGMENTS) == 2
+        jinja_pages.try_render("{{ 8 }}", "fallback", "Exception")
+        assert len(jinja_pages._FRAGMENTS) == 2
+        assert str(jinja_pages.try_render("{{ 1/0 }}", "fallback", "Exception")) == "fallback"
+        assert "fallback" in jinja_pages._FRAGMENTS
     finally:
         jinja_pages._frames.reset(token)
         jinja_pages._render_kwargs.reset(kwargs)
+        clear_cache()
+    assert jinja_pages._FRAGMENTS == {}
 
 
 def test_nested_braces_close_the_interpolation():
@@ -325,6 +335,69 @@ def test_missing_mako_name_is_rejected():
         compile_template("does-not-exist.mako")
 
 
+def _exec_source(template_name: str, marker: str) -> str:
+    with open(os.path.join(jinja_pages.views_dir(), template_name), encoding="utf-8") as handle:
+        text = handle.read()
+    at = text.find(marker)
+    assert at != -1
+    prefix = f'exec_py("{template_name}", '
+    start = text.rfind(prefix, 0, at)
+    assert start != -1
+    rest = text[start + len(prefix) :]
+    end = rest.find('") }}')
+    assert end != -1
+    return ast.literal_eval(rest[: end + 1])
+
+
+def test_show_without_stats_does_not_keep_the_previous_download_count(monkeypatch):
+    from sickchill import settings
+
+    scheduler = SimpleNamespace(action=SimpleNamespace(is_in_remove_queue=lambda _show: False, is_being_removed=lambda _show: False))
+    monkeypatch.setattr(settings, "showQueueScheduler", scheduler)
+    code = _exec_source("inc_home_show_list.html", "download_stat = str(cur_downloaded)")
+    show_stat = {1: {"ep_airs_next": "", "ep_airs_prev": "", "ep_snatched": 1, "ep_downloaded": 2, "ep_total": 3}}
+    token = jinja_pages._frames.set([{"show_stat": show_stat}])
+    kwargs = jinja_pages._render_kwargs.set({})
+    try:
+        jinja_pages.push_frame()
+        jinja_pages._frames.get()[-1]["curShow"] = SimpleNamespace(indexerid=1, show_size=0)
+        jinja_pages.exec_py("inc_home_show_list.html", code)
+        assert jinja_pages._frames.get()[-1]["download_stat"] == "2+1 / 3"
+        jinja_pages.pop_frame()
+        jinja_pages.push_frame()
+        jinja_pages._frames.get()[-1]["curShow"] = SimpleNamespace(indexerid=2, show_size=0)
+        jinja_pages.exec_py("inc_home_show_list.html", code)
+        assert jinja_pages._frames.get()[-1]["download_stat"] == "0 / 0"
+        assert jinja_pages._frames.get()[-1]["download_stat_tip"] == "Unaired"
+    finally:
+        jinja_pages._frames.reset(token)
+        jinja_pages._render_kwargs.reset(kwargs)
+
+
+def test_mass_add_uses_the_default_indexer_without_metadata(monkeypatch):
+    from sickchill import settings
+
+    monkeypatch.setattr(settings, "INDEXER_DEFAULT", 4)
+    code = _exec_source("home_massAddTable.html", "INDEXER_DEFAULT")
+    token = jinja_pages._frames.set([{"curDir": {"dir": "/shows/Foo", "existing_info": (None, None, None)}}])
+    kwargs = jinja_pages._render_kwargs.set({})
+    try:
+        jinja_pages.exec_py("home_massAddTable.html", code)
+        assert jinja_pages._frames.get()[-1]["indexer"] == 4
+        jinja_pages._frames.get()[-1]["curDir"] = {"dir": "/shows/Bar", "existing_info": (123, "Bar", 2)}
+        jinja_pages.exec_py("home_massAddTable.html", code)
+        assert jinja_pages._frames.get()[-1]["indexer"] == 2
+        assert jinja_pages._frames.get()[-1]["show_id"] == "/shows/Bar|123|Bar"
+    finally:
+        jinja_pages._frames.reset(token)
+        jinja_pages._render_kwargs.reset(kwargs)
+
+
+def test_force_update_link_escapes_one_ampersand():
+    rendered = jinja_pages._format_value("home/refreshShow?show=7&force=1", (), False)
+    assert str(rendered) == "home/refreshShow?show=7&amp;force=1"
+
+
 def test_html_extractor_sees_the_backup_prompt():
     from sickchill.gui.html_extract import extract_html
     from sickchill.gui.jinja_pages import views_dir
@@ -332,3 +405,20 @@ def test_html_extractor_sees_the_backup_prompt():
     with open(os.path.join(views_dir(), "config_backuprestore.html"), "rb") as handle:
         messages = [item[2] for item in extract_html(handle, ["_"], [], {"encoding": "utf-8"})]
     assert ["Select the folder you wish to save your backup file to"] in messages
+
+
+def test_html_extractor_keeps_an_encoded_apostrophe():
+    from sickchill.gui.html_extract import extract_html
+    from sickchill.gui.jinja_pages import views_dir
+
+    with open(os.path.join(views_dir(), "config_general.html"), "rb") as handle:
+        messages = [item[2][0] for item in extract_html(handle, ["_"], [], {"encoding": "utf-8"})]
+    key = "Optional personal v4 API key and subscriber PIN. Leave the API key blank to use SickChill's built-in project key."
+    assert key in messages
+    assert not any(item.startswith("Optional personal") and item != key for item in messages)
+
+    source = """{{ out("page.html", "_('SickChill\\\\'s built-in project key.')", [], False) }}
+_('Direct')
+"""
+    extracted = list(extract_html(BytesIO(source.encode()), ["_"], [], {"encoding": "utf-8"}))
+    assert [(item[0], item[2][0]) for item in extracted] == [(1, "SickChill's built-in project key."), (2, "Direct")]

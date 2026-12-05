@@ -2577,6 +2577,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgcmVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5nc1xuZnJv
                                             <input
                                                 id="pushbullet_device"
                                                 type="hidden"
+                                                name="pushbullet_device"
                                                 value="{{ out("config_notifications.html", "settings.PUSHBULLET_DEVICE", [], False) }}"
                                             >
                                         </div>
@@ -4827,7 +4828,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgcmVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5nc1xuZnJv
                             </div>
                             <div class="field-pair row">
                                 <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <label class="component-title">{{ out("config_notifications.html", "_('matrix User Auth Token')", [], False) }}</label>
+                                    <label class="component-title" for="matrix_api_token">{{ out("config_notifications.html", "_('matrix User Auth Token')", [], False) }}</label>
                                 </div>
                                 <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                     <div class="row">
@@ -4846,7 +4847,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgcmVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5nc1xuZnJv
                             </div>
                             <div class="field-pair row">
                                 <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <label class="component-title">{{ out("config_notifications.html", "_('matrix server address')", [], False) }}</label>
+                                    <label class="component-title" for="matrix_server">{{ out("config_notifications.html", "_('matrix server address')", [], False) }}</label>
                                 </div>
                                 <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                     <div class="row">
@@ -4865,7 +4866,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgcmVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5nc1xuZnJv
                             </div>
                             <div class="field-pair row">
                                 <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                    <label class="component-title">{{ out("config_notifications.html", "_('matrix server room')", [], False) }}</label>
+                                    <label class="component-title" for="matrix_room">{{ out("config_notifications.html", "_('matrix server room')", [], False) }}</label>
                                 </div>
                                 <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                     <div class="row">

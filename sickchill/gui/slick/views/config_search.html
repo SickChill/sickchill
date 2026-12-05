@@ -135,6 +135,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                                 </div>
                                 <div class="row">
                                     <div class="col-md-12">
+                                        <div id="testFlaresolverr-result" class="testNotification"></div>
                                         <input
                                             id="testFlareSolverr"
                                             type="button"
@@ -247,7 +248,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                                 </div>
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <label for="backlog_days">{{ out("config_search.html", "_('number of day(s) that cached results should be kept (Default: 30 days)')", [], False) }}</label>
+                                        <label for="cache_retention">{{ out("config_search.html", "_('number of day(s) that cached results should be kept (Default: 30 days)')", [], False) }}</label>
                                     </div>
                                 </div>
                             </div>
@@ -466,7 +467,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                                                 type="number"
                                                 class="form-control input-sm input75"
                                                 autocapitalize="off"
-                                                min="5"
+                                                min="0"
                                                 name="show_skip_older"
                                                 step="5"
                                                 value="{{ out("config_search.html", "settings.SHOW_SKIP_OLDER", [], False) }}"
@@ -1060,7 +1061,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 
                                 <div class="field-pair row">
                                     <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <label id="host_title" class="component-title">{{ out("config_search.html", "_('Torrent host:port')", [], False) }}</label>
+                                        <label id="nzb_host_title" class="component-title">{{ out("config_search.html", "_('Torrent host:port')", [], False) }}</label>
                                     </div>
                                     <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                         <div class="row">
@@ -1085,7 +1086,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 
                                 <div class="field-pair row">
                                     <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <label id="username_title" class="component-title">{{ out("config_search.html", "_('Client username')", [], False) }}</label>
+                                        <label id="nzb_username_title" class="component-title">{{ out("config_search.html", "_('Client username')", [], False) }}</label>
                                     </div>
                                     <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                         <div class="row">
@@ -1111,7 +1112,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 
                                 <div class="field-pair row">
                                     <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                        <label id="password_title" class="component-title">{{ out("config_search.html", "_('Client password')", [], False) }}</label>
+                                        <label id="nzb_password_title" class="component-title">{{ out("config_search.html", "_('Client password')", [], False) }}</label>
                                     </div>
                                     <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                         <div class="row">
@@ -1159,7 +1160,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                                         </div>
                                         <div class="row">
                                             <div class="col-md-12">
-                                                <span id="path_synology"> <b>{{ out("config_search.html", "_('note')", [], False) }}:</b> {{ out("config_search.html", "_('the destination has to be a shared folder for Synology DS')", [], False) }}</span>
+                                                <span id="nzb_path_synology"> <b>{{ out("config_search.html", "_('note')", [], False) }}:</b> {{ out("config_search.html", "_('the destination has to be a shared folder for Synology DS')", [], False) }}</span>
                                             </div>
                                         </div>
                                     </div>

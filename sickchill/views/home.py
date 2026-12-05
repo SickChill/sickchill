@@ -1006,9 +1006,9 @@ class Home(WebRoot):
                     "icon": "fa fa-trash",
                 }
             )
-            submenu.append({"title": _("Re-scan files"), "path": f"home/refreshShow?show={show_obj.indexerid}&amp;force=1", "icon": "fa fa-refresh"})
+            submenu.append({"title": _("Re-scan files"), "path": f"home/refreshShow?show={show_obj.indexerid}&force=1", "icon": "fa fa-refresh"})
             # noinspection PyPep8
-            submenu.append({"title": _("Force Full Update"), "path": f"home/updateShow?show={show_obj.indexerid}&amp;force=1", "icon": "fa fa-exchange"})
+            submenu.append({"title": _("Force Full Update"), "path": f"home/updateShow?show={show_obj.indexerid}&force=1", "icon": "fa fa-exchange"})
             # noinspection PyPep8
             submenu.append(
                 {

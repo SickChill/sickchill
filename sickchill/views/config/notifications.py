@@ -233,7 +233,11 @@ class ConfigNotifications(Config):
         settings.PUSHBULLET_NOTIFY_ONDOWNLOAD = config.checkbox_to_value(self.get_body_argument("pushbullet_notify_ondownload", default=None))
         settings.PUSHBULLET_NOTIFY_ONSUBTITLEDOWNLOAD = config.checkbox_to_value(self.get_body_argument("pushbullet_notify_onsubtitledownload", default=None))
         settings.PUSHBULLET_API = self.get_body_argument("pushbullet_api", default=None)
-        settings.PUSHBULLET_DEVICE = self.get_body_argument("pushbullet_device_list", default=None)
+        # The select is omitted until its options load. The hidden field keeps the saved device.
+        device = self.get_body_argument("pushbullet_device_list", default=None)
+        if device is None:
+            device = self.get_body_argument("pushbullet_device", default=None)
+        settings.PUSHBULLET_DEVICE = device
         settings.PUSHBULLET_CHANNEL = self.get_body_argument("pushbullet_channel_list", default="")
 
         settings.USE_GOTIFY = config.checkbox_to_value(self.get_body_argument("use_gotify", default=None))

@@ -231,6 +231,13 @@ def set_episode_status(indexer_id: int, episode_keys: list[str], new_status: int
                 episode.release_name = ""
             episode.status = new_status
             statement = episode.get_sql() if hasattr(episode, "get_sql") else None
+            # get_sql returns None both when the row is unchanged and when SQL generation fails.
+            # A failed generation leaves the episode dirty. An unchanged row does not.
+            if statement is None and getattr(episode, "dirty", False):
+                episode.status = previous_status
+                episode.release_name = previous_release
+                write_error = StatusUpdateError("Could not save episode status", 500)
+                break
             # Commit before releasing the lock so a second request cannot write an older status later.
             if statement:
                 try:

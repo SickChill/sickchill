@@ -73,16 +73,21 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmltcG9ydCByZVxuZnJvbSB0aW1lIGltcG9ydCB0
             rel="stylesheet"
         >
 
+        {% if py("layouts/main.html", "settings.THEME_NAME != \"light\"") %}
         <link
             
             href="{{ out("layouts/main.html", "static_url(urljoin('css/', '.'.join((settings.THEME_NAME, 'css'))))", [], False) }}"
             rel="stylesheet"
         >
+        {% endif %}
+        {% block css %}{{ ensure("layouts/main.html") }}{% endblock %}
+        {% if py("layouts/main.html", "settings.CUSTOM_CSS") %}
         <link
             
             href="{{ out("layouts/main.html", "static_url('ui/custom.css', include_version=False)", [], False) }}"
             rel="stylesheet"
         >
+        {% endif %}
         <meta content="noindex, nofollow" name="robots">
 
         <meta content="IE=edge" http-equiv="X-UA-Compatible">
@@ -193,11 +198,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmltcG9ydCByZVxuZnJvbSB0aW1lIGltcG9ydCB0
             sizes="192x192"
         >
         {% endif %}
-        {% block css %}{{ ensure("layouts/main.html") }}{% endblock %}
-
-        {% if py("layouts/main.html", "settings.CUSTOM_CSS") %}
         <link href="{{ out("layouts/main.html", "static_url('images/ico/site.webmanifest')", [], False) }}" rel="manifest">
-        {% endif %}
     </head>
     <body data-action="{{ out("layouts/main.html", "action", [], False) }}" data-controller="{{ out("layouts/main.html", "controller", [], False) }}">
         <nav class="navbar navbar-default navbar-fixed-top hidden-print">

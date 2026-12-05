@@ -25,7 +25,7 @@ import textwrap
 from collections.abc import Callable
 
 import markupsafe
-from jinja2 import BaseLoader, Environment
+from jinja2 import BaseLoader, Environment, Template
 from markupsafe import Markup
 
 from sickchill import settings
@@ -36,6 +36,7 @@ _render_kwargs: contextvars.ContextVar[dict] = contextvars.ContextVar("sickchill
 
 _COMPILED: dict[str, CompiledPage] = {}
 _ENV: Environment | None = None
+_FRAGMENTS: dict[str, Template] = {}
 _REWRITES: dict[str, str] = {}
 
 
@@ -1224,17 +1225,25 @@ def _unwrap_embedded_jinja(source: str) -> str:
     )
 
 
+def _fragment(source: str) -> Template:
+    template = _FRAGMENTS.get(source)
+    if template is None:
+        template = _environment().from_string(source)
+        _FRAGMENTS[source] = template
+    return template
+
+
 def try_render(try_source: str, except_source: str, spec: str):
     frames = _frames.get()
     depth = len(frames)
     try_source = _unwrap_embedded_jinja(try_source)
     except_source = _unwrap_embedded_jinja(except_source)
     try:
-        return Markup(_environment().from_string(try_source).render())
+        return Markup(_fragment(try_source).render())
     except Exception as error:
         del frames[depth:]
         if _exception_matches(error, spec):
-            return Markup(_environment().from_string(except_source).render())
+            return Markup(_fragment(except_source).render())
         raise
 
 
@@ -1299,6 +1308,7 @@ def clear_cache() -> None:
     global _ENV
     _COMPILED.clear()
     _REWRITES.clear()
+    _FRAGMENTS.clear()
     _ENV = None
 
 

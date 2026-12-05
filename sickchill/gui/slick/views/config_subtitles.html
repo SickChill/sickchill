@@ -296,12 +296,13 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbC5zaG93IGltcG9ydCBzdWJ0aXRsZXNcbmZyb20gc2lj
 
                         <div class="field-pair row">
                             <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
-                                <span class="component-title">{{ out("config_subtitles.html", "_('Extra Scripts')", [], False) }}</span>
+                                <label class="component-title" for="subtitles_extra_scripts">{{ out("config_subtitles.html", "_('Extra Scripts')", [], False) }}</label>
                             </div>
                             <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
                                 <div class="row">
                                     <div class="col-md-12">
                                         <input
+                                            id="subtitles_extra_scripts"
                                             type="text"
                                             class="form-control input-sm input350"
                                             autocapitalize="off"
@@ -382,7 +383,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbC5zaG93IGltcG9ydCBzdWJ0aXRsZXNcbmZyb20gc2lj
                                             width="16"
                                         >
                                     </a>
-                                    <span class="align-middle text-center">{{ out("config_subtitles.html", "curService['name']", [], False) }}</span>
+                                    <label class="align-middle text-center" for="enable_{{ out("config_subtitles.html", "curService['name']", [], False) }}">{{ out("config_subtitles.html", "curService['name']", [], False) }}</label>
                                     <span class="ui-icon ui-icon-arrowthick-2-n-s pull-right align-middle text-center"></span>
                                 </li>
                                 {{ pop_frame() }}{% endfor %}
