@@ -62,6 +62,7 @@ class AnimeNumberingSceneExceptionTests(unittest.TestCase):
         with (
             patch("sickchill.show.scene_exceptions.get_scene_exception_by_name", return_value=exception) as exception_by_name,
             patch("sickchill.show.scene_exceptions.get_scene_exception_by_name_multiple", return_value=[exception]) as exception_rows,
+            patch("sickchill.helper.helpers.get_show", return_value=None),
             patch("sickchill.helper.helpers.get_all_episodes_from_absolute_number", return_value=(2, [21])) as absolute_map,
             patch("sickchill.helper.helpers.get_absolute_number_from_season_and_episode", return_value=400) as season_absolute,
             patch("sickchill.show.scene_numbering.get_indexer_numbering", side_effect=lambda *args, **kwargs: (args[2], args[3])) as scene_map,
@@ -150,6 +151,7 @@ class AnimeNumberingSceneExceptionTests(unittest.TestCase):
 
         with (
             patch("sickchill.show.scene_exceptions.get_scene_exception_by_name_multiple", return_value=[(74796, 17)]),
+            patch("sickchill.helper.helpers.get_show", return_value=None),
             patch("sickchill.helper.helpers.get_all_episodes_from_absolute_number") as absolute_map,
             patch("sickchill.helper.helpers.get_absolute_number_from_season_and_episode", return_value=400) as season_absolute,
             patch("sickchill.show.scene_numbering.get_indexer_numbering", side_effect=scene_to_indexer),
@@ -187,6 +189,7 @@ class AnimeNumberingSceneExceptionTests(unittest.TestCase):
         show = _show(ANIME_SEASON_EPISODE)
         with (
             patch("sickchill.show.scene_exceptions.get_scene_exception_by_name_multiple", return_value=[(74796, 17)]) as exception_rows,
+            patch("sickchill.helper.helpers.get_show", return_value=None),
             patch("sickchill.helper.helpers.get_absolute_number_from_season_and_episode", return_value=None),
         ):
             result = NameParser(show_object=show, parse_method="anime").parse(TYBW_NAME, cache_result=False, skip_scene_detection=True)
