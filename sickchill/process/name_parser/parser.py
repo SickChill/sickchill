@@ -296,8 +296,9 @@ class NameParser(object):
                 new_episode_numbers.append(e)
                 new_season_numbers.append(s)
 
-        elif best_result.show.is_anime and uses_absolute_numbering(best_result.show) and best_result.ab_episode_numbers:
-            # Absolute numbering only when the show is configured for it and the release has absolute numbers.
+        elif best_result.show.is_anime and best_result.ab_episode_numbers and (uses_absolute_numbering(best_result.show) or best_result.season_number is None):
+            # Absolute mode always converts absolute numbers. A season/episode show does too
+            # when the release has no season number. An SxxExx release stays on the season branch.
             logger.debug(f"Anime numbering mode absolute for '{best_result.series_name}'; converting absolute numbers {best_result.ab_episode_numbers}")
             best_result.scene_season = scene_exceptions.get_scene_exception_by_name(best_result.series_name)[1]
             for epAbsNo in best_result.ab_episode_numbers:
@@ -326,7 +327,9 @@ class NameParser(object):
                     )
                 else:
                     logger.debug(f"Anime numbering mode season/episode for '{best_result.series_name}'")
-                exception_season = scene_exceptions.get_exception_season(best_result.series_name)
+                # Directory scans pass skip_scene_detection so the filename season is already the indexer season.
+                if not skip_scene_detection:
+                    exception_season = scene_exceptions.get_exception_season(best_result.series_name, best_result.show.indexerid)
                 if exception_season is not None:
                     mode_name = "absolute" if uses_absolute_numbering(best_result.show) else "season/episode"
                     logger.debug(f"Applying scene exception season {exception_season} for '{best_result.series_name}' (anime mode: {mode_name})")

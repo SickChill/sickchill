@@ -163,11 +163,25 @@ def get_scene_exception_by_name(show_name: str) -> tuple:
     return get_scene_exception_by_name_multiple(show_name)[0]
 
 
-def get_exception_season(series_name: str) -> int | None:
-    """Return the scene exception season for a name, or None if not found / generic (-1)."""
-    result = get_scene_exception_by_name(series_name)
-    if result and result[1] not in (None, -1):
-        return int(result[1])
+def get_exception_season(series_name: str, indexer_id: int | None = None) -> int | None:
+    """Return a specific scene-exception season, or None when none applies.
+
+    Rows come from every match, not only the first. Generic seasons (-1) are not
+    overrides. Season 0 is. A different show's row is ignored when indexer_id is set.
+    """
+    wanted_id = None
+    if indexer_id is not None:
+        try:
+            wanted_id = int(indexer_id)
+        except (TypeError, ValueError):
+            return None
+
+    for row_indexer, season in get_scene_exception_by_name_multiple(series_name):
+        if season in (None, -1):
+            continue
+        if wanted_id is not None and row_indexer != wanted_id:
+            continue
+        return int(season)
     return None
 
 
