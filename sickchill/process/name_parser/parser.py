@@ -11,6 +11,7 @@ from dateutil.parser import parse
 
 import sickchill
 from sickchill import common, db, logger
+from sickchill.common import uses_absolute_numbering
 from sickchill.helper import helpers
 from sickchill.helper.common import remove_extension
 from sickchill.process.name_parser import regexes
@@ -258,6 +259,7 @@ class NameParser(object):
         new_episode_numbers = []
         new_season_numbers = []
         new_absolute_numbers = []
+        applied_exception_season = None
 
         # if we have an air-by-date show then get the real season/episode numbers
         if best_result.is_air_by_date:
@@ -294,7 +296,10 @@ class NameParser(object):
                 new_episode_numbers.append(e)
                 new_season_numbers.append(s)
 
-        elif best_result.show.is_anime and best_result.ab_episode_numbers:
+        elif best_result.show.is_anime and best_result.ab_episode_numbers and (uses_absolute_numbering(best_result.show) or best_result.season_number is None):
+            # Absolute mode always converts absolute numbers. A season/episode show does too
+            # when the release has no season number. An SxxExx release stays on the season branch.
+            logger.debug(f"Anime numbering mode absolute for '{best_result.series_name}'; converting absolute numbers {best_result.ab_episode_numbers}")
             best_result.scene_season = scene_exceptions.get_scene_exception_by_name(best_result.series_name)[1]
             for epAbsNo in best_result.ab_episode_numbers:
                 a = epAbsNo
@@ -310,45 +315,67 @@ class NameParser(object):
                 new_episode_numbers.extend(e)
                 new_season_numbers.append(s)
 
-        elif best_result.season_number and best_result.episode_numbers:
-            # Preserve pre-scene list for multi-ep sanity (e.g. S01E01-E03 → [1,2,3]).
-            release_episode_numbers = list(best_result.episode_numbers)
-            release_season_number = best_result.season_number
-
-            for epNo in best_result.episode_numbers:
-                s = best_result.season_number
-                e = epNo
-
-                if best_result.show.is_scene and not skip_scene_detection:
-                    (s, e) = scene_numbering.get_indexer_numbering(best_result.show.indexerid, best_result.show.indexer, best_result.season_number, epNo)
-                if best_result.show.is_anime:
-                    a = helpers.get_absolute_number_from_season_and_episode(best_result.show, s, e)
-                    if a:
-                        new_absolute_numbers.append(a)
-
-                new_episode_numbers.append(e)
-                new_season_numbers.append(s)
-
-            # Contiguous multi-ep in the release (E01-E03) that scene-maps to a gapped
-            # set (E01,E04,E07) almost always means the filename already used indexer
-            # numbering (e.g. Official shorts), not scene/DVD pack numbers.
-            if (
-                best_result.show.is_scene
-                and not skip_scene_detection
-                and len(release_episode_numbers) > 1
-                and self._is_contiguous(release_episode_numbers)
-                and new_episode_numbers
-                and not self._is_contiguous(new_episode_numbers)
-            ):
-                logger.debug(
-                    "Scene numbering mapped contiguous multi-ep {release} to non-contiguous "
-                    "{converted}; keeping release episode numbers (likely already indexer order)".format(
-                        release=release_episode_numbers, converted=sorted(set(new_episode_numbers))
+        elif best_result.season_number is not None and best_result.episode_numbers:
+            # Season 0 with no scene-exception override keeps the historical "no conversion" path.
+            exception_season = None
+            if best_result.show.is_anime:
+                if uses_absolute_numbering(best_result.show):
+                    episode_text = "".join(f"E{episode:02d}" for episode in best_result.episode_numbers)
+                    logger.debug(
+                        f"Anime numbering mode absolute for '{best_result.series_name}' with no absolute numbers; "
+                        f"using season/episode S{best_result.season_number:02d}{episode_text}"
                     )
-                )
-                new_episode_numbers = list(release_episode_numbers)
-                new_season_numbers = [release_season_number]
-                new_absolute_numbers = []
+                else:
+                    logger.debug(f"Anime numbering mode season/episode for '{best_result.series_name}'")
+                # Directory scans pass skip_scene_detection so the filename season is already the indexer season.
+                if not skip_scene_detection:
+                    exception_season = scene_exceptions.get_exception_season(best_result.series_name, best_result.show.indexerid)
+                if exception_season is not None:
+                    mode_name = "absolute" if uses_absolute_numbering(best_result.show) else "season/episode"
+                    logger.debug(f"Applying scene exception season {exception_season} for '{best_result.series_name}' (anime mode: {mode_name})")
+                    applied_exception_season = exception_season
+
+            if exception_season is not None or best_result.season_number:
+                # Preserve pre-scene list for multi-ep sanity (e.g. S01E01-E03 → [1,2,3]).
+                release_episode_numbers = list(best_result.episode_numbers)
+                # Exception season replaces the release season before scene-to-indexer mapping.
+                mapping_season = exception_season if exception_season is not None else best_result.season_number
+
+                for epNo in best_result.episode_numbers:
+                    s = mapping_season
+                    e = epNo
+
+                    if best_result.show.is_scene and not skip_scene_detection:
+                        (s, e) = scene_numbering.get_indexer_numbering(best_result.show.indexerid, best_result.show.indexer, mapping_season, epNo)
+                    if best_result.show.is_anime:
+                        a = helpers.get_absolute_number_from_season_and_episode(best_result.show, s, e)
+                        if a:
+                            new_absolute_numbers.append(a)
+
+                    new_episode_numbers.append(e)
+                    new_season_numbers.append(s)
+
+                # Contiguous multi-ep in the release (E01-E03) that scene-maps to a gapped
+                # set (E01,E04,E07) almost always means the filename already used indexer
+                # numbering (e.g. Official shorts), not scene/DVD pack numbers.
+                # Keep an applied exception season; only the episode list rolls back.
+                if (
+                    best_result.show.is_scene
+                    and not skip_scene_detection
+                    and len(release_episode_numbers) > 1
+                    and self._is_contiguous(release_episode_numbers)
+                    and new_episode_numbers
+                    and not self._is_contiguous(new_episode_numbers)
+                ):
+                    logger.debug(
+                        "Scene numbering mapped contiguous multi-ep {release} to non-contiguous "
+                        "{converted}; keeping release episode numbers (likely already indexer order)".format(
+                            release=release_episode_numbers, converted=sorted(set(new_episode_numbers))
+                        )
+                    )
+                    new_episode_numbers = list(release_episode_numbers)
+                    new_season_numbers = [mapping_season]
+                    new_absolute_numbers = []
 
         # need to do a quick sanity check regex.  It's possible that we now have episodes
         # from more than one season (by tvdb numbering), and this is just too much
@@ -372,6 +399,10 @@ class NameParser(object):
         if new_season_numbers and new_episode_numbers:
             best_result.episode_numbers = new_episode_numbers
             best_result.season_number = new_season_numbers[0]
+
+        if applied_exception_season is not None and best_result.season_number is not None and best_result.episode_numbers:
+            episode_text = "".join(f"E{episode:02d}" for episode in best_result.episode_numbers)
+            logger.debug(f"Scene exception season override result: S{best_result.season_number:02d}{episode_text} for '{best_result.series_name}'")
 
         if best_result.show.is_scene and not skip_scene_detection:
             logger.debug(f"Converted parsed result {best_result.original_name} into {best_result}")
