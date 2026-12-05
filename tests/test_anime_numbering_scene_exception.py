@@ -285,16 +285,21 @@ class ParserCacheIdentityTests(unittest.TestCase):
         self.assertEqual(second.season_number, 17)
         self.assertEqual(second.episode_numbers, [41])
 
-    def test_unrelated_scene_flag_still_reuses_cache(self):
-        show = _show(ANIME_SEASON_EPISODE, scene=False)
+    def test_enabled_scene_numbering_returns_converted_episode(self):
+        show = _show(ANIME_SEASON_EPISODE, scene=True)
         parser = NameParser(show_object=show, parse_method="anime")
-        with self._patches(show, [(74796, 17)]):
-            first = parser.parse(TYBW_NAME, cache_result=True)
-            show.is_scene = True
-            second = parser.parse(TYBW_NAME, cache_result=True)
 
-        self.assertIs(second, first)
-        self.assertEqual(second.season_number, 17)
+        def scene_to_indexer(_indexer_id, _indexer, season, episode, fallback_to_xem=True):
+            return season, episode + 1
+
+        with (
+            self._patches(show, [(74796, 17)]),
+            patch("sickchill.show.scene_numbering.get_indexer_numbering", side_effect=scene_to_indexer),
+        ):
+            result = parser.parse(TYBW_NAME, cache_result=True)
+
+        self.assertEqual(result.season_number, 17)
+        self.assertEqual(result.episode_numbers, [42])
 
     def test_drop_show_removes_only_that_show(self):
         bleach = SimpleNamespace(show=SimpleNamespace(indexer=1, indexerid=74796))
