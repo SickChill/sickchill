@@ -1,0 +1,162 @@
+"""Anime numbering mode gates absolute conversion; scene-exception seasons override SxxExx."""
+
+from __future__ import annotations
+
+import logging
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from sickchill.common import ANIME_ABSOLUTE, ANIME_NONE, ANIME_SEASON_EPISODE
+from sickchill.process.name_parser.parser import NameParser
+from sickchill.show import scene_exceptions
+
+TYBW_NAME = "Bleach - Thousand Year Blood War - S01E41 - GOD OF THUNDER.mkv"
+ABSOLUTE_NAME = "Show Name - 265.mkv"
+
+
+def _show(anime_mode: int, *, scene: bool = False, name: str = "Bleach"):
+    return SimpleNamespace(
+        anime=anime_mode,
+        is_anime=anime_mode > 0,
+        is_scene=scene,
+        indexerid=74796,
+        indexer=1,
+        name=name,
+        show_name=name,
+        custom_name="",
+    )
+
+
+class ExceptionSeasonTests(unittest.TestCase):
+    def test_specific_season(self):
+        with patch("sickchill.show.scene_exceptions.get_scene_exception_by_name", return_value=(74796, 17)):
+            self.assertEqual(scene_exceptions.get_exception_season("Bleach - Thousand Year Blood War"), 17)
+
+    def test_generic_season_is_ignored(self):
+        with patch("sickchill.show.scene_exceptions.get_scene_exception_by_name", return_value=(74796, -1)):
+            self.assertIsNone(scene_exceptions.get_exception_season("Bleach"))
+
+    def test_missing_name_is_ignored(self):
+        with patch("sickchill.show.scene_exceptions.get_scene_exception_by_name", return_value=(None, None)):
+            self.assertIsNone(scene_exceptions.get_exception_season("nothing useful"))
+
+    def test_specials_season_is_kept(self):
+        with patch("sickchill.show.scene_exceptions.get_scene_exception_by_name", return_value=(74796, 0)):
+            self.assertEqual(scene_exceptions.get_exception_season("Bleach Specials"), 0)
+
+
+class AnimeNumberingSceneExceptionTests(unittest.TestCase):
+    def _parse(self, show, name, exception):
+        with (
+            patch("sickchill.show.scene_exceptions.get_scene_exception_by_name", return_value=exception) as exception_by_name,
+            patch("sickchill.helper.helpers.get_all_episodes_from_absolute_number", return_value=(2, [21])) as absolute_map,
+            patch("sickchill.helper.helpers.get_absolute_number_from_season_and_episode", return_value=400) as season_absolute,
+            patch("sickchill.show.scene_numbering.get_indexer_numbering", side_effect=lambda *args, **kwargs: (args[2], args[3])) as scene_map,
+            patch("sickchill.show.scene_numbering.get_indexer_absolute_numbering", side_effect=lambda *args, **kwargs: args[2]) as scene_absolute,
+            self.assertLogs("sickchill", level=logging.DEBUG) as logs,
+        ):
+            result = NameParser(show_object=show, parse_method="anime" if show.is_anime else "normal").parse(name, cache_result=False)
+        return (
+            result,
+            logs.output,
+            {
+                "exception_by_name": exception_by_name,
+                "absolute_map": absolute_map,
+                "season_absolute": season_absolute,
+                "scene_map": scene_map,
+                "scene_absolute": scene_absolute,
+            },
+        )
+
+    def test_season_episode_mode_applies_tybw_exception(self):
+        show = _show(ANIME_SEASON_EPISODE)
+        result, logs, mocks = self._parse(show, TYBW_NAME, (74796, 17))
+
+        self.assertEqual(result.season_number, 17)
+        self.assertEqual(result.episode_numbers, [41])
+        mocks["absolute_map"].assert_not_called()
+        mocks["exception_by_name"].assert_called_with("Bleach - Thousand Year Blood War")
+        self.assertTrue(any("Applying scene exception season 17" in line for line in logs))
+        self.assertTrue(any("S17E41" in line for line in logs))
+        self.assertTrue(any("numbering mode season/episode" in line for line in logs))
+
+    def test_absolute_mode_keeps_absolute_conversion(self):
+        show = _show(ANIME_ABSOLUTE, name="Show Name")
+        result, logs, mocks = self._parse(show, ABSOLUTE_NAME, (1, -1))
+
+        mocks["absolute_map"].assert_called_once()
+        self.assertEqual(mocks["absolute_map"].call_args.args[1], [265])
+        self.assertEqual(result.season_number, 2)
+        self.assertEqual(result.episode_numbers, [21])
+        self.assertEqual(result.ab_episode_numbers, [265])
+        self.assertTrue(any("numbering mode absolute" in line for line in logs))
+        self.assertFalse(any("Applying scene exception season" in line for line in logs))
+
+    def test_absolute_mode_without_absolute_numbers_still_honours_exception(self):
+        show = _show(ANIME_ABSOLUTE)
+        result, _logs, mocks = self._parse(show, TYBW_NAME, (74796, 17))
+
+        mocks["absolute_map"].assert_not_called()
+        self.assertEqual(result.season_number, 17)
+        self.assertEqual(result.episode_numbers, [41])
+
+    def test_season_episode_mode_without_exception_keeps_filename(self):
+        show = _show(ANIME_SEASON_EPISODE)
+        result, logs, mocks = self._parse(show, TYBW_NAME, (None, None))
+
+        self.assertEqual(result.season_number, 1)
+        self.assertEqual(result.episode_numbers, [41])
+        mocks["absolute_map"].assert_not_called()
+        self.assertFalse(any("Applying scene exception season" in line for line in logs))
+
+    def test_generic_exception_does_not_override_season(self):
+        show = _show(ANIME_SEASON_EPISODE)
+        result, logs, _mocks = self._parse(show, TYBW_NAME, (74796, -1))
+
+        self.assertEqual(result.season_number, 1)
+        self.assertEqual(result.episode_numbers, [41])
+        self.assertFalse(any("Applying scene exception season" in line for line in logs))
+
+    def test_non_anime_show_is_unchanged(self):
+        show = _show(ANIME_NONE, name="Show Name")
+        result, _logs, mocks = self._parse(show, "Show Name - S01E02 - Ep Name.mkv", (74796, 17))
+
+        self.assertEqual(result.season_number, 1)
+        self.assertEqual(result.episode_numbers, [2])
+        mocks["exception_by_name"].assert_not_called()
+        mocks["absolute_map"].assert_not_called()
+        mocks["season_absolute"].assert_not_called()
+
+    def test_scene_numbering_runs_after_exception_season(self):
+        show = _show(ANIME_SEASON_EPISODE, scene=True)
+
+        def scene_to_indexer(_indexer_id, _indexer, season, episode, fallback_to_xem=True):
+            self.assertEqual(season, 17)
+            return 17, episode + 1
+
+        with (
+            patch("sickchill.show.scene_exceptions.get_scene_exception_by_name", return_value=(74796, 17)),
+            patch("sickchill.helper.helpers.get_all_episodes_from_absolute_number") as absolute_map,
+            patch("sickchill.helper.helpers.get_absolute_number_from_season_and_episode", return_value=400) as season_absolute,
+            patch("sickchill.show.scene_numbering.get_indexer_numbering", side_effect=scene_to_indexer),
+        ):
+            result = NameParser(show_object=show, parse_method="anime").parse(TYBW_NAME, cache_result=False)
+
+        absolute_map.assert_not_called()
+        season_absolute.assert_called_once()
+        self.assertEqual(season_absolute.call_args.args[1:], (17, 42))
+        self.assertEqual(result.season_number, 17)
+        self.assertEqual(result.episode_numbers, [42])
+        self.assertEqual(result.ab_episode_numbers, [400])
+
+    def test_exception_season_zero_overrides_specials(self):
+        show = _show(ANIME_SEASON_EPISODE)
+        result, logs, mocks = self._parse(show, "Show Name - S01E05 - Title.mkv", (74796, 0))
+
+        mocks["absolute_map"].assert_not_called()
+        # get_absolute_number_from_season_and_episode ignores season 0; the override still lands.
+        self.assertEqual(result.season_number, 0)
+        self.assertEqual(result.episode_numbers, [5])
+        self.assertTrue(any("Applying scene exception season 0" in line for line in logs))
+        self.assertTrue(any("S00E05" in line for line in logs))

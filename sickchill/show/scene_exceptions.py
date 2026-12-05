@@ -163,6 +163,14 @@ def get_scene_exception_by_name(show_name: str) -> tuple:
     return get_scene_exception_by_name_multiple(show_name)[0]
 
 
+def get_exception_season(series_name: str) -> int | None:
+    """Return the scene exception season for a name, or None if not found / generic (-1)."""
+    result = get_scene_exception_by_name(series_name)
+    if result and result[1] not in (None, -1):
+        return int(result[1])
+    return None
+
+
 def get_scene_exception_by_name_multiple(show_name) -> list:
     """
     Given a show name, return the indexerid of the exception, None if no exception
