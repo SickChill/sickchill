@@ -1762,6 +1762,22 @@ class TVShow(object):
                 )
             )
             return True
+        elif (
+            ep_status in Quality.DOWNLOADED + Quality.SNATCHED + Quality.SNATCHED_PROPER
+            and not preferred_qualities
+            and quality in allowed_qualities
+            and cur_quality not in allowed_qualities
+        ):
+            logger.debug(
+                "Episode already exists with quality {existing_quality}, which is not allowed,"
+                " getting found result for {name} {ep} with quality {new_quality}".format(
+                    existing_quality=Quality.qualityStrings[cur_quality],
+                    new_quality=Quality.qualityStrings[quality],
+                    name=self.name,
+                    ep=episode_num(season, episode),
+                )
+            )
+            return True
         elif cur_quality == Quality.UNKNOWN and manual_search:
             logger.debug(
                 "Episode already exists but quality is Unknown, getting found result for {name} {ep} with quality {quality}".format(
