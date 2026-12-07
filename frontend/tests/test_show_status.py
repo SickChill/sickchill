@@ -316,6 +316,46 @@ def test_partial_episode_cache_loads_the_rest(monkeypatch):
     assert loaded == [True]
 
 
+def test_show_detail_does_not_keep_a_load_a_flush_interrupted(monkeypatch):
+    from sickchill.services.ui.episodes import show_detail
+
+    show = _show({})
+    show._episodes_generation = 0
+    show._episodes_load_lock = threading.Lock()
+    started = threading.Event()
+    release = threading.Event()
+    calls = []
+
+    def load():
+        calls.append("start")
+        if len(calls) == 1:
+            started.set()
+            assert release.wait(5)
+        calls.append("fill")
+        episodes = {1: _episode(1, 1, SKIPPED, title="Partial")}
+        if len(calls) > 2:
+            episodes[2] = _episode(1, 2, SKIPPED, title="Rest")
+        show.episodes = {1: episodes}
+
+    show.load_episodes_from_db = load
+    monkeypatch.setattr(settings, "show_list", [show])
+    worker = threading.Thread(target=lambda: show_detail(303))
+    worker.start()
+    assert started.wait(5)
+    with show._episodes_load_lock:
+        show.episodes = {}
+        show._episodes_generation += 1
+        show._episodes_loaded = False
+    release.set()
+    worker.join(5)
+    assert not worker.is_alive()
+    assert calls == ["start", "fill"]
+    assert show._episodes_loaded is False
+    show_detail(303)
+    assert calls == ["start", "fill", "start", "fill"]
+    assert show._episodes_loaded is True
+
+
 def test_failed_status_write_restores_the_episode(monkeypatch):
     from sickchill.services.ui.episodes import set_episode_status
 

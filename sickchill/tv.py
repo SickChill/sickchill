@@ -138,6 +138,9 @@ class TVShow(object):
 
         self.lock = threading.Lock()
         self.episodes = {}
+        self._episodes_loaded = False
+        self._episodes_generation = 0
+        self._episodes_load_lock = threading.Lock()
         self.next_airdate = ""
         self.release_groups = None
         self.indexer = indexer
@@ -312,12 +315,15 @@ class TVShow(object):
         return self._location
 
     def flush_episodes(self):
-        for current_season in self.episodes:
-            self.episodes[current_season].clear()
+        # The cache clear and the generation bump are one step. A scan that already
+        # started cannot mark this cache complete after the bump.
+        with self._episodes_load_lock:
+            for current_season in self.episodes:
+                self.episodes[current_season].clear()
 
-        self.episodes.clear()
-        # show_detail treats a set flag as a complete cache. An empty cache is not complete.
-        self._episodes_loaded = False
+            self.episodes.clear()
+            self._episodes_generation += 1
+            self._episodes_loaded = False
 
     def refresh(self, force: bool = False, front: bool = False) -> tuple[Union[str, None], "TVShow"]:
         """
@@ -750,6 +756,8 @@ class TVShow(object):
     def load_episodes_from_db(self):
         logger.debug("Loading all episodes from the database")
         scanned_episodes = {}
+        with self._episodes_load_lock:
+            generation = self._episodes_generation
 
         try:
             main_db_con = db.DBConnection()
@@ -795,7 +803,9 @@ class TVShow(object):
         if show_name and showid:
             logger.debug(f"{showid}: Finished loading all episodes for {show_name} from the DB")
 
-        self._episodes_loaded = True
+        with self._episodes_load_lock:
+            if generation == self._episodes_generation:
+                self._episodes_loaded = True
         return scanned_episodes
 
     def load_episodes_from_indexer(self, force_all: bool = False):
@@ -1813,10 +1823,12 @@ class TVShow(object):
     def __getstate__(self):
         d = dict(self.__dict__)
         del d["lock"]
+        del d["_episodes_load_lock"]
         return d
 
     def __setstate__(self, d):
         d["lock"] = threading.Lock()
+        d["_episodes_load_lock"] = threading.Lock()
         self.__dict__.update(d)
 
 

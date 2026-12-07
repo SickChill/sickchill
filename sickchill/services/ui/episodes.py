@@ -90,12 +90,25 @@ def _ensure_episodes_loaded(show) -> None:
     if not callable(loader):
         return
     before = _cached_episode_count(show)
+    lock = getattr(show, "_episodes_load_lock", None)
+    generation = None
+    if lock is not None:
+        with lock:
+            generation = getattr(show, "_episodes_generation", 0)
     loader()
     if getattr(show, "_episodes_loaded", False):
         return
     # Test doubles fill the cache without setting the flag. A failed load leaves the count unchanged.
-    if _cached_episode_count(show) not in {0, before}:
-        show._episodes_loaded = True
+    # A flush during the load bumps the generation, so that partial cache is not complete.
+    if lock is None:
+        if _cached_episode_count(show) not in {0, before}:
+            show._episodes_loaded = True
+        return
+    with lock:
+        if getattr(show, "_episodes_generation", 0) != generation:
+            return
+        if _cached_episode_count(show) not in {0, before}:
+            show._episodes_loaded = True
 
 
 def show_detail(indexer_id: int) -> dict | None:

@@ -1,8 +1,10 @@
 import ast
 import base64
 import binascii
+import datetime
 import json
 import os
+import re
 import threading
 import time
 import urllib.parse
@@ -11,6 +13,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote_plus
 
 import requests
+from markupsafe import Markup
 
 import sickchill
 from sickchill import adba, clients, db, logger, notifiers, settings
@@ -35,7 +38,7 @@ from sickchill.common import (
     parse_anime_mode,
     statusStrings,
 )
-from sickchill.helper import config, filters, helpers, try_int, ui
+from sickchill.helper import config, filters, helpers, network_timezones, scdatetime, try_int, ui
 from sickchill.helper.common import episode_num, pretty_file_size
 from sickchill.helper.exceptions import CantUpdateShowException, NoNFOException, ShowDirectoryNotFoundException
 from sickchill.helper.network_timezones import sc_today
@@ -132,6 +135,225 @@ def _query_show_statistics(today: int, display_specials: bool):
     return show_stat, max_download_count * 100
 
 
+_CONTINUING_STATUS = re.compile(r"(?i)(?:new|returning)\s*series")
+_ENDED_STATUS = re.compile(r"(?i)(?:nded)")
+
+
+def _home_air(ordinal, show):
+    """Format one home air date. An empty value, or ValueError/OSError, is an empty cell."""
+    if not ordinal:
+        return True, "", ""
+    try:
+        parsed = network_timezones.parse_date_time(ordinal, show.airs, show.network)
+        air_date = scdatetime.scdatetime.convert_to_setting(parsed)
+        return False, air_date.isoformat("T"), scdatetime.scdatetime.scfdate(air_date)
+    except (ValueError, OSError):
+        return True, "", ""
+
+
+def home_show_row(show, stat):
+    """Download text, progress, and air dates for one home-list show.
+
+    ``stat`` is that show's ``show_statistics`` row, or None when it has no episode rows.
+    A missing row still produces the unaired progress text.
+    """
+    cur_snatched = 0
+    cur_downloaded = 0
+    cur_total = 0
+    download_stat = "0"
+    download_stat_tip = ""
+    next_ordinal = ""
+    prev_ordinal = ""
+    if stat is not None:
+        next_ordinal = stat["ep_airs_next"]
+        prev_ordinal = stat["ep_airs_prev"]
+        cur_snatched = stat["ep_snatched"] or 0
+        cur_downloaded = stat["ep_downloaded"] or 0
+        cur_total = stat["ep_total"] or 0
+        download_stat = str(cur_downloaded)
+        download_stat_tip = _("Downloaded") + ": " + str(cur_downloaded)
+        if cur_snatched:
+            download_stat += "+" + str(cur_snatched)
+            download_stat_tip += "&#013;" + _("Snatched") + ": " + str(cur_snatched)
+
+    download_stat += " / " + str(cur_total)
+    download_stat_tip += "&#013;" + _("Total") + ": " + str(cur_total)
+    if cur_total:
+        progressbar_percent = cur_downloaded * 100 / float(cur_total)
+    else:
+        progressbar_percent = 100.0
+        download_stat_tip = _("Unaired")
+
+    next_empty, next_iso, next_text = _home_air(next_ordinal, show)
+    prev_empty, prev_iso, prev_text = _home_air(prev_ordinal, show)
+    display_status = show.status
+    if display_status:
+        if _CONTINUING_STATUS.search(show.status):
+            display_status = "Continuing"
+        elif _ENDED_STATUS.search(show.status):
+            display_status = "Ended"
+
+    return {
+        "next_empty": next_empty,
+        "next_iso": next_iso,
+        "next_text": next_text,
+        "prev_empty": prev_empty,
+        "prev_iso": prev_iso,
+        "prev_text": prev_text,
+        "download_stat": download_stat,
+        "download_stat_tip": download_stat_tip,
+        "progressbar_percent": progressbar_percent,
+        "cur_total": cur_total,
+        "show_size": show.show_size or 0,
+        "display_status": display_status,
+    }
+
+
+def _home_rows(shows, anime, show_stat):
+    rows = {}
+    for show in (*shows, *anime):
+        entry = show_stat.get(show.indexerid) if show_stat else None
+        rows[show.indexerid] = home_show_row(show, entry)
+    return rows
+
+
+def display_show_scene_flags(show):
+    """Scene columns are constant for the show. The episode loop used to recompute them on every row."""
+    not_date_or_sport = not show.air_by_date and not show.is_sports
+    scene = bool(not_date_or_sport and not show.is_anime and show.is_scene)
+    scene_anime = bool(not_date_or_sport and show.is_anime and show.is_scene)
+    return scene, scene_anime
+
+
+def _copy_sql_row(row):
+    # sqlite3.Row supports dict() even though iterating the row yields values.
+    return dict(row)
+
+
+def _episode_air(row, show):
+    """Same air-date cases the displayShow cell used: a time, Never, or Unknown."""
+    try:
+        if int(row["airdate"]) > 1:
+            air_date = datetime.datetime.fromordinal(row["airdate"])
+            # Naive UTC epoch, the same instant utcfromtimestamp(0) produced in the template.
+            if air_date > datetime.datetime(1970, 1, 1) and show.network:
+                parsed = network_timezones.parse_date_time(row["airdate"], show.airs, show.network)
+                air_date = scdatetime.scdatetime.convert_to_setting(parsed)
+            return "time", air_date.isoformat("T"), scdatetime.scdatetime.scfdatetime(air_date)
+        return "never", "", ""
+    except Exception:
+        return "unknown", "", ""
+
+
+def _relative_episode_location(location, show_location):
+    if location and show_location and location.lower().startswith(show_location.lower()):
+        return location[len(show_location) + 1 :]
+    return location
+
+
+def _episode_download_url(location):
+    filename = location
+    for root_dir in settings.ROOT_DIRS.split("|")[1:]:
+        if filename.startswith(root_dir):
+            filename = filename.replace(root_dir, "").lstrip("/\\")
+    return urllib.parse.urljoin(settings.DOWNLOAD_URL, urllib.parse.quote(filename))
+
+
+def display_show_episodes(
+    show,
+    sql_results,
+    ep_cats,
+    scene_numbering,
+    xem_numbering,
+    scene_absolute_numbering,
+    xem_absolute_numbering,
+):
+    """Episodes displayShow renders. Skips the rows the template used to continue past.
+
+    The returned dicts keep the SQL columns and add the values that exec_py used to compute.
+    ``sql_results`` itself is left unchanged so the season header can still compare the first database row.
+    """
+    rows = []
+    show_specials = bool(settings.DISPLAY_SHOW_SPECIALS)
+    show_location = show.get_location
+    for current in sql_results:
+        ep_str = str(current["season"]) + "x" + str(current["episode"])
+        if ep_str not in ep_cats:
+            continue
+        if not show_specials and int(current["season"]) == 0:
+            continue
+        row = _copy_sql_row(current)
+        default_season, default_episode, default_absolute_number = 0, 0, 0
+        numbering_key = (row["season"], row["episode"])
+        if numbering_key in xem_numbering:
+            default_season, default_episode = xem_numbering[numbering_key]
+        if row["absolute_number"] in xem_absolute_numbering:
+            default_absolute_number = xem_absolute_numbering[row["absolute_number"]]
+        if row["absolute_number"] in scene_absolute_numbering:
+            sc_absolute = scene_absolute_numbering[row["absolute_number"]]
+            default_absolute_numbering = False
+        else:
+            sc_absolute = default_absolute_number
+            default_absolute_numbering = True
+        if numbering_key in scene_numbering:
+            season_number, episode_number = scene_numbering[numbering_key]
+            default_episode_numbering = False
+        else:
+            season_number, episode_number = default_season, default_episode
+            default_episode_numbering = True
+        episode_location = _relative_episode_location(row["location"], show_location)
+        episode_text = str(row["episode"])
+        if episode_location:
+            # Markup on the left escapes the path and number, same as the old template rewrite.
+            episode_text = Markup('<span title="') + episode_location + Markup('" class="addQTip">') + episode_text + Markup("</span>")
+        air_kind, air_iso, air_text = _episode_air(row, show)
+        cur_status, cur_quality = Quality.splitCompositeStatus(int(row["status"]))
+        download_url = ""
+        if settings.DOWNLOAD_URL and row["location"]:
+            download_url = _episode_download_url(row["location"])
+        row.update(
+            {
+                "ep_str": ep_str,
+                "default_season": default_season,
+                "default_episode": default_episode,
+                "default_absolute_number": default_absolute_number,
+                "season_number": season_number,
+                "episode_number": episode_number,
+                "default_episode_numbering": default_episode_numbering,
+                "sc_absolute": sc_absolute,
+                "default_absolute_numbering": default_absolute_numbering,
+                "episode_location": episode_location,
+                "episode_text": episode_text,
+                "air_kind": air_kind,
+                "air_iso": air_iso,
+                "air_text": air_text,
+                "cur_status": cur_status,
+                "cur_quality": cur_quality,
+                "download_url": download_url,
+            }
+        )
+        rows.append(row)
+    return rows
+
+
+def show_image_urls(static_url, show, bust: bool) -> dict:
+    """Poster, banner, and fanart URLs for displayShow.
+
+    A normal view uses the ``?v=`` digest, so a replaced file is a new URL.
+    After editShow, ``t`` is joined onto that URL for this response only. The page
+    itself is ``no-store``, so the saved show fields are read again as well.
+    """
+    stamp = int(time.time())
+    urls = {}
+    for key, which in (("fanart_url", "fanart"), ("poster_url", "poster_thumb"), ("banner_url", "banner")):
+        url = static_url(show.show_image_url(which))
+        if bust:
+            joiner = "&" if "?" in url else "?"
+            url = f"{url}{joiner}t={stamp}"
+        urls[key] = url
+    return urls
+
+
 @Route("/home(/?.*)", name="home")
 class Home(WebRoot):
     def __init__(self, backend, back2=None):
@@ -219,6 +441,7 @@ class Home(WebRoot):
             topmenu="home",
             sorted_show_lists=[["Shows", shows], ["Anime", anime]],
             show_stat=stats[0],
+            home_rows=_home_rows(shows, anime, stats[0]),
             max_download_count=stats[1],
             controller="home",
             action="index",
@@ -289,6 +512,7 @@ class Home(WebRoot):
             topmenu="home",
             sorted_show_lists=[["Shows", shows], ["Anime", anime]],
             show_stat=stats[0],
+            home_rows=_home_rows(shows, anime, stats[0]),
             max_download_count=stats[1],
             controller="home",
             action="index",
@@ -1124,6 +1348,23 @@ class Home(WebRoot):
             },
         )
 
+        scene, scene_anime = display_show_scene_flags(show_obj)
+        scene_numbering = get_scene_numbering_for_show(indexerid, indexer)
+        xem_numbering = get_xem_numbering_for_show(indexerid, indexer)
+        scene_absolute_numbering = get_scene_absolute_numbering_for_show(indexerid, indexer)
+        xem_absolute_numbering = get_xem_absolute_numbering_for_show(indexerid, indexer)
+        episode_rows = display_show_episodes(
+            show_obj,
+            sql_results,
+            episode_categories,
+            scene_numbering,
+            xem_numbering,
+            scene_absolute_numbering,
+            xem_absolute_numbering,
+        )
+        # The from_edit response is no-store, so saved fields reload. t= fetches a replaced image.
+        image_urls = show_image_urls(self.static_url, show_obj, from_edit)
+
         # Season order label: same series-specific TVDB names as editShow (Aired Order, platform titles, …)
         seasons_order_slug = getattr(show_obj, "resolved_seasons_order", None) or getattr(show_obj, "seasons_order", None)
         if not seasons_order_slug:
@@ -1143,16 +1384,22 @@ class Home(WebRoot):
             show_message=show_message,
             show=show_obj,
             sql_results=sql_results,
+            episode_rows=episode_rows,
+            scene=scene,
+            scene_anime=scene_anime,
+            fanart_url=image_urls["fanart_url"],
+            poster_url=image_urls["poster_url"],
+            banner_url=image_urls["banner_url"],
             seasonResults=season_results,
             sorted_show_lists=[["Shows", shows], ["Anime", anime]],
             bwl=bwl,
             ep_counts=ep_counts,
             epCats=episode_categories,
             all_scene_exceptions=show_obj.exceptions,
-            scene_numbering=get_scene_numbering_for_show(indexerid, indexer),
-            xem_numbering=get_xem_numbering_for_show(indexerid, indexer),
-            scene_absolute_numbering=get_scene_absolute_numbering_for_show(indexerid, indexer),
-            xem_absolute_numbering=get_xem_absolute_numbering_for_show(indexerid, indexer),
+            scene_numbering=scene_numbering,
+            xem_numbering=xem_numbering,
+            scene_absolute_numbering=scene_absolute_numbering,
+            xem_absolute_numbering=xem_absolute_numbering,
             seasons_order_slug=seasons_order_slug,
             seasons_order_label=seasons_order_label,
             title=show_obj.name,

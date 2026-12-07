@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import re
+import threading
 
 import pytest
 
@@ -96,3 +98,108 @@ def test_known_static_css_is_served(client):
     response = client.get("/css/style.css")
     assert response.status_code == 200
     assert "text/css" in (response.mimetype or "")
+    assert "max-age=31536000" not in response.headers.get("Cache-Control", "")
+
+    versioned = client.get("/css/style.css?v=abc")
+    assert versioned.status_code == 200
+    assert versioned.headers.get("Cache-Control") == "public, max-age=31536000"
+
+    missing = client.get("/css/no-such-sickchill-file.css?v=abc")
+    assert missing.status_code == 404
+
+
+def test_routes_compile_once(client, monkeypatch):
+    from sickchill.views import dispatch
+
+    dispatch._route_cache["key"] = None
+    dispatch._route_cache["routes"] = None
+    calls = []
+    real_compile = dispatch.re.compile
+
+    def counting(pattern, flags=0):
+        calls.append(pattern)
+        return real_compile(pattern, flags)
+
+    monkeypatch.setattr(dispatch.re, "compile", counting)
+    known = client.get("/login/")
+    assert known.status_code in {200, 302}
+    routes = dispatch._route_cache["routes"]
+    assert routes
+    route_patterns = {pattern if str(pattern).endswith("$") else pattern + "$" for pattern, _regex, _handler, _name in routes}
+    assert route_patterns.issubset(set(calls))
+    after_known = len(calls)
+
+    # The index route matches every other path and redirects an unknown page home.
+    missing = client.get("/this-page-is-not-a-sickchill-route")
+    assert missing.status_code == 302
+    assert missing.headers.get("Location", "").endswith("/home/")
+    assert dispatch._route_cache["routes"] is routes
+    assert route_patterns.isdisjoint(calls[after_known:])
+
+    home = dispatch.reverse_url("home", "")
+    assert home.startswith("/home")
+    assert dispatch._route_cache["routes"] is routes
+    assert route_patterns.isdisjoint(calls[after_known:])
+
+
+def test_route_cache_keeps_one_api_key_with_its_routes(monkeypatch):
+    from sickchill.views import dispatch
+
+    monkeypatch.setattr(settings, "WEB_ROOT", "")
+    monkeypatch.setattr(settings, "API_KEY", "old-key")
+    dispatch._route_cache = {"key": None, "routes": None}
+    started = threading.Event()
+    release = threading.Event()
+    finished = threading.Event()
+    real_routes = dispatch._routes
+    calls = {"n": 0}
+
+    def stall(api_key, root):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            started.set()
+            assert release.wait(2)
+        return real_routes(api_key, root)
+
+    monkeypatch.setattr(dispatch, "_routes", stall)
+    first = {}
+    second = {}
+
+    def rebuild(box, done=None):
+        try:
+            box["routes"] = dispatch._compiled_routes()
+        except Exception as error:
+            box["error"] = error
+        if done is not None:
+            done.set()
+
+    older = threading.Thread(target=rebuild, args=(first,))
+    newer = threading.Thread(target=rebuild, args=(second, finished))
+    published = None
+    try:
+        older.start()
+        assert started.wait(2)
+        monkeypatch.setattr(settings, "API_KEY", "new-key")
+        newer.start()
+        assert not finished.wait(0.1)
+        release.set()
+        older.join(2)
+        newer.join(2)
+        published = dispatch._route_cache
+    finally:
+        release.set()
+        older.join(2)
+        if newer.ident is not None:
+            newer.join(2)
+        dispatch._route_cache = {"key": None, "routes": None}
+
+    assert "error" not in first, first.get("error")
+    assert "error" not in second, second.get("error")
+    assert not older.is_alive()
+    assert not newer.is_alive()
+    old_api = [pattern for pattern, _regex, _handler, _name in first["routes"] if "/api/" in pattern]
+    new_api = [pattern for pattern, _regex, _handler, _name in second["routes"] if "/api/" in pattern]
+    assert old_api == [f"/api/{re.escape('old-key')}(/?.*)"]
+    assert new_api == [f"/api/{re.escape('new-key')}(/?.*)"]
+    assert published["key"][1] == "new-key"
+    assert published["routes"] is second["routes"]

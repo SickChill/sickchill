@@ -4,7 +4,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
 {% extends "layouts/main.html" %}
 
 {% block metas %}{{ ensure("displayShow.html") }}
-<meta data-content="{{ out("displayShow.html", "static_url(show.show_image_url('fanart'))", [], False) }}?t={{ out("displayShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}" data-var="showBackgroundImage">
+<meta data-content="{{ out("displayShow.html", "fanart_url", [], False) }}" data-var="showBackgroundImage">
 {% endblock %}
 {% block scripts %}{{ ensure("displayShow.html") }}
 <script src="{{ out("displayShow.html", "static_url('js/lib/jquery.bookmarkscroll.js')", [], False) }}"></script>
@@ -109,11 +109,11 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
         <div class="row">
             <div class="col-md-12">
                 <div class="poster-container">
-                    <a href="{{ out("displayShow.html", "static_url(show.show_image_url('poster_thumb'))", [], False) }}">
+                    <a href="{{ out("displayShow.html", "poster_url", [], False) }}">
                         <img
                             class="tvshowImg"
                             alt="{{ out("displayShow.html", "_('Poster for')", [], False) }} {{ out("displayShow.html", "show.name", [], False) }}"
-                            src="{{ out("displayShow.html", "static_url(show.show_image_url('poster_thumb'))", [], False) }}?t={{ out("displayShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
+                            src="{{ out("displayShow.html", "poster_url", [], False) }}"
                         >
                     </a>
 
@@ -125,7 +125,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                                 class="pull-right"
                                 style="max-height:50px;border:1px solid black;"
                                 alt="Banner"
-                                src="{{ out("displayShow.html", "static_url(show.show_image_url('banner'))", [], False) }}?t={{ out("displayShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
+                                src="{{ out("displayShow.html", "banner_url", [], False) }}"
                             >
                         </div>
                         <div class="pull-left col-lg-8 col-md-8 col-sm-12 col-xs-12">
@@ -455,8 +455,8 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
 <div class="row">
     <div class="col-md-12">
         {{ exec_py("displayShow.html", "curSeason = -1 ") }}
-        {% for epResult in py("displayShow.html", "sql_results") %}{{ push_frame() }}{{ loop_bind(loop, epResult=epResult) }} {{ exec_py("displayShow.html", "\nepStr = str(epResult[\"season\"]) + \"x\" + str(epResult[\"episode\"])\nif not epStr in epCats:\n    continue\n\nif not settings.DISPLAY_SHOW_SPECIALS and int(epResult[\"season\"]) == 0:\n    continue\n\nscene = False\nscene_anime = False\nif not show.air_by_date and not show.is_sports and not show.is_anime and show.is_scene:\n    scene = True\nelif not show.air_by_date and not show.is_sports and show.is_anime and show.is_scene:\n    scene_anime = True\n\n(default_season, default_episode, default_absolute_number) = (0, 0, 0)\nif (epResult[\"season\"], epResult[\"episode\"]) in xem_numbering:\n    (default_season, default_episode) = xem_numbering[(epResult[\"season\"], epResult[\"episode\"])]\n\nif epResult[\"absolute_number\"] in xem_absolute_numbering:\n    default_absolute_number = xem_absolute_numbering[epResult[\"absolute_number\"]]\n\nif epResult[\"absolute_number\"] in scene_absolute_numbering:\n    scAbsolute = scene_absolute_numbering[epResult[\"absolute_number\"]]\n    default_absolute_numbering = False\nelse:\n    scAbsolute = default_absolute_number\n    default_absolute_numbering = True\n\nif (epResult[\"season\"], epResult[\"episode\"]) in scene_numbering:\n    (season_number, episode_number) = scene_numbering[(epResult[\"season\"], epResult[\"episode\"])]\n    default_episode_numbering = False\nelse:\n    (season_number, episode_number) = (default_season, default_episode)\n    default_episode_numbering = True\n\nepisode_location = epResult[\"location\"]\nif episode_location and show.get_location and episode_location.lower().startswith(show.get_location.lower()):\n    episode_location = episode_location[len(show.get_location)+1:]\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
-        {% if py("displayShow.html", "int(epResult[\"season\"]) != curSeason") %}{% if py("displayShow.html", "epResult[\"season\"] != sql_results[0][\"season\"]") %}                                    </tbody>
+        {% for epResult in py("displayShow.html", "episode_rows") %}{{ push_frame() }}{{ loop_bind(loop, epResult=epResult) }}
+        {% if py("displayShow.html", "int(epResult[\"season\"]) != curSeason") %}{% if py("displayShow.html", "epResult[\"season\"] != sql_results[0][\"season\"]") %} </tbody>
                                 </table>
     </div>
 </div>
@@ -539,15 +539,15 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                     <tbody>
                         {% endif %} {{ exec_py("displayShow.html", "curSeason = epResult[\"season\"] ") }}
                         {% endif %}
-                        <tr id="S{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}E{{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}" class="{{ out("displayShow.html", "Overview.overviewStrings[epCats[epStr]]", [], False) }} season-{{ out("displayShow.html", "curSeason", [], False) }} seasonstyle">
+                        <tr id="S{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}E{{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}" class="{{ out("displayShow.html", "Overview.overviewStrings[epCats[epResult['ep_str']]]", [], False) }} season-{{ out("displayShow.html", "curSeason", [], False) }} seasonstyle">
                             <td class="col-checkbox">
                                 {% if py("displayShow.html", "try_int(epResult[\"status\"]) != UNAIRED") %}
                                 <input
-                                    id="{{ out("displayShow.html", "epStr", [], False) }}"
+                                    id="{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
                                     type="checkbox"
                                     class="epCheck"
                                     aria-label="{{ out("displayShow.html", "_('Select season {season} episode {episode}').format(season=epResult[\"season\"], episode=epResult[\"episode\"])", [], False) }}"
-                                    name="{{ out("displayShow.html", "epStr", [], False) }}"
+                                    name="{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
                                 >
                                 {% endif %}
                             </td>
@@ -568,8 +568,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                                 >
                             </td>
                             <td class="text-center episode">
-                                {{ exec_py("displayShow.html", "\ntext = str(epResult['episode'])\nif episode_location:\n    text = '<span title=\"' + episode_location + '\" class=\"addQTip\">' + text + \"</span>\"\n") }}
-                                {{ out("displayShow.html", "text", [], False) }}
+                                {{ out("displayShow.html", "epResult['episode_text']", [], False) }}
                             </td>
                             <td class="text-center">{{ out("displayShow.html", "epResult[\"absolute_number\"]", [], False) }}</td>
                             <td class="text-center">
@@ -580,13 +579,13 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                                     data-for-episode="{{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
                                     data-for-season="{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}"
                                     maxlength="8"
-                                    placeholder="{{ out("displayShow.html", "str(default_season) + 'x' + str(default_episode)", [], False) }}"
+                                    placeholder="{{ out("displayShow.html", "str(epResult['default_season']) + 'x' + str(epResult['default_episode'])", [], False) }}"
                                     size="6"
                                     title="{{ out("displayShow.html", "_('Change the value here if scene numbering differs from the indexer episode numbering')", [], False) }}"
-                                    {% if py("displayShow.html", "default_episode_numbering") %}
+                                    {% if py("displayShow.html", "epResult['default_episode_numbering']") %}
                                     value=""
                                     {% else %}
-                                    value="{{ out("displayShow.html", "str(season_number)", [], False) }}x{{ out("displayShow.html", "str(episode_number)", [], False) }}"
+                                    value="{{ out("displayShow.html", "str(epResult['season_number'])", [], False) }}x{{ out("displayShow.html", "str(epResult['episode_number'])", [], False) }}"
                                     {% endif %}
                                     style="padding: 0; text-align: center; max-width: 60px;"
                                     autocapitalize="off"
@@ -599,13 +598,13 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                                     class="sceneAbsolute form-control input-scene"
                                     data-for-absolute="{{ out("displayShow.html", "epResult[\"absolute_number\"]", [], False) }}"
                                     maxlength="8"
-                                    placeholder="{{ out("displayShow.html", "str(default_absolute_number)", [], False) }}"
+                                    placeholder="{{ out("displayShow.html", "str(epResult['default_absolute_number'])", [], False) }}"
                                     size="6"
                                     title="{{ out("displayShow.html", "_('Change the value here if scene absolute numbering differs from the indexer absolute numbering')", [], False) }}"
-                                    {% if py("displayShow.html", "default_absolute_numbering") %}
+                                    {% if py("displayShow.html", "epResult['default_absolute_numbering']") %}
                                     value=""
                                     {% else %}
-                                    value="{{ out("displayShow.html", "str(scAbsolute)", [], False) }}"
+                                    value="{{ out("displayShow.html", "str(epResult['sc_absolute'])", [], False) }}"
                                     {% endif %}
                                     style="padding: 0; text-align: center; max-width: 60px;"
                                     autocapitalize="off"
@@ -631,15 +630,22 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                                 >
                                 {% endif %} {{ out("displayShow.html", "epResult[\"name\"]", [], False) }}
                             </td>
-                            <td class="col-name location">{{ out("displayShow.html", "episode_location", [], False) }}</td>
+                            <td class="col-name location">{{ out("displayShow.html", "epResult['episode_location']", [], False) }}</td>
                             <td class="col-ep size">
                                 {% if py("displayShow.html", "epResult[\"file_size\"]") %} {{ out("displayShow.html", "pretty_file_size(epResult[\"file_size\"])", [], False) }}
                                 {% endif %} </td>
                             <td class="col-airdate">
-                                {{ try_render("{[stmt] if py(\"displayShow.html\", \"int(epResult['airdate']) > 1\") [/stmt]}                                    {[expr] exec_py(\"displayShow.html\", \"air_date = datetime.datetime.fromordinal(epResult['airdate']) \") [/expr]}\n{[stmt] if py(\"displayShow.html\", \"air_date > datetime.datetime.utcfromtimestamp(0) and show.network\") [/stmt]}                                        {[expr] exec_py(\"displayShow.html\", \"air_date = scdatetime.scdatetime.convert_to_setting(network_timezones.parse_date_time(epResult['airdate'], show.airs, show.network)) \") [/expr]}\n{[stmt] endif [/stmt]}                                    <time datetime=\"{[expr] out(\"displayShow.html\", \"air_date.isoformat('T')\", [], False) [/expr]}\" class=\"date\">{[expr] out(\"displayShow.html\", \"scdatetime.scdatetime.scfdatetime(air_date)\", [], False) [/expr]}</time>\n{[stmt] else [/stmt]}                                    Never\n{[stmt] endif [/stmt]}", "                                Unknown\n", "Exception") }}                        </td>
+                                {% if py("displayShow.html", "epResult['air_kind'] == 'time'") %}
+                                <time class="date" datetime="{{ out("displayShow.html", "epResult['air_iso']", [], False) }}">{{ out("displayShow.html", "epResult['air_text']", [], False) }}</time>
+                                {% elif py("displayShow.html", "epResult['air_kind'] == 'never'") %}
+                                Never
+                                {% else %}
+                                Unknown
+                                {% endif %}
+                            </td>
                             <td class="col-download">
-                                {% if py("displayShow.html", "settings.DOWNLOAD_URL and epResult['location']") %} {{ exec_py("displayShow.html", "\nfilename = epResult['location']\nfor rootDir in settings.ROOT_DIRS.split('|')[1:]:\n    if filename.startswith(rootDir):\n        filename = filename.replace(rootDir, \"\").lstrip(\"/\\\\\")\nfilename = urljoin(settings.DOWNLOAD_URL, quote(filename))\n") }}
-                                <a href="{{ out("displayShow.html", "filename", [], False) }}">{{ out("displayShow.html", "_('Download')", [], False) }}</a>
+                                {% if py("displayShow.html", "settings.DOWNLOAD_URL and epResult['location']") %}
+                                <a href="{{ out("displayShow.html", "epResult['download_url']", [], False) }}">{{ out("displayShow.html", "_('Download')", [], False) }}</a>
                                 {% endif %} </td>
                             <td class="col-play text-center">
                                 <a class="play-on-kodi {{ out("displayShow.html", "hidden(epResult['location'] and settings.USE_KODI and settings.KODI_HOST)", [], False) }}"
@@ -669,26 +675,25 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                                 >
                                 {% endif %}{% endif %}{{ pop_frame() }}{% endfor %}
                             </td>
-                            {{ exec_py("displayShow.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(epResult[\"status\"])) ") }}
-                            {% if py("displayShow.html", "curQuality != Quality.NONE") %}
-                            <td class="col-status">{{ out("displayShow.html", "renderStatusPill(curStatus)", [], False) }} {{ out("displayShow.html", "renderQualityPill(curQuality)", [], False) }}</td>
+                            {% if py("displayShow.html", "epResult['cur_quality'] != Quality.NONE") %}
+                            <td class="col-status">{{ out("displayShow.html", "renderStatusPill(epResult['cur_status'])", [], False) }} {{ out("displayShow.html", "renderQualityPill(epResult['cur_quality'])", [], False) }}</td>
                             {% else %}
-                            <td class="col-status">{{ out("displayShow.html", "renderStatusPill(curStatus)", [], False) }}</td>
+                            <td class="col-status">{{ out("displayShow.html", "renderStatusPill(epResult['cur_status'])", [], False) }}</td>
                             {% endif %}
                             <td class="col-search">
                                 {% if py("displayShow.html", "int(epResult[\"season\"]) != 0") %}{% if py("displayShow.html", "(int(epResult[\"status\"]) in Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST + Quality.DOWNLOADED ) and settings.USE_FAILED_DOWNLOADS") %} <a
-                                    id="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epStr", [], False) }}"
+                                    id="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
                                     class="epRetry"
                                     href="retryEpisode?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
-                                    name="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epStr", [], False) }}"
+                                    name="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
                                 >
                                     <span class="displayshow-icon-search" title="Retry Download"></span>
                                 </a>
                                 {% else %} <a
-                                    id="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epStr", [], False) }}"
+                                    id="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
                                     class="epSearch"
                                     href="searchEpisode?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
-                                    name="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epStr", [], False) }}"
+                                    name="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
                                 >
                                     <span class="displayshow-icon-search" title="Manual Search"></span>
                                 </a>

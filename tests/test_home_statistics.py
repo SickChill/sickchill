@@ -1,14 +1,25 @@
 """Home page episode statistics stay equal to the old per-show queries."""
 
+import datetime
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from markupsafe import Markup
+
 from sickchill import settings
 from sickchill.common import ARCHIVED, DOWNLOADED, FAILED, SKIPPED, SNATCHED, UNAIRED, WANTED, Quality
 from sickchill.db import DBConnection
+from sickchill.gui import jinja_pages
 from sickchill.show.Show import Show
-from sickchill.views.home import Home, clear_show_statistics_cache
+from sickchill.views.home import (
+    Home,
+    clear_show_statistics_cache,
+    display_show_episodes,
+    display_show_scene_flags,
+    home_show_row,
+    show_image_urls,
+)
 from tests.conftest import SickChillTestDBCase
 
 _TODAY = 20000
@@ -172,6 +183,187 @@ class HomeStatisticsTests(SickChillTestDBCase):
         show_stat, max_download_count = self._stats()
         self.assertEqual(show_stat, {})
         self.assertEqual(max_download_count, 100000)
+
+
+def _listed_show(**overrides):
+    values = {"indexerid": 7, "airs": "20:00", "network": "ABC", "show_size": 10, "status": "Returning Series"}
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def _episode_show(**overrides):
+    values = {
+        "air_by_date": False,
+        "is_sports": False,
+        "is_anime": False,
+        "is_scene": False,
+        "network": "",
+        "airs": "",
+        "get_location": "/tv/Show",
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def _episode(**overrides):
+    values = {
+        "season": 1,
+        "episode": 2,
+        "absolute_number": 5,
+        "status": WANTED,
+        "location": "",
+        "airdate": 1,
+        "name": "Pilot",
+        "description": "",
+        "hasnfo": 0,
+        "hastbn": 0,
+        "file_size": 0,
+        "subtitles": "",
+    }
+    values.update(overrides)
+    return values
+
+
+def test_home_show_row_formats_dates_and_keeps_the_tooltip_break():
+    show = _listed_show()
+    when = datetime.datetime(2020, 1, 2, 3, 4, tzinfo=datetime.timezone.utc)
+    stat = {"ep_airs_next": 737426, "ep_airs_prev": 737000, "ep_snatched": 1, "ep_downloaded": 4, "ep_total": 4}
+    with (
+        patch("sickchill.views.home.network_timezones.parse_date_time", return_value=when),
+        patch("sickchill.views.home.scdatetime.scdatetime.convert_to_setting", side_effect=lambda value: value),
+        patch("sickchill.views.home.scdatetime.scdatetime.scfdate", return_value="02-Jan-2020"),
+    ):
+        row = home_show_row(show, stat)
+
+    assert row["next_empty"] is False
+    assert row["prev_empty"] is False
+    assert row["next_iso"] == when.isoformat("T")
+    assert row["next_text"] == "02-Jan-2020"
+    assert row["download_stat"] == "4+1 / 4"
+    assert row["download_stat_tip"].count("&#013;") == 2
+    assert "\n" not in row["download_stat_tip"]
+    assert row["progressbar_percent"] == 100.0
+    assert row["display_status"] == "Continuing"
+    assert row["show_size"] == 10
+    assert row["cur_total"] == 4
+
+
+def test_home_show_row_empty_cell_when_the_date_raises():
+    show = _listed_show(status="Ended", show_size=None)
+    stat = {"ep_airs_next": 10, "ep_airs_prev": None, "ep_snatched": 0, "ep_downloaded": 0, "ep_total": 0}
+    with patch("sickchill.views.home.network_timezones.parse_date_time", side_effect=ValueError("bad")):
+        row = home_show_row(show, stat)
+
+    assert row["next_empty"] is True
+    assert row["next_text"] == ""
+    assert row["prev_empty"] is True
+    assert row["download_stat"] == "0 / 0"
+    assert row["download_stat_tip"] == _("Unaired")
+    assert row["progressbar_percent"] == 100.0
+    assert row["display_status"] == "Ended"
+    assert row["show_size"] == 0
+
+    with patch("sickchill.views.home.network_timezones.parse_date_time", side_effect=OSError("bad")):
+        raised = home_show_row(show, stat)
+    assert raised["next_empty"] is True
+
+
+def test_home_show_row_without_a_stat_entry_is_unaired():
+    row = home_show_row(_listed_show(status="", show_size=0), None)
+    assert row["download_stat"] == "0 / 0"
+    assert row["download_stat_tip"] == _("Unaired")
+    assert row["progressbar_percent"] == 100.0
+    assert row["next_empty"] is True
+    assert row["prev_empty"] is True
+    assert row["display_status"] == ""
+
+
+def test_display_episodes_skip_a_hidden_special_and_keep_never(monkeypatch):
+    monkeypatch.setattr(settings, "DISPLAY_SHOW_SPECIALS", False)
+    monkeypatch.setattr(settings, "DOWNLOAD_URL", "")
+    show = _episode_show()
+    special = _episode(season=0, episode=1)
+    regular = _episode(season=1, episode=3, airdate=1)
+    source = [special, regular]
+    rendered = display_show_episodes(show, source, {"0x1": 1, "1x3": 1}, {}, {}, {}, {})
+
+    assert source[0]["season"] == 0
+    assert [row["ep_str"] for row in rendered] == ["1x3"]
+    assert rendered[0]["air_kind"] == "never"
+    assert rendered[0]["cur_status"] == WANTED
+    assert rendered[0]["cur_quality"] == Quality.NONE
+
+    monkeypatch.setattr(settings, "DISPLAY_SHOW_SPECIALS", True)
+    shown = display_show_episodes(show, source, {"0x1": 1, "1x3": 1}, {}, {}, {}, {})
+    assert [row["ep_str"] for row in shown] == ["0x1", "1x3"]
+
+
+def test_display_episodes_scene_show_uses_xem_defaults(monkeypatch):
+    monkeypatch.setattr(settings, "DISPLAY_SHOW_SPECIALS", False)
+    monkeypatch.setattr(settings, "DOWNLOAD_URL", "")
+    show = _episode_show(is_scene=True)
+    row = _episode(season=1, episode=2, absolute_number=9)
+    rendered = display_show_episodes(show, [row], {"1x2": 1}, {}, {(1, 2): (3, 4)}, {}, {9: 12})
+
+    assert rendered[0]["default_season"] == 3
+    assert rendered[0]["default_episode"] == 4
+    assert rendered[0]["default_absolute_number"] == 12
+    assert rendered[0]["season_number"] == 3
+    assert rendered[0]["episode_number"] == 4
+    assert rendered[0]["default_episode_numbering"] is True
+    assert rendered[0]["sc_absolute"] == 12
+    assert rendered[0]["default_absolute_numbering"] is True
+    scene, scene_anime = display_show_scene_flags(show)
+    assert scene is True
+    assert scene_anime is False
+
+
+def test_display_episodes_skip_a_row_without_a_category(monkeypatch):
+    monkeypatch.setattr(settings, "DISPLAY_SHOW_SPECIALS", True)
+    monkeypatch.setattr(settings, "DOWNLOAD_URL", "")
+    assert display_show_episodes(_episode_show(), [_episode()], {}, {}, {}, {}, {}) == []
+
+
+def test_display_episode_location_stays_text(monkeypatch):
+    monkeypatch.setattr(settings, "DISPLAY_SHOW_SPECIALS", False)
+    monkeypatch.setattr(settings, "DOWNLOAD_URL", "")
+    show = _episode_show()
+    row = _episode(location="/tv/Show/Season 1/ep.mkv")
+    rendered = display_show_episodes(show, [row], {"1x2": 1}, {}, {}, {}, {})
+
+    assert rendered[0]["name"] == "Pilot"
+    assert rendered[0]["episode_location"] == "Season 1/ep.mkv"
+    episode_text = rendered[0]["episode_text"]
+    assert isinstance(episode_text, Markup)
+    assert str(jinja_pages._format_value(episode_text, (), False)) == '<span title="Season 1/ep.mkv" class="addQTip">2</span>'
+    assert rendered[0]["location"] == "/tv/Show/Season 1/ep.mkv"
+
+    hostile = _episode(location='/tv/Show/Season 1/room "a" <b>.mkv', name="I'm Robbing the House")
+    marked = display_show_episodes(show, [hostile], {"1x2": 1}, {}, {}, {}, {})
+    assert marked[0]["name"] == "I'm Robbing the House"
+    assert str(jinja_pages._format_value(marked[0]["episode_text"], (), False)) == (
+        '<span title="Season 1/room &#34;a&#34; &lt;b&gt;.mkv" class="addQTip">2</span>'
+    )
+
+
+def test_edited_show_image_urls_reload_replaced_files():
+    show = SimpleNamespace(show_image_url=lambda which: f"cache/images/{which}.jpg")
+    plain = show_image_urls(lambda path: f"/{path}?v=digest", show, False)
+    assert plain["fanart_url"] == "/cache/images/fanart.jpg?v=digest"
+    assert plain["poster_url"] == "/cache/images/poster_thumb.jpg?v=digest"
+    assert plain["banner_url"] == "/cache/images/banner.jpg?v=digest"
+    assert "t=" not in plain["banner_url"]
+
+    edited = show_image_urls(lambda path: f"/{path}?v=digest", show, True)
+    assert edited["fanart_url"].startswith("/cache/images/fanart.jpg?v=digest&t=")
+    assert edited["poster_url"].startswith("/cache/images/poster_thumb.jpg?v=digest&t=")
+    assert edited["banner_url"].startswith("/cache/images/banner.jpg?v=digest&t=")
+    stamp = edited["fanart_url"].rsplit("t=", 1)[1]
+    assert edited["poster_url"].endswith("t=" + stamp)
+
+    missing = show_image_urls(lambda path: f"/{path}", show, True)
+    assert missing["poster_url"].startswith("/cache/images/poster_thumb.jpg?t=")
+    assert "&" not in missing["poster_url"]
 
 
 if __name__ == "__main__":
