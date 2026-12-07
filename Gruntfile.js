@@ -8,6 +8,14 @@ module.exports = function (grunt) {
         return /\.min\.js$/.test(filepath) || /-min\.js$/.test(filepath);
     }
 
+    // Upstream min files point at maps that are not copied into gui/slick/js.
+    // Left in a bundle, the browser requests them next to vendor-*.min.js and 404s.
+    function stripSourceMappingUrl(code) {
+        return code
+            .replace(/^[ \t]*\/\/[#@][ \t]*sourceMappingURL=\S+[ \t]*\r?\n?/gm, '')
+            .replace(/^[ \t]*\/\*[#@][ \t]*sourceMappingURL=\S+[ \t]*\*\/[ \t]*\r?\n?/gm, '');
+    }
+
     // Widgets the slick GUI actually calls, plus their 1.12 internals.
     // Dropped: datepicker, effect.js + effects/*, accordion, tooltip, spinner,
     // droppable, selectable, selectmenu, progressbar.
@@ -563,7 +571,8 @@ module.exports = function (grunt) {
         function minifyFile(filepath) {
             const src = grunt.file.read(filepath);
             if (isAlreadyMinified(filepath)) {
-                return {code: src, skipped: true, srcBytes: src.length, outBytes: src.length};
+                const code = stripSourceMappingUrl(src);
+                return {code, skipped: true, srcBytes: src.length, outBytes: code.length};
             }
 
             const result = UglifyJS.minify(src, {module: false});
@@ -571,7 +580,8 @@ module.exports = function (grunt) {
                 grunt.fatal(filepath + ': ' + result.error);
             }
 
-            return {code: result.code, skipped: false, srcBytes: src.length, outBytes: result.code.length};
+            const code = stripSourceMappingUrl(result.code);
+            return {code, skipped: false, srcBytes: src.length, outBytes: code.length};
         }
 
         function collectParts(names) {
