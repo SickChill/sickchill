@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",
-    "@babel/preset-env": "^7.29.14",
+    "@babel/preset-env": "^7.29.17",
     "@popperjs/core": "^2.11.8",
     "ava": "^8.4.0",
     "babel-loader": "^10.0.0",
