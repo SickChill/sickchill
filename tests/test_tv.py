@@ -2,6 +2,7 @@
 Test tv
 """
 
+import threading
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -223,6 +224,44 @@ class TVTests(conftest.SickChillTestDBCase):
 
         self.assertEqual(show.episodes, {})
         self.assertFalse(show._episodes_loaded)
+        self.assertEqual(show._episodes_generation, 1)
+
+    def test_flush_during_load_does_not_mark_the_cache_complete(self):
+        show = TVShow(1, 94)
+        show.name = "Flush During Load"
+        episode = TVEpisode(show, 1, 1)
+        episode.dirty = False
+        episode.lock = threading.Lock()
+        show.episodes[1] = {1: episode}
+        row = self._db_episode_row(show)
+        started = threading.Event()
+        release = threading.Event()
+        errors = []
+
+        def load_from_db(*_args, **_kwargs):
+            started.set()
+            release.wait(5)
+            return True
+
+        def run_load():
+            try:
+                show.load_episodes_from_db()
+            except Exception as error:
+                errors.append(error)
+
+        with patch("sickchill.tv.db.DBConnection") as connection, patch.object(episode, "load_from_db", side_effect=load_from_db):
+            connection.return_value.select.return_value = [row]
+            worker = threading.Thread(target=run_load)
+            worker.start()
+            self.assertTrue(started.wait(5))
+            show.flush_episodes()
+            release.set()
+            worker.join(5)
+
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(errors, [])
+        self.assertFalse(show._episodes_loaded)
+        self.assertEqual(show._episodes_generation, 1)
 
     def _run_indexer_batch(self, show, episode, rows, cursor, sql, get_sql_calls):
         episode.dirty = True
