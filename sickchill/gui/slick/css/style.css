@@ -161,7 +161,6 @@ inc_top.mako
 .ui-tabs .ui-tabs-nav {
     padding-left: 0;
     border-width: 0;
-    -moz-border-radius: 0;
     -webkit-border-radius: 0;
     border-radius: 0;
     background: transparent;
@@ -474,7 +473,6 @@ home.mako
 }
 
 .progress-100 {
-    -moz-border-radius: 3px;
     -webkit-border-radius: 3px;
     border-radius: 3px;
     background-image: -moz-linear-gradient(#A6CF41, #5B990D);
@@ -484,7 +482,6 @@ home.mako
 }
 
 .progress-80 {
-    -moz-border-radius: 3px;
     -webkit-border-radius: 3px;
     border-radius: 3px;
     background-image: -moz-linear-gradient(#E1FF97, #9DB269);
@@ -494,7 +491,6 @@ home.mako
 }
 
 .progress-60 {
-    -moz-border-radius: 3px;
     -webkit-border-radius: 3px;
     border-radius: 3px;
     background-image: -moz-linear-gradient(#FAD440, #F2A70D);
@@ -504,7 +500,6 @@ home.mako
 }
 
 .progress-40 {
-    -moz-border-radius: 3px;
     -webkit-border-radius: 3px;
     border-radius: 3px;
     background-image: -moz-linear-gradient(#FAB543, #F2700D);
@@ -514,7 +509,6 @@ home.mako
 }
 
 .progress-20 {
-    -moz-border-radius: 3px;
     -webkit-border-radius: 3px;
     border-radius: 3px;
     background-image: -moz-linear-gradient(#DA5945, #B11A10);
@@ -2499,7 +2493,6 @@ span.quality, span.status {
     display: inline-block;
     padding: 2px 4px;
     -webkit-border-radius: 4px;
-    -moz-border-radius: 4px;
     border-radius: 4px;
     background-image: -webkit-linear-gradient(top, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.25));
     background-image: -moz-linear-gradient(top, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.25));
@@ -2697,7 +2690,6 @@ pre {
     background: -webkit-gradient(linear, left top, left bottom, from(#555555), to(#333333));
     background: -moz-linear-gradient(top, #555555, #333333);
     background-color: #333333;
-    filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#555555', endColorstr='#333333');
 }
 
 .navbar-default .navbar-collapse,
@@ -2869,20 +2861,15 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 
 .btn {
     display: inline-block;
-    *display: inline;
     padding: 4px 10px 4px;
     border: 1px solid #CCCCCC;
-    *border: 0;
     border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
     border-color: #E6E6E6 #E6E6E6 #BFBFBF;
     -webkit-border-radius: 4px;
-    -moz-border-radius: 4px;
     border-radius: 4px;
     border-bottom-color: #B3B3B3;
     margin-bottom: 0;
-    *margin-left: .3em;
     background-color: #F5F5F5;
-    *background-color: #E6E6E6;
     background-image: -ms-linear-gradient(top, #FFFFFF, #E6E6E6);
     background-image: -webkit-gradient(linear, 0 0, 0 100%, from(#FFFFFF), to(#E6E6E6));
     background-image: -webkit-linear-gradient(top, #FFFFFF, #E6E6E6);
@@ -2891,13 +2878,11 @@ fieldset[disabled] .navbar-default .btn-link:focus {
     background-image: -moz-linear-gradient(top, #FFFFFF, #E6E6E6);
     background-repeat: repeat-x;
     -webkit-box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 2px rgba(0, 0, 0, 0.05);
-    -moz-box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 2px rgba(0, 0, 0, 0.05);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 2px rgba(0, 0, 0, 0.05);
     color: #333333;
     cursor: pointer;
     font-size: 12px;
     line-height: 16px;
-    *line-height: 20px;
     text-align: center;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.75);
     vertical-align: middle;
@@ -2907,8 +2892,6 @@ fieldset[disabled] .navbar-default .btn-link:focus {
     padding: 9px 15px;
     border-bottom: 1px solid #EEEEEE;
     background-color: #F5F1E4;
-    -moz-border-radius-topleft: 5px;
-    -moz-border-radius-topright: 5px;
     -webkit-border-top-left-radius: 5px;
     border-top-left-radius: 5px;
     -webkit-border-top-right-radius: 5px;
@@ -2921,21 +2904,10 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 .btn.disabled,
 .btn[disabled] {
     background-color: #E6E6E6;
-    *background-color: #D9D9D9;
-}
-
-.btn:active,
-.btn.active {
-    background-color: #CCCCCC \9;
-}
-
-.btn:first-child {
-    *margin-left: 0;
 }
 
 .btn:hover {
     background: #E6E6E6 0 -15px;
-    *background-color: #D9D9D9;
     color: #333333;
     text-decoration: none;
     -webkit-transition: background-position 0.1s linear;
@@ -2948,9 +2920,7 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 .btn.active,
 .btn:active {
     background: #E6E6E6 none;
-    background-color: #D9D9D9 \9;
     -webkit-box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.05);
-    -moz-box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.05);
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
@@ -2958,17 +2928,14 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 .btn[disabled] {
     background: #E6E6E6 none;
     -webkit-box-shadow: none;
-    -moz-box-shadow: none;
     box-shadow: none;
     cursor: default;
-    filter: alpha(opacity=65);
     opacity: 0.65;
 }
 
 .btn-large {
     padding: 9px 14px;
     -webkit-border-radius: 5px;
-    -moz-border-radius: 5px;
     border-radius: 5px;
     font-size: 15px;
     line-height: normal;
@@ -3023,7 +2990,6 @@ fieldset[disabled] .navbar-default .btn-link:focus {
     border-color: #0055CC #0055CC #003580;
     border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
     background-color: #0074CC;
-    *background-color: #0055CC;
     background-image: -ms-linear-gradient(top, #0088CC, #0055CC);
     background-image: -webkit-gradient(linear, 0 0, 0 100%, from(#0088CC), to(#0055CC));
     background-image: -webkit-linear-gradient(top, #0088CC, #0055CC);
@@ -3039,19 +3005,12 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 .btn-primary.disabled,
 .btn-primary[disabled] {
     background-color: #0055CC;
-    *background-color: #004AB3;
-}
-
-.btn-primary:active,
-.btn-primary.active {
-    background-color: #004099 \9;
 }
 
 .btn-warning {
     border-color: #F89406 #F89406 #AD6704;
     border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
     background-color: #FAA732;
-    *background-color: #F89406;
     background-image: -ms-linear-gradient(top, #FBB450, #F89406);
     background-image: -webkit-gradient(linear, 0 0, 0 100%, from(#FBB450), to(#F89406));
     background-image: -webkit-linear-gradient(top, #FBB450, #F89406);
@@ -3067,19 +3026,12 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 .btn-warning.disabled,
 .btn-warning[disabled] {
     background-color: #F89406;
-    *background-color: #DF8505;
-}
-
-.btn-warning:active,
-.btn-warning.active {
-    background-color: #C67605 \9;
 }
 
 .btn-danger {
     border-color: #BD362F #BD362F #802420;
     border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
     background-color: #DA4F49;
-    *background-color: #BD362F;
     background-image: -ms-linear-gradient(top, #EE5F5B, #BD362F);
     background-image: -webkit-gradient(linear, 0 0, 0 100%, from(#EE5F5B), to(#BD362F));
     background-image: -webkit-linear-gradient(top, #EE5F5B, #BD362F);
@@ -3095,19 +3047,12 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 .btn-danger.disabled,
 .btn-danger[disabled] {
     background-color: #BD362F;
-    *background-color: #A9302A;
-}
-
-.btn-danger:active,
-.btn-danger.active {
-    background-color: #942A25 \9;
 }
 
 .btn-success {
     border-color: #51A351 #51A351 #387038;
     border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
     background-color: #5BB75B;
-    *background-color: #51A351;
     background-image: -ms-linear-gradient(top, #62C462, #51A351);
     background-image: -webkit-gradient(linear, 0 0, 0 100%, from(#62C462), to(#51A351));
     background-image: -webkit-linear-gradient(top, #62C462, #51A351);
@@ -3123,19 +3068,12 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 .btn-success.disabled,
 .btn-success[disabled] {
     background-color: #51A351;
-    *background-color: #499249;
-}
-
-.btn-success:active,
-.btn-success.active {
-    background-color: #408140 \9;
 }
 
 .btn-info {
     border-color: #2F96B4 #2F96B4 #1F6377;
     border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
     background-color: #49AFCD;
-    *background-color: #2F96B4;
     background-image: -ms-linear-gradient(top, #5BC0DE, #2F96B4);
     background-image: -webkit-gradient(linear, 0 0, 0 100%, from(#5BC0DE), to(#2F96B4));
     background-image: -webkit-linear-gradient(top, #5BC0DE, #2F96B4);
@@ -3151,19 +3089,12 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 .btn-info.disabled,
 .btn-info[disabled] {
     background-color: #2F96B4;
-    *background-color: #2A85A0;
-}
-
-.btn-info:active,
-.btn-info.active {
-    background-color: #24748C \9;
 }
 
 .btn-inverse {
     border-color: #222222 #222222 #000000;
     border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
     background-color: #414141;
-    *background-color: #222222;
     background-image: -ms-linear-gradient(top, #555555, #222222);
     background-image: -webkit-gradient(linear, 0 0, 0 100%, from(#555555), to(#222222));
     background-image: -webkit-linear-gradient(top, #555555, #222222);
@@ -3179,12 +3110,6 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 .btn-inverse.disabled,
 .btn-inverse[disabled] {
     background-color: #222222;
-    *background-color: #151515;
-}
-
-.btn-inverse:active,
-.btn-inverse.active {
-    background-color: #080808 \9;
 }
 
 .btn-xs {
@@ -3326,7 +3251,6 @@ div.formpaginate {
 div.formpaginate .prev, div.formpaginate .next {
     padding: 3px 6px;
     -webkit-border-radius: 6px;
-    -moz-border-radius: 6px;
     border-radius: 6px;
     background: #57442B;
     color: #FFFFFF;
@@ -3428,7 +3352,9 @@ tablesorter.css
 
 .tablesorter .tablesorter-header {
     padding: 2px 12px 2px 12px;
-    background: inherit url(data:image/gif;base64,R0lGODlhFQAJAIAAAP///////yH5BAEAAAEALAAAAAAVAAkAAAIXjI+AywnaYnhUMoqt3gZXPmVg94yJVQAAOw==) no-repeat center right;
+    background-image: url(data:image/gif;base64,R0lGODlhFQAJAIAAAP///////yH5BAEAAAEALAAAAAAVAAkAAAIXjI+AywnaYnhUMoqt3gZXPmVg94yJVQAAOw==);
+    background-repeat: no-repeat;
+    background-position: center right;
     cursor: pointer;
 }
 
@@ -3516,7 +3442,6 @@ thead.tablesorter-stickyHeader {
     padding: 0;
     border: 0;
     margin: 0;
-    filter: alpha(opacity=0);
     /* don't use visibility: hidden because it disables tabbing */
     opacity: 0;
 }
