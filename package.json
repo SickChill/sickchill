@@ -15,7 +15,7 @@
     "security": "snyk test"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.13",
+    "@babel/core": "^7.29.17",
     "@babel/preset-env": "^7.29.14",
     "@popperjs/core": "^2.11.8",
     "ava": "^8.4.0",
