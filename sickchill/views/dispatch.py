@@ -10,6 +10,7 @@ from __future__ import annotations
 import builtins
 import os
 import re
+import threading
 from urllib.parse import quote
 
 from flask import Response, redirect, request, send_file
@@ -21,6 +22,8 @@ from sickchill.views.http import BaseHandler, HTTPError, MissingArgumentError, r
 _NAMED = re.compile(r"\(\?P<")
 _STATIC_CACHE_CONTROL = "public, max-age=31536000"
 # key: (WEB_ROOT, API_KEY, Route.routes identity, route count). value: compiled routes.
+# Replaced as one dict under the lock, so a new API key is never served with the previous routes.
+_route_lock = threading.Lock()
 _route_cache: dict = {"key": None, "routes": None}
 
 
@@ -45,23 +48,23 @@ def _relative(path: str) -> str:
     return path
 
 
-def _routes():
+def _routes(api_key: str, root: str):
     """Fixed routes first, then ``@Route`` handlers in match order.
 
     ``Route.routes`` is registration order. Tornado reversed that list
     once, so the last registered handler matched first. This copies and
     reverses. It does not call ``get_routes()``, which reversed in place.
+    ``api_key`` and ``root`` are the values stored in the cache key.
     """
     from sickchill.views import CalendarHandler, LoginHandler, LogoutHandler, MoviesHandler
     from sickchill.views.api import ApiHandler, KeyHandler
     from sickchill.views.routes import Route
 
-    root = re.escape(_root())
-    key = settings.API_KEY or ""
+    root = re.escape(root)
     specs = []
     # An empty key would make `/api/(/?.*)` match every API path, including `/api/uix`.
-    if key:
-        specs.append((rf"{root}/api/{re.escape(key)}(/?.*)", ApiHandler, "api"))
+    if api_key:
+        specs.append((rf"{root}/api/{re.escape(api_key)}(/?.*)", ApiHandler, "api"))
     specs.extend(
         [
             (rf"{root}/getkey(/?.*)", KeyHandler, "get_api_key"),
@@ -87,17 +90,21 @@ def _compiled_routes():
     """Compile each route once. Rebuild when the root, API key, or route list changes."""
     from sickchill.views.routes import Route
 
-    key = (_root(), settings.API_KEY or "", id(Route.routes), len(Route.routes))
-    cached = _route_cache["routes"]
-    if cached is not None and _route_cache["key"] == key:
-        return cached
-    compiled = []
-    for pattern, handler, name in _routes():
-        regex = re.compile(pattern if pattern.endswith("$") else pattern + "$")
-        compiled.append((pattern, regex, handler, name))
-    _route_cache["key"] = key
-    _route_cache["routes"] = compiled
-    return compiled
+    global _route_cache
+    with _route_lock:
+        root = _root()
+        api_key = settings.API_KEY or ""
+        key = (root, api_key, id(Route.routes), len(Route.routes))
+        cache = _route_cache
+        cached = cache["routes"]
+        if cached is not None and cache["key"] == key:
+            return cached
+        compiled = []
+        for pattern, handler, name in _routes(api_key, root):
+            regex = re.compile(pattern if pattern.endswith("$") else pattern + "$")
+            compiled.append((pattern, regex, handler, name))
+        _route_cache = {"key": key, "routes": compiled}
+        return compiled
 
 
 def _find_groups(pattern: str, compiled=None):
