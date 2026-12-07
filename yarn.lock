@@ -2799,10 +2799,10 @@ at-least-node@^1.0.0:
   resolved "https://registry.yarnpkg.com/at-least-node/-/at-least-node-1.0.0.tgz#602cd4b46e844ad4effc92a8011a3c46e0238dc2"
   integrity sha512-+q/t7Ekv1EDY2l6Gda6LLiX14rU9TV20Wa3ofeQmwPFZbOMo9DXrLbOjFaaclkXKWidIaopwAObQDqwWtGUjqg==
 
-ava@^8.4.0:
-  version "8.5.0"
-  resolved "https://registry.yarnpkg.com/ava/-/ava-8.5.0.tgz#b6c984f8c1883511f368938a5b558eeda92f340c"
-  integrity sha512-b3QZLx0R6vziwOZFhXySwu8rt/6UKmhCkjV1m7GlibzG2I1jXbHTZdbtvXUHbIDyPphMuC6AuHGZ6l5++QNklg==
+ava@^8.6.0:
+  version "8.6.0"
+  resolved "https://registry.yarnpkg.com/ava/-/ava-8.6.0.tgz#9a6735e90f4776b099fef088ed2f44a10a335d9d"
+  integrity sha512-+dL6qq7ptAtq2Oci0DwgBwMFzyTvEJgl+aLhEFIGUAE5PXU3iTCib5LQ2JBBb3iESCTnxdCbYZfoFICWG++mDA==
   dependencies:
     "@vercel/nft" "^1.11.0"
     acorn "^8.19.0"
