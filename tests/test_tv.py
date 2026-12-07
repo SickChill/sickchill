@@ -2,6 +2,7 @@
 Test tv
 """
 
+import pickle
 import threading
 import unittest
 from unittest.mock import MagicMock, patch
@@ -73,6 +74,31 @@ class TVShowTests(conftest.SickChillTestPostProcessorCase):
 
         assert self.show.custom_name == "newName"
         assert self.show.name == "newName"
+
+
+class TVShowStateTests(unittest.TestCase):
+    def test_pickle_recreates_the_episode_load_lock(self):
+        show = TVShow.__new__(TVShow)
+        show.lock = threading.Lock()
+        show._episodes_load_lock = threading.Lock()
+        show._episodes_loaded = True
+        show._episodes_generation = 4
+        show._location = "/tv/Show"
+
+        state = show.__getstate__()
+        self.assertNotIn("lock", state)
+        self.assertNotIn("_episodes_load_lock", state)
+
+        restored = pickle.loads(pickle.dumps(show))
+        self.assertEqual(restored._location, "/tv/Show")
+        self.assertTrue(restored._episodes_loaded)
+        self.assertEqual(restored._episodes_generation, 4)
+        self.assertIsInstance(restored.lock, type(show.lock))
+        self.assertIsInstance(restored._episodes_load_lock, type(show._episodes_load_lock))
+        self.assertIsNot(restored.lock, show.lock)
+        self.assertIsNot(restored._episodes_load_lock, show._episodes_load_lock)
+        restored._episodes_load_lock.acquire()
+        restored._episodes_load_lock.release()
 
 
 class TVEpisodeTests(conftest.SickChillTestDBCase):

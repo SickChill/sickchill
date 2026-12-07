@@ -1823,10 +1823,12 @@ class TVShow(object):
     def __getstate__(self):
         d = dict(self.__dict__)
         del d["lock"]
+        del d["_episodes_load_lock"]
         return d
 
     def __setstate__(self, d):
         d["lock"] = threading.Lock()
+        d["_episodes_load_lock"] = threading.Lock()
         self.__dict__.update(d)
 
 

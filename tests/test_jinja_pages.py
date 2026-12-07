@@ -349,29 +349,18 @@ def _exec_source(template_name: str, marker: str) -> str:
     return ast.literal_eval(rest[: end + 1])
 
 
-def test_show_without_stats_does_not_keep_the_previous_download_count(monkeypatch):
-    from sickchill import settings
+def test_show_without_stats_does_not_keep_the_previous_download_count():
+    from sickchill.views.home import _home_rows
 
-    scheduler = SimpleNamespace(action=SimpleNamespace(is_in_remove_queue=lambda _show: False, is_being_removed=lambda _show: False))
-    monkeypatch.setattr(settings, "showQueueScheduler", scheduler)
-    code = _exec_source("inc_home_show_list.html", "download_stat = str(cur_downloaded)")
+    shows = (
+        SimpleNamespace(indexerid=1, airs="", network="", show_size=0, status=""),
+        SimpleNamespace(indexerid=2, airs="", network="", show_size=0, status=""),
+    )
     show_stat = {1: {"ep_airs_next": "", "ep_airs_prev": "", "ep_snatched": 1, "ep_downloaded": 2, "ep_total": 3}}
-    token = jinja_pages._frames.set([{"show_stat": show_stat}])
-    kwargs = jinja_pages._render_kwargs.set({})
-    try:
-        jinja_pages.push_frame()
-        jinja_pages._frames.get()[-1]["curShow"] = SimpleNamespace(indexerid=1, show_size=0)
-        jinja_pages.exec_py("inc_home_show_list.html", code)
-        assert jinja_pages._frames.get()[-1]["download_stat"] == "2+1 / 3"
-        jinja_pages.pop_frame()
-        jinja_pages.push_frame()
-        jinja_pages._frames.get()[-1]["curShow"] = SimpleNamespace(indexerid=2, show_size=0)
-        jinja_pages.exec_py("inc_home_show_list.html", code)
-        assert jinja_pages._frames.get()[-1]["download_stat"] == "0 / 0"
-        assert jinja_pages._frames.get()[-1]["download_stat_tip"] == "Unaired"
-    finally:
-        jinja_pages._frames.reset(token)
-        jinja_pages._render_kwargs.reset(kwargs)
+    rows = _home_rows(shows, (), show_stat)
+    assert rows[1]["download_stat"] == "2+1 / 3"
+    assert rows[2]["download_stat"] == "0 / 0"
+    assert rows[2]["download_stat_tip"] == "Unaired"
 
 
 def test_mass_add_uses_the_default_indexer_without_metadata(monkeypatch):
