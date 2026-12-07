@@ -96,3 +96,45 @@ def test_known_static_css_is_served(client):
     response = client.get("/css/style.css")
     assert response.status_code == 200
     assert "text/css" in (response.mimetype or "")
+    assert "max-age=31536000" not in response.headers.get("Cache-Control", "")
+
+    versioned = client.get("/css/style.css?v=abc")
+    assert versioned.status_code == 200
+    assert versioned.headers.get("Cache-Control") == "public, max-age=31536000"
+
+    missing = client.get("/css/no-such-sickchill-file.css?v=abc")
+    assert missing.status_code == 404
+
+
+def test_routes_compile_once(client, monkeypatch):
+    from sickchill.views import dispatch
+
+    dispatch._route_cache["key"] = None
+    dispatch._route_cache["routes"] = None
+    calls = []
+    real_compile = dispatch.re.compile
+
+    def counting(pattern, flags=0):
+        calls.append(pattern)
+        return real_compile(pattern, flags)
+
+    monkeypatch.setattr(dispatch.re, "compile", counting)
+    known = client.get("/login/")
+    assert known.status_code in {200, 302}
+    routes = dispatch._route_cache["routes"]
+    assert routes
+    route_patterns = {pattern if str(pattern).endswith("$") else pattern + "$" for pattern, _regex, _handler, _name in routes}
+    assert route_patterns.issubset(set(calls))
+    after_known = len(calls)
+
+    # The index route matches every other path and redirects an unknown page home.
+    missing = client.get("/this-page-is-not-a-sickchill-route")
+    assert missing.status_code == 302
+    assert missing.headers.get("Location", "").endswith("/home/")
+    assert dispatch._route_cache["routes"] is routes
+    assert route_patterns.isdisjoint(calls[after_known:])
+
+    home = dispatch.reverse_url("home", "")
+    assert home.startswith("/home")
+    assert dispatch._route_cache["routes"] is routes
+    assert route_patterns.isdisjoint(calls[after_known:])
