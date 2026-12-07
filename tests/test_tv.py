@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from sickchill import settings
+from sickchill.common import DOWNLOADED, Quality
 from sickchill.tv import TVEpisode, TVShow
 from tests import conftest
 
@@ -99,6 +100,34 @@ class TVShowStateTests(unittest.TestCase):
         self.assertIsNot(restored._episodes_load_lock, show._episodes_load_lock)
         restored._episodes_load_lock.acquire()
         restored._episodes_load_lock.release()
+
+
+class TVShowWantEpisodeTests(unittest.TestCase):
+    def _show(self, allowed, preferred=()):
+        show = TVShow.__new__(TVShow)
+        show.name = "The Devil's Hour"
+        show.quality = Quality.combineQualities(list(allowed), list(preferred))
+        return show
+
+    def test_downloaded_720p_accepts_allowed_1080p_when_nothing_is_preferred(self):
+        show = self._show([Quality.FULLHDTV, Quality.FULLHDWEBDL, Quality.FULLHDBLURAY])
+        existing = Quality.compositeStatus(DOWNLOADED, Quality.HDTV)
+
+        self.assertTrue(show.want_episode(1, 1, Quality.FULLHDTV, known_status=existing))
+        self.assertTrue(show.want_episode(1, 1, Quality.FULLHDWEBDL, known_status=existing))
+
+    def test_downloaded_allowed_quality_stays_without_a_preferred_list(self):
+        show = self._show([Quality.HDTV, Quality.FULLHDTV])
+        existing = Quality.compositeStatus(DOWNLOADED, Quality.HDTV)
+
+        self.assertFalse(show.want_episode(1, 1, Quality.FULLHDTV, known_status=existing))
+
+    def test_preferred_1080p_still_replaces_allowed_720p(self):
+        show = self._show([Quality.HDTV], [Quality.FULLHDTV])
+        existing = Quality.compositeStatus(DOWNLOADED, Quality.HDTV)
+
+        self.assertTrue(show.want_episode(1, 1, Quality.FULLHDTV, known_status=existing))
+        self.assertFalse(show.want_episode(1, 1, Quality.HDTV, known_status=existing))
 
 
 class TVEpisodeTests(conftest.SickChillTestDBCase):
