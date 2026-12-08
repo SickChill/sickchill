@@ -45,6 +45,8 @@ class BS4Parser(object):
                 extra_parsers = ["lxml", "html.parser"]
             elif language == "xml":
                 extra_parsers = ["lxml-xml", "html.parser"]
+            else:
+                extra_parsers = ["html.parser"]
 
             if parsers is None:
                 parsers = extra_parsers

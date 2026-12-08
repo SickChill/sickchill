@@ -222,7 +222,6 @@ def makeProviderList(enabled_ids: set[str] | None = None):
     When ``enabled_ids`` is set, only those providers are instantiated (startup).
     Pass ``None`` to load every built-in (Providers config UI).
     """
-    # noinspection PyUnresolvedReferences
     providers = []
     for name in __all__:
         if name in broken_providers:

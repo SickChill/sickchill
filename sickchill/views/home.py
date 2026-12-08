@@ -1625,7 +1625,6 @@ class Home(WebRoot):
         exceptions = {}
 
         if exceptions_list:
-            # noinspection PyUnresolvedReferences
             for season in exceptions_list.split(","):
                 season, shows = season.split(":")
 
@@ -2055,9 +2054,7 @@ class Home(WebRoot):
 
     def setStatus(self, direct=False):
         if direct:
-            # noinspection PyUnresolvedReferences
             show = self.to_change_show
-            # noinspection PyUnresolvedReferences
             eps = self.to_change_eps
             status = self.get_body_argument("newStatus")
         else:
@@ -2415,7 +2412,6 @@ class Home(WebRoot):
                 )
             else:
                 for episode_object in search_thread.segment:
-                    # noinspection PyProtectedMember
                     results.append(
                         {
                             "show": episode_object.show.indexerid,
@@ -2462,7 +2458,6 @@ class Home(WebRoot):
                 continue
 
             if isinstance(searchThread, sickchill.search.search_queue.ManualSearchQueueItem):
-                # noinspection PyTypeChecker
                 if not any(row["episodeindexid"] == searchThread.segment.indexerid for row in episodes):
                     episodes += getEpisodes(searchThread, searchstatus)
             else:

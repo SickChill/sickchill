@@ -63,7 +63,6 @@ class DBConnection(object):
                 self._set_row_factory()
 
         except OperationalError:
-            # noinspection PyUnresolvedReferences
             logger.warning(_("Please check your database owner/permissions: {db_filename}").format(db_filename=self.full_path))
         except Exception as error:
             self._error_log_helper(error, logger.ERROR, locals(), None, "DBConnection.__init__")
@@ -72,7 +71,6 @@ class DBConnection(object):
     def _error_log_helper(self, exception, severity, local_variables, attempts, called_method):
         if attempts in (0, self.MAX_ATTEMPTS):  # Only log the first try and the final failure
             prefix = ("Database", "Fatal")[severity == logger.ERROR]
-            # noinspection PyUnresolvedReferences
             logger.log(
                 severity,
                 _("{exception_severity} error executing query with {method} in database {db_location}: {exception}").format(
@@ -91,7 +89,6 @@ class DBConnection(object):
 
     @staticmethod
     def _is_locked_or_denied(exception):
-        # noinspection PyUnresolvedReferences
         return (
             _("unable to open database file") in exception.args[0]
             or _("database is locked") in exception.args[0]
@@ -200,7 +197,6 @@ class DBConnection(object):
         :return: list of results
         """
 
-        # noinspection PyUnresolvedReferences
         assert hasattr(query_list, "__iter__"), _("You passed a non-iterable to mass_action: {0!r}").format(query_list)
 
         # remove None types
@@ -216,15 +212,12 @@ class DBConnection(object):
                     log_level = (logger.DB, logger.DEBUG)[log_transaction]
                     for qu in query_list:
                         if len(qu) == 1:
-                            # noinspection PyUnresolvedReferences
                             logger.log(log_level, _("{filename}: {query}").format(filename=self.filename, query=qu[0]))
                             sql_results.append(self._execute(qu[0], fetchall=fetchall))
                         elif len(qu) > 1:
-                            # noinspection PyUnresolvedReferences
                             logger.log(log_level, _("{filename}: {query} with args {args}").format(filename=self.filename, query=qu[0], args=qu[1]))
                             sql_results.append(self._execute(qu[0], qu[1], fetchall=fetchall))
                     self.connection.commit()
-                    # noinspection PyUnresolvedReferences
                     logger.log(log_level, _("Transaction with {count:d} of queries executed successfully").format(count=len(query_list)))
 
                     # finished
@@ -261,7 +254,6 @@ class DBConnection(object):
         if query is None:
             return
 
-        # noinspection PyUnresolvedReferences
         assert not (fetchall and fetchone), _("Cannot fetch all and only one at the same time!")
 
         sql_results = []

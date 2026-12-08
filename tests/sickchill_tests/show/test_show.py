@@ -59,7 +59,6 @@ class ShowTests(unittest.TestCase):
                 if use_shows:
                     assert Show.find(shows, indexer_id) == result, (indexer_id, result, shows)
                 else:
-                    # noinspection PyTypeChecker
                     assert Show.find(None, indexer_id) == result, (indexer_id, result, shows)
 
         with self.assertRaises(MultipleShowObjectsException):

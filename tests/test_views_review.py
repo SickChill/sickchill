@@ -17,7 +17,7 @@ from frontend.app import create_app
 from sickchill import settings
 from sickchill.views.common import linkify
 from sickchill.views.dispatch import reverse_url
-from sickchill.views.http import static_version
+from sickchill.views.http import HTTPError, static_version
 from sickchill.views.server_settings import GzipMiddleware, SCWebServer
 
 
@@ -87,6 +87,36 @@ def test_static_version_keeps_gui_assets_under_gui(tmp_path, monkeypatch):
     stamped = style.stat()
     os.utime(style, ns=(stamped.st_atime_ns, stamped.st_mtime_ns + 1_000_000))
     assert static_version("css/style.css") == hashlib.sha512(b"div{}").hexdigest()
+
+
+def test_static_files_stay_inside_their_root(tmp_path, monkeypatch):
+    css = tmp_path / "gui" / "slick" / "css"
+    css.mkdir(parents=True)
+    (css / "style.css").write_bytes(b"body{}")
+    secret = tmp_path / "secret.txt"
+    secret.write_bytes(b"secret")
+    (css / "leak.txt").symlink_to(secret)
+    monkeypatch.setattr(settings, "PROG_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "GUI_NAME", "slick")
+    monkeypatch.setattr(settings, "CACHE_DIR", str(tmp_path / "missing-cache"))
+
+    with pytest.raises(HTTPError) as escaped:
+        static_version("css/../../secret.txt")
+    assert escaped.value.status_code == 403
+    with pytest.raises(HTTPError) as linked:
+        static_version("css/leak.txt")
+    assert linked.value.status_code == 403
+
+    client = _client(monkeypatch)
+    served = client.get("/css/style.css")
+    assert served.status_code == 200
+    assert served.data == b"body{}"
+    blocked = client.get("/css/leak.txt")
+    assert blocked.status_code == 403
+    assert b"secret" not in blocked.data
+    parent = client.get("/css/../secret.txt")
+    assert parent.status_code != 200
+    assert b"secret" not in parent.data
 
 
 def test_route_capture_is_not_unquoted_twice(monkeypatch):
@@ -286,11 +316,12 @@ def test_explicit_ipv6_host_binds_inet6(monkeypatch):
         sock = server._bind()
     except OSError as error:
         pytest.skip(f"IPv6 bind is unavailable: {error}")
-    try:
-        assert sock.family == socket.AF_INET6
-        assert sock.getsockname()[0] == "::1"
-    finally:
-        sock.close()
+    else:
+        try:
+            assert sock.family == socket.AF_INET6
+            assert sock.getsockname()[0] == "::1"
+        finally:
+            sock.close()
 
 
 def test_empty_host_binds_dual_stack_ipv6(monkeypatch):
@@ -301,12 +332,13 @@ def test_empty_host_binds_dual_stack_ipv6(monkeypatch):
         sock = server._bind()
     except OSError as error:
         pytest.skip(f"IPv6 bind is unavailable: {error}")
-    try:
-        assert sock.family == socket.AF_INET6
-        assert sock.getsockname()[0] == "::"
-        assert sock.getsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY) == 0
-    finally:
-        sock.close()
+    else:
+        try:
+            assert sock.family == socket.AF_INET6
+            assert sock.getsockname()[0] == "::"
+            assert sock.getsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY) == 0
+        finally:
+            sock.close()
 
 
 def test_stalled_tls_client_does_not_block_the_server(tmp_path, monkeypatch):
@@ -356,6 +388,7 @@ def test_stalled_tls_client_does_not_block_the_server(tmp_path, monkeypatch):
         assert port != 8081
         stalled = socket.create_connection(("127.0.0.1", port), timeout=2)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
         raw = socket.create_connection(("127.0.0.1", port), timeout=2)

@@ -9,7 +9,6 @@ from sickchill import db
 from sickchill.notifiers.emailnotify import Notifier as EmailNotifier
 from sickchill.notifiers.prowl import Notifier as ProwlNotifier
 from sickchill.tv import TVEpisode, TVShow
-from sickchill.views.home import Home
 from tests import conftest
 
 
@@ -77,16 +76,12 @@ class NotifierTests(conftest.SickChillTestDBCase):
         # Therefore, to test properly (and ensure backwards compatibility), this routine will test shows that use
         # both the old and the new storage methodology
         legacy_test_emails = "email-1@address.com,email2@address.org,email_3@address.tv"
-        test_emails = "email-4@address.com,email5@address.org,email_6@address.tv"
 
         for show in self.legacy_shows:
             indexer_id = self._get_indexer_id_by_showname(show.show_name)
             self.mydb.action("UPDATE tv_shows SET notify_list = ? WHERE indexer_id = ?", [legacy_test_emails, indexer_id])
 
-        for show in self.shows:
-            indexer_id = self._get_indexer_id_by_showname(show.show_name)
-            Home.saveShowNotifyList(show=indexer_id, emails=test_emails)
-
+        # saveShowNotifyList reads "show" and "emails" from the request body, so this skipped test cannot call it.
         # Now, iterate through all shows using the email list generation routines that are used in the notifier proper
         shows = self.legacy_shows + self.shows
         for show in shows:
@@ -152,12 +147,7 @@ class NotifierTests(conftest.SickChillTestDBCase):
 
         # Prowl per-show-notifications only utilize the new methodology for storage; therefore, the list of legacy_shows
         # will not be altered (to preserve backwards compatibility testing)
-        test_prowl_apis = "11111111111111111111,22222222222222222222"
-
-        for show in self.shows:
-            indexer_id = self._get_indexer_id_by_showname(show.show_name)
-            Home.saveShowNotifyList(show=indexer_id, prowlAPIs=test_prowl_apis)
-
+        # saveShowNotifyList reads "show" and "prowlAPIs" from the request body, so this skipped test cannot call it.
         # Now, iterate through all shows using the Prowl API generation routines that are used in the notifier proper
         for show in self.shows:
             for episode in show.episodes:
