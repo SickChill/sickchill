@@ -15,6 +15,7 @@ from sickchill.show.Show import Show
 from sickchill.views.home import (
     EPISODE_PAGE_SIZE,
     Home,
+    _batch_cursor,
     clear_show_statistics_cache,
     collect_display_show_rows,
     display_show_episodes,
@@ -401,6 +402,72 @@ def test_episode_batch_opens_the_next_season_after_the_current_one():
     assert consumed == 2
 
 
+def test_episode_batch_resumes_after_the_clients_last_episode():
+    rows = [
+        {"season": 3, "episode": 3},
+        {"season": 3, "episode": 2},
+        {"season": 3, "episode": 1},
+        {"season": 2, "episode": 2},
+        {"season": 2, "episode": 1},
+    ]
+    # 3x3 was inserted above the rows the client already rendered through 3x1.
+    continued, fresh, consumed = split_display_episode_batch(rows, 2, 2, continue_season=3, after=(3, 1))
+    assert continued == []
+    assert [(row["season"], row["episode"]) for row in fresh] == [(2, 2), (2, 1)]
+    assert consumed == 2
+
+    # The open table is still season 3, so 3x1 stays on that table and 2x4 opens the next one.
+    same_season = [
+        {"season": 3, "episode": 2},
+        {"season": 3, "episode": 1},
+        {"season": 2, "episode": 4},
+    ]
+    continued, fresh, consumed = split_display_episode_batch(same_season, 1, 2, continue_season=3, after=(3, 2))
+    assert [(row["season"], row["episode"]) for row in continued] == [(3, 1)]
+    assert [(row["season"], row["episode"]) for row in fresh] == [(2, 4)]
+    assert consumed == 2
+
+
+def test_episode_batch_does_not_append_a_different_season_than_the_client_has_open():
+    rows = [
+        {"season": 2, "episode": 2},
+        {"season": 2, "episode": 1},
+        {"season": 1, "episode": 3},
+    ]
+    # Offset 1 would read season 2 from the previous row. The client's open table is season 4.
+    continued, fresh, consumed = split_display_episode_batch(rows, 1, 2, continue_season=4, after=(4, 1))
+    assert continued == []
+    assert [(row["season"], row["episode"]) for row in fresh] == [(2, 2), (2, 1)]
+    assert consumed == 2
+
+    # 3x1 was deleted. Resume at the next older episode instead of repeating 3x2.
+    deleted = [
+        {"season": 3, "episode": 2},
+        {"season": 2, "episode": 5},
+    ]
+    continued, fresh, consumed = split_display_episode_batch(deleted, 5, 2, continue_season=3, after=(3, 1))
+    assert continued == []
+    assert [(row["season"], row["episode"]) for row in fresh] == [(2, 5)]
+    assert consumed == 1
+
+    done, later, consumed = split_display_episode_batch(deleted, 1, 2, continue_season=2, after=(2, 5))
+    assert done == []
+    assert later == []
+    assert consumed == 0
+
+    assert _batch_cursor("0", "1") == (0, 1)
+    assert _batch_cursor("", "1") is None
+    specials = [
+        {"season": 1, "episode": 1},
+        {"season": 0, "episode": 2},
+        {"season": 0, "episode": 1},
+    ]
+    continued, fresh, consumed = split_display_episode_batch(specials, 1, 2, continue_season=0, after=(0, 2))
+    assert [(row["season"], row["episode"]) for row in continued] == [(0, 1)]
+    assert fresh == []
+    assert consumed == 1
+
+
 def test_collect_display_show_rows_skips_a_blank_overview():
     show = SimpleNamespace(get_overview=lambda status: status)
     rows = [
@@ -466,6 +533,36 @@ def test_episode_batch_template_appends_rows_and_new_seasons(monkeypatch):
     assert 'id="season-1"' in season_html
     assert "collapse in" not in season_html
     assert "collapseSeason-1" in season_html
+
+
+def test_season_tables_close_only_when_a_season_is_already_open(monkeypatch):
+    monkeypatch.setattr(settings, "DISPLAY_SHOW_SPECIALS", False)
+    monkeypatch.setattr(settings, "DOWNLOAD_URL", "")
+    show = _episode_show()
+    skipped = _episode(season=4, episode=9, name="Skipped")
+    newer = _episode(season=2, episode=1, name="Newer")
+    older = _episode(season=1, episode=1, name="Older")
+    formatted = display_show_episodes(
+        show,
+        [newer, older],
+        {"2x1": Overview.WANTED, "1x1": Overview.WANTED},
+        {},
+        {},
+        {},
+        {},
+    )
+    html, _formatted = _render_episode_batch(
+        monkeypatch=monkeypatch,
+        continue_rows=[],
+        season_rows=formatted,
+        episode_rows=formatted,
+        episode_append=False,
+        sql_results=[skipped, newer, older],
+        epCats={"2x1": Overview.WANTED, "1x1": Overview.WANTED},
+    )
+    body = html.split("episode-batch-seasons", 1)[1]
+    # The first displayed season is not sql_results[0]. Closing tags wait until curSeason is set.
+    assert body.find('id="season-2"') < body.find("</tbody>") < body.find('id="season-1"')
 
 
 if __name__ == "__main__":

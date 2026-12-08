@@ -1254,6 +1254,11 @@ function setEpisodeLoadProgress(status, loaded, total) {
         count.textContent = String(loaded);
     }
 
+    const totalCount = status.querySelector('.total-count');
+    if (totalCount) {
+        totalCount.textContent = String(total);
+    }
+
     const percent = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 100;
     const bar = status.querySelector('.progress-bar');
     if (bar) {
@@ -1262,6 +1267,18 @@ function setEpisodeLoadProgress(status, loaded, total) {
     }
 
     status.dataset.offset = String(loaded);
+    status.dataset.total = String(total);
+}
+
+function lastRenderedEpisode() {
+    const rows = document.querySelectorAll('#episode-list .displayShowTable tbody tr');
+    const row = [...rows].at(-1);
+    if (!row) {
+        return null;
+    }
+
+    const match = /^S(\d+)E(\d+)$/.exec(row.id);
+    return match ? {season: match[1], episode: match[2]} : null;
 }
 
 function finishEpisodeLoad(status, total) {
@@ -1312,7 +1329,7 @@ function loadRemainingEpisodes() {
     }
 
     let offset = Number(status.dataset.offset) || 0;
-    const total = Number(status.dataset.total) || 0;
+    let total = Number(status.dataset.total) || 0;
     const limit = Number(status.dataset.limit) || 100;
     let paused = false;
     let stopped = false;
@@ -1334,6 +1351,12 @@ function loadRemainingEpisodes() {
             offset: String(offset),
             limit: String(limit),
         };
+        const cursor = lastRenderedEpisode();
+        if (cursor) {
+            data.last_season = cursor.season; // eslint-disable-line camelcase
+            data.last_episode = cursor.episode; // eslint-disable-line camelcase
+        }
+
         if (status.dataset.fromEdit === '1') {
             data.from_edit = '1'; // eslint-disable-line camelcase
         }
@@ -1355,6 +1378,18 @@ function loadRemainingEpisodes() {
                 return;
             }
 
+            const reportedTotal = Number(batch.dataset.total);
+            if (Number.isFinite(reportedTotal) && reportedTotal > 0) {
+                total = reportedTotal;
+            }
+
+            // An empty page means the cursor is already at the end of the current list.
+            if (Number(batch.dataset.count) === 0) {
+                setEpisodeLoadProgress(status, Math.min(offset, total), total);
+                finishEpisodeLoad(status, total);
+                return;
+            }
+
             const next = Number(batch.dataset.nextOffset);
             if (!Number.isFinite(next) || next <= offset) {
                 showEpisodeLoadError(status, retryLoad);
@@ -1362,11 +1397,9 @@ function loadRemainingEpisodes() {
             }
 
             offset = next;
-            const reportedTotal = Number(batch.dataset.total);
-            const shownTotal = Number.isFinite(reportedTotal) && reportedTotal > 0 ? reportedTotal : total;
-            setEpisodeLoadProgress(status, Math.min(offset, shownTotal), shownTotal);
-            if (offset >= shownTotal) {
-                finishEpisodeLoad(status, shownTotal);
+            setEpisodeLoadProgress(status, Math.min(offset, total), total);
+            if (offset >= total) {
+                finishEpisodeLoad(status, total);
                 return;
             }
 
@@ -1432,8 +1465,12 @@ function loadRemainingEpisodes() {
         fetchNext();
     });
 
-    window.addEventListener('pagehide', () => {
-        stopped = true;
+    window.addEventListener('pagehide', event => {
+        // Back-forward cache keeps this document. A real navigation must not resume.
+        if (!event.persisted) {
+            stopped = true;
+        }
+
         if (request) {
             request.abort();
         }

@@ -271,7 +271,7 @@ def display_show_episodes(
     """Episodes displayShow renders. Skips the rows the template used to continue past.
 
     The returned dicts keep the SQL columns and add the values that exec_py used to compute.
-    ``sql_results`` itself is left unchanged so the season header can still compare the first database row.
+    The input rows are not mutated. Season tables close from ``curSeason``, not from the first database row.
     """
     rows = []
     show_specials = bool(settings.DISPLAY_SHOW_SPECIALS)
@@ -375,24 +375,61 @@ def collect_display_show_rows(show_obj, sql_results):
     return displayable, episode_categories, ep_counts
 
 
-def split_display_episode_batch(rows, offset, limit):
-    """Split one page into rows that extend the previous season and rows that open a new one.
+def _batch_cursor(season_text, episode_text):
+    """``(season, episode)`` of the last row the client rendered, or None when either part is missing."""
+    if season_text is None or episode_text is None:
+        return None
+    season_text = str(season_text).strip()
+    episode_text = str(episode_text).strip()
+    if not season_text or not episode_text:
+        return None
+    try:
+        return int(season_text), int(episode_text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _row_after_episode_cursor(rows, season, episode):
+    """Index of the first row after ``season`` x ``episode`` in newest-first order.
+
+    An exact match resumes on the following row. If that episode was removed, the next
+    older row is the resume point. Episodes inserted above the cursor stay off this page.
+    """
+    target = (int(season), int(episode))
+    for index, row in enumerate(rows):
+        key = (int(row["season"]), int(row["episode"]))
+        if key == target:
+            return index + 1
+        if key < target:
+            return index
+    return len(rows)
+
+
+def split_display_episode_batch(rows, offset, limit, *, continue_season=None, after=None):
+    """Split one page into rows that extend the open season and rows that open a new one.
 
     ``rows`` are already ordered newest first. Offset ``0`` has no open season, so every row
-    starts a season block. A later page keeps appending while the season matches the previous row.
+    starts a season block. A later page keeps appending while the season matches the row
+    before the window. ``continue_season`` is the season the client still has open, and
+    ``after`` is the last ``(season, episode)`` it rendered. The window then starts after
+    that episode, so a fresh query cannot append the wrong season onto the last table.
     """
     offset = max(0, try_int(offset))
     limit = clamp_episode_limit(limit)
-    window = list(rows[offset : offset + limit])
+    start = _row_after_episode_cursor(rows, after[0], after[1]) if after is not None else offset
+    window = list(rows[start : start + limit])
     if not window:
         return [], [], 0
-    if offset == 0:
-        return [], window, len(window)
-    continue_season = int(rows[offset - 1]["season"])
+    if continue_season is None:
+        if start == 0:
+            return [], window, len(window)
+        season = int(rows[start - 1]["season"])
+    else:
+        season = int(continue_season)
     continued = []
     fresh = []
     for row in window:
-        if not fresh and int(row["season"]) == continue_season:
+        if not fresh and int(row["season"]) == season:
             continued.append(row)
         else:
             fresh.append(row)
@@ -1527,7 +1564,14 @@ class Home(WebRoot):
 
         sql_results = display_show_episode_query(show_obj)
         displayable, categories, _counts = collect_display_show_rows(show_obj, sql_results)
-        continued_source, fresh_source, consumed = split_display_episode_batch(displayable, offset, limit)
+        cursor = _batch_cursor(self.get_query_argument("last_season", default=""), self.get_query_argument("last_episode", default=""))
+        continued_source, fresh_source, consumed = split_display_episode_batch(
+            displayable,
+            offset,
+            limit,
+            continue_season=None if cursor is None else cursor[0],
+            after=cursor,
+        )
         formatted = format_display_show_page(show_obj, continued_source + fresh_source, categories)
         continued, fresh = _partition_formatted_episodes(formatted["episode_rows"], continued_source)
         next_offset = max(0, try_int(offset)) + consumed

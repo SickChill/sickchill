@@ -1,6 +1,6 @@
 {{ exec_py("displayShow.html", "curSeason = -1 ") }}
 {% for epResult in py("displayShow.html", "episode_rows") %}{{ push_frame() }}{{ loop_bind(loop, epResult=epResult) }}
-{% if py("displayShow.html", "int(epResult[\"season\"]) != curSeason") %}{% if py("displayShow.html", "(episode_append and curSeason != -1) or ((not episode_append) and epResult[\"season\"] != sql_results[0][\"season\"])") %} </tbody>
+{% if py("displayShow.html", "int(epResult[\"season\"]) != curSeason") %}{% if py("displayShow.html", "curSeason != -1") %} </tbody>
                                 </table>
     </div>
 </div>
