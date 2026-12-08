@@ -21,5 +21,5 @@ class Route(object):
 
 
 def route_redirect(src, dst, name=None):
-    """Kept for callers that used to append a Tornado redirect. Unused."""
+    """Kept for callers that used to append a redirect. Unused."""
     del src, dst, name

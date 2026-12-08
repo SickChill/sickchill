@@ -484,16 +484,7 @@ window.SICKCHILL.home = {
             $('.backstretch').css('opacity', getMeta('settings.FANART_BACKGROUND_OPACITY')).fadeIn('500');
         }
 
-        $('.displayShowTable').tablesorter({
-            widgets: ['saveSort', 'stickyHeaders', 'columnSelector'],
-            widgetOptions: {
-                columnSelector_saveColumns: true, // eslint-disable-line camelcase
-                columnSelector_layout: '<label><input type="checkbox"/>{name}</label>', // eslint-disable-line camelcase
-                columnSelector_mediaquery: false, // eslint-disable-line camelcase
-                columnSelector_cssChecked: 'checked', // eslint-disable-line camelcase
-                stickyHeaders_offset: 50, // eslint-disable-line camelcase
-            },
-        });
+        $('.displayShowTable').tablesorter(episodeTableSorterOptions());
 
         $('.displayShowTable').ajaxEpSearch({colorRow: true});
 
@@ -509,7 +500,7 @@ window.SICKCHILL.home = {
             link.fadeTo('fast', 0.5);
         }
 
-        $('.play-on-kodi').on('click', function () {
+        $('#episode-list').on('click', '.play-on-kodi', function () {
             if ($(this).prop('enableClick') === '0') {
                 return false;
             }
@@ -546,7 +537,7 @@ window.SICKCHILL.home = {
             return false;
         });
 
-        $('.epSubtitlesSearch').on('click', function () {
+        $('#episode-list').on('click', '.epSubtitlesSearch', function () {
             if ($(this).prop('enableClick') === '0') {
                 return false;
             }
@@ -581,7 +572,7 @@ window.SICKCHILL.home = {
             return false;
         });
 
-        $('.epRetrySubtitlesSearch').on('click', function () {
+        $('#episode-list').on('click', '.epRetrySubtitlesSearch', function () {
             if ($(this).prop('enableClick') === '0') {
                 return false;
             }
@@ -626,19 +617,21 @@ window.SICKCHILL.home = {
             const id = $seasonJumpOpt.val();
             if (id && id !== 'jump') {
                 const season = $seasonJumpOpt.data('season');
-                $('html,body').animate({scrollTop: $('#' + id.slice(1)).offset().top - 50}, 'slow');
-                $('#collapseSeason-' + season).collapse('show');
-                location.hash = id;
+                scrollToSeasonElement(id.slice(1), 'collapseSeason-' + season, id);
             }
 
-            $(this).val('jump');
+            $('#seasonJump').val('jump');
         });
 
         $('#seasonJumpLinks a').on('click', event_ => {
-            const season = $(event_.target).data('season');
-            $('html,body').animate({scrollTop: $('#' + season).offset().top - 50}, 'slow');
-            $('#collapseSeason-' + season).collapse('show');
-            location.hash = season;
+            const seasonId = String($(event_.currentTarget).data('season') || '');
+            if (!seasonId) {
+                return false;
+            }
+
+            // Link data-season is "season-N". The tbody id is collapseSeason-N.
+            const seasonNumber = seasonId.startsWith('season-') ? seasonId.slice('season-'.length) : seasonId;
+            scrollToSeasonElement(seasonId, 'collapseSeason-' + seasonNumber, seasonId);
             return false;
         });
 
@@ -675,7 +668,7 @@ window.SICKCHILL.home = {
             });
         });
 
-        $('.seasonCheck').on('click', function () {
+        $('#episode-list').on('click', '.seasonCheck', function () {
             const seasCheck = this.checked;
             const seasNo = $(this).attr('id');
             $('#collapseSeason-' + seasNo).collapse('show');
@@ -685,7 +678,7 @@ window.SICKCHILL.home = {
         });
 
         let lastCheck = null;
-        $('.epCheck').on('click', function (event) {
+        $('#episode-list').on('click', '.epCheck', function (event) {
             if (!lastCheck || !event.shiftKey) {
                 lastCheck = this; // eslint-disable-line unicorn/no-this-assignment
                 return;
@@ -850,7 +843,7 @@ window.SICKCHILL.home = {
             return false;
         }
 
-        $('.sceneSeasonXEpisode').on('change', function () {
+        $('#episode-list').on('change', '.sceneSeasonXEpisode', function () {
             // Strip non-numeric characters
             $(this).val($(this).val().replaceAll(/[^\dx]*/gi, ''));
             const forSeason = $(this).attr('data-for-season');
@@ -880,7 +873,7 @@ window.SICKCHILL.home = {
             }
         });
 
-        $('.sceneAbsolute').on('change', function () {
+        $('#episode-list').on('change', '.sceneAbsolute', function () {
             // Strip non-numeric characters
             $(this).val($(this).val().replaceAll(/[^\dx]*/gi, ''));
             const forAbsolute = $(this).attr('data-for-absolute');
@@ -891,14 +884,7 @@ window.SICKCHILL.home = {
             setAbsoluteSceneNumbering(forAbsolute, sceneAbsolute);
         });
 
-        $('.addQTip').each(function () {
-            $(this).css({cursor: 'help', 'text-shadow': '0px 0px 0.5px #666'});
-            $(this).qtip({
-                show: {solo: true},
-                position: {viewport: $(window), my: 'left center', adjust: {y: -10, x: 2}},
-                style: {tip: {corner: true, method: 'polygon'}, classes: 'qtip-rounded qtip-shadow ui-tooltip-sb'},
-            });
-        });
+        bindEpisodeTips(document);
         $.fn.generateStars = function () {
             return this.each((i, element) => {
                 $(element).html($('<span/>').width($(element).text() * 12));
@@ -921,16 +907,16 @@ window.SICKCHILL.home = {
 
         // Moved and rewritten this from displayShow. This changes the button when clicked for collapsing/expanding the
         // Season to Show Episodes or Hide Episodes.
-        $(() => {
-            $('.collapse.toggle').on('hide.bs.collapse', function () {
-                const result = /collapseSeason-(\d+)/.exec(this.id);
-                $('#showseason-' + result[1]).text(_('Show Episodes'));
-            });
-            $('.collapse.toggle').on('show.bs.collapse', function () {
-                const result = /collapseSeason-(\d+)/.exec(this.id);
-                $('#showseason-' + result[1]).text(_('Hide Episodes'));
-            });
+        $('#episode-list').on('hide.bs.collapse', '.collapse.toggle', function () {
+            const result = /collapseSeason-(\d+)/.exec(this.id);
+            $('#showseason-' + result[1]).text(_('Show Episodes'));
         });
+        $('#episode-list').on('show.bs.collapse', '.collapse.toggle', function () {
+            const result = /collapseSeason-(\d+)/.exec(this.id);
+            $('#showseason-' + result[1]).text(_('Hide Episodes'));
+        });
+
+        loadRemainingEpisodes();
     },
     editShow() {
         $('#location').fileBrowser({title: _('Select Show Location')});
@@ -1090,3 +1076,327 @@ window.SICKCHILL.home = {
         }, 5000);
     },
 };
+
+function episodeTableSorterOptions() {
+    return {
+        widgets: ['saveSort', 'stickyHeaders', 'columnSelector'],
+        widgetOptions: {
+            columnSelector_saveColumns: true, // eslint-disable-line camelcase
+            columnSelector_layout: '<label><input type="checkbox"/>{name}</label>', // eslint-disable-line camelcase
+            columnSelector_mediaquery: false, // eslint-disable-line camelcase
+            columnSelector_cssChecked: 'checked', // eslint-disable-line camelcase
+            stickyHeaders_offset: 50, // eslint-disable-line camelcase
+        },
+    };
+}
+
+function bindEpisodeTips(root) {
+    $(root).find('.addQTip').each(function () {
+        if ($(this).data('qtip')) {
+            return;
+        }
+
+        $(this).css({cursor: 'help', 'text-shadow': '0px 0px 0.5px #666'});
+        $(this).qtip({
+            show: {solo: true},
+            position: {viewport: $(window), my: 'left center', adjust: {y: -10, x: 2}},
+            style: {tip: {corner: true, method: 'polygon'}, classes: 'qtip-rounded qtip-shadow ui-tooltip-sb'},
+        });
+    });
+    if (typeof window.bindPlotTooltips === 'function') {
+        window.bindPlotTooltips(root);
+    }
+}
+
+function scrollToSeasonElement(elementId, collapseId, hash) {
+    const target = document.querySelector(`#${CSS.escape(elementId)}`);
+    const status = document.querySelector('#episode-load-status');
+    if (!target) {
+        if (!status) {
+            return false;
+        }
+
+        status.dataset.pendingElement = elementId;
+        status.dataset.pendingCollapse = collapseId || '';
+        status.dataset.pendingHash = hash || '';
+        status.dispatchEvent(new CustomEvent('episode-load-resume'));
+        return false;
+    }
+
+    $('html,body').animate({scrollTop: $(target).offset().top - 50}, 'slow');
+    if (collapseId) {
+        $('#' + collapseId).collapse('show');
+    }
+
+    if (hash) {
+        location.hash = hash;
+    }
+
+    if (status) {
+        delete status.dataset.pendingElement;
+        delete status.dataset.pendingCollapse;
+        delete status.dataset.pendingHash;
+    }
+
+    return true;
+}
+
+function revealPendingSeason() {
+    const status = document.querySelector('#episode-load-status');
+    if (!status || !status.dataset.pendingElement) {
+        return;
+    }
+
+    scrollToSeasonElement(status.dataset.pendingElement, status.dataset.pendingCollapse, status.dataset.pendingHash);
+}
+
+function applyEpisodeFilters() {
+    if (typeof $.fn.showHideRows !== 'function') {
+        return;
+    }
+
+    $('#checkboxControls input').each(function () {
+        $(this).showHideRows($(this).attr('id'));
+    });
+}
+
+function initAppendedEpisodeTables(list, existing, continued) {
+    if (continued && existing.length > 0) {
+        const $last = $(existing.at(-1));
+        if ($last.hasClass('tablesorter')) {
+            $last.trigger('update');
+        }
+    }
+
+    $(list).find('.displayShowTable').each(function () {
+        if (existing.includes(this)) {
+            return;
+        }
+
+        $(this).tablesorter(episodeTableSorterOptions());
+    });
+}
+
+function appendEpisodeBatch(html) {
+    const holder = document.createElement('div');
+    holder.innerHTML = html;
+    const batch = holder.querySelector('.episode-batch');
+    const list = document.querySelector('#episode-list');
+    const status = document.querySelector('#episode-load-status');
+    if (!batch || !list || !status) {
+        return null;
+    }
+
+    const existing = [...list.querySelectorAll(':scope .displayShowTable')];
+    const continueBody = batch.querySelector(':scope .episode-batch-continue tbody');
+    let continued = false;
+    if (continueBody) {
+        const bodies = list.querySelectorAll(':scope .displayShowTable tbody');
+        const lastBody = [...bodies].at(-1);
+        const rows = [...continueBody.querySelectorAll('tr')];
+        if (lastBody && rows.length > 0) {
+            for (const row of rows) {
+                lastBody.append(row);
+            }
+
+            continued = true;
+        }
+    }
+
+    const seasons = batch.querySelector('.episode-batch-seasons');
+    if (seasons) {
+        while (seasons.firstChild) {
+            status.parentNode.insertBefore(seasons.firstChild, status);
+        }
+    }
+
+    initAppendedEpisodeTables(list, existing, continued);
+    bindEpisodeTips(list);
+    applyEpisodeFilters();
+    revealPendingSeason();
+    return batch;
+}
+
+function setEpisodeLoadProgress(status, loaded, total) {
+    const count = status.querySelector('.loaded-count');
+    if (count) {
+        count.textContent = String(loaded);
+    }
+
+    const percent = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 100;
+    const bar = status.querySelector('.progress-bar');
+    if (bar) {
+        bar.style.width = percent + '%';
+        bar.setAttribute('aria-valuenow', String(percent));
+    }
+
+    status.dataset.offset = String(loaded);
+}
+
+function finishEpisodeLoad(status, total) {
+    status.classList.remove('alert-info', 'alert-warning');
+    status.classList.add('alert-success');
+    const text = status.querySelector('.status-text');
+    if (text) {
+        text.textContent = _('All') + ' ' + total + ' ' + _('episodes loaded');
+    }
+
+    const pause = status.querySelector('.episode-load-pause');
+    if (pause) {
+        pause.remove();
+    }
+
+    window.setTimeout(() => {
+        status.style.transition = 'opacity 0.4s';
+        status.style.opacity = '0';
+        window.setTimeout(() => {
+            status.hidden = true;
+        }, 400);
+    }, 4000);
+}
+
+function showEpisodeLoadError(status, fetchNext) {
+    const indicator = status.querySelector('.loading-indicator');
+    if (!indicator) {
+        return;
+    }
+
+    indicator.textContent = '';
+    indicator.append(document.createTextNode(' – ' + _('could not load more episodes') + ' '));
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-xs btn-warning episode-load-retry';
+    retry.textContent = _('Retry');
+    indicator.append(retry);
+    retry.addEventListener('click', () => {
+        indicator.textContent = ' – ' + _('loading more…');
+        fetchNext();
+    });
+}
+
+function loadRemainingEpisodes() {
+    const status = document.querySelector('#episode-load-status');
+    if (!status) {
+        return;
+    }
+
+    let offset = Number(status.dataset.offset) || 0;
+    const total = Number(status.dataset.total) || 0;
+    const limit = Number(status.dataset.limit) || 100;
+    let paused = false;
+    let stopped = false;
+    let inFlight = false;
+    let request = null;
+
+    function fetchNext() {
+        if (stopped || paused || inFlight || offset >= total) {
+            if (!stopped && !paused && !inFlight && offset >= total) {
+                finishEpisodeLoad(status, total);
+            }
+
+            return;
+        }
+
+        inFlight = true;
+        const data = {
+            show: status.dataset.show,
+            offset: String(offset),
+            limit: String(limit),
+        };
+        if (status.dataset.fromEdit === '1') {
+            data.from_edit = '1'; // eslint-disable-line camelcase
+        }
+
+        const indicator = status.querySelector('.loading-indicator');
+        if (indicator) {
+            indicator.textContent = ' – ' + _('loading more…');
+        }
+
+        request = $.ajax({
+            url: scRoot + '/home/displayShowEpisodes',
+            data,
+            headers: {'X-Requested-With': 'XMLHttpRequest'},
+        });
+        request.done(html => {
+            const batch = appendEpisodeBatch(html);
+            if (!batch) {
+                showEpisodeLoadError(status, fetchNext);
+                return;
+            }
+
+            const next = Number(batch.dataset.nextOffset);
+            if (!Number.isFinite(next) || next <= offset) {
+                showEpisodeLoadError(status, fetchNext);
+                return;
+            }
+
+            offset = next;
+            const reportedTotal = Number(batch.dataset.total);
+            const shownTotal = Number.isFinite(reportedTotal) && reportedTotal > 0 ? reportedTotal : total;
+            setEpisodeLoadProgress(status, Math.min(offset, shownTotal), shownTotal);
+            if (offset >= shownTotal) {
+                finishEpisodeLoad(status, shownTotal);
+                return;
+            }
+
+            if (!paused && !stopped) {
+                window.setTimeout(fetchNext, 75);
+            }
+        });
+        request.fail((_xhr, textStatus) => {
+            if (textStatus === 'abort' || stopped) {
+                return;
+            }
+
+            showEpisodeLoadError(status, fetchNext);
+        });
+        request.always(() => {
+            inFlight = false;
+            request = null;
+        });
+    }
+
+    const pause = status.querySelector('.episode-load-pause');
+    if (pause) {
+        pause.addEventListener('click', () => {
+            paused = !paused;
+            pause.textContent = paused ? _('Resume') : _('Pause');
+            const indicator = status.querySelector('.loading-indicator');
+            if (paused) {
+                if (indicator) {
+                    indicator.textContent = ' – ' + _('paused');
+                }
+
+                return;
+            }
+
+            if (indicator) {
+                indicator.textContent = ' – ' + _('loading more…');
+            }
+
+            fetchNext();
+        });
+    }
+
+    status.addEventListener('episode-load-resume', () => {
+        if (!paused) {
+            return;
+        }
+
+        paused = false;
+        if (pause) {
+            pause.textContent = _('Pause');
+        }
+
+        fetchNext();
+    });
+
+    window.addEventListener('pagehide', () => {
+        stopped = true;
+        if (request) {
+            request.abort();
+        }
+    });
+
+    fetchNext();
+}

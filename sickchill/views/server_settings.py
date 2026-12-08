@@ -24,7 +24,7 @@ from sickchill.helper.helpers import create_https_certificates, generateApiKey
 
 _GZIP_MARKERS = ("text/", "json", "javascript", "xml")
 _HANDSHAKE_TIMEOUT = 0.5
-# Tornado closed a connection that sent nothing for up to one hour.
+# An idle connection used to stay open for up to one hour.
 # This bounds each socket operation. An active response is not given a shorter deadline.
 _REQUEST_TIMEOUT = 3600
 

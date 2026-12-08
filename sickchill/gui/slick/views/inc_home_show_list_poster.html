@@ -23,6 +23,8 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmltcG9ydCBjYWxlbmRh
                     style="border-bottom: 1px solid #111;"
                     alt="{{ out("inc_home_show_list_poster.html", "loading_show.sort_name", [], False) }}"
                     data-src="{{ out("inc_home_show_list_poster.html", "static_url(loading_show.show_image_url('poster_thumb'))", [], False) }}"
+                    decoding="async"
+                    loading="lazy"
                     src="{{ out("inc_home_show_list_poster.html", "static_url('images/poster.png')", [], False) }}"
                     title="{{ out("inc_home_show_list_poster.html", "loading_show.name", [], False) }}"
                 >
@@ -84,6 +86,8 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmltcG9ydCBjYWxlbmRh
                         class="show-image"
                         alt="{{ out("inc_home_show_list_poster.html", "curShow.sort_name", [], False) }}"
                         data-src="{{ out("inc_home_show_list_poster.html", "static_url(curShow.show_image_url('poster_thumb'))", [], False) }}"
+                        decoding="async"
+                        loading="lazy"
                         src="{{ out("inc_home_show_list_poster.html", "static_url('images/poster.png')", [], False) }}"
                     >
                 </a>

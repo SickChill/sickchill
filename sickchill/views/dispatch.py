@@ -1,4 +1,4 @@
-"""Match the old Tornado URLs and call the existing handler methods.
+"""Match the existing page URLs and call the handler methods.
 
 Import ``sickchill.start`` before ``sickchill.views``. The views package
 registers ``@Route`` handlers as a side effect, and it imports config
@@ -51,8 +51,8 @@ def _relative(path: str) -> str:
 def _routes(api_key: str, root: str):
     """Fixed routes first, then ``@Route`` handlers in match order.
 
-    ``Route.routes`` is registration order. Tornado reversed that list
-    once, so the last registered handler matched first. This copies and
+    ``Route.routes`` is registration order. The previous server reversed that
+    list once, so the last registered handler matched first. This copies and
     reverses. It does not call ``get_routes()``, which reversed in place.
     ``api_key`` and ``root`` are the values stored in the cache key.
     """
@@ -108,7 +108,7 @@ def _compiled_routes():
 
 
 def _find_groups(pattern: str, compiled=None):
-    """Tornado ``PathMatches._find_groups`` for the patterns this app uses."""
+    """Named groups in a route pattern, for ``reverse_url``."""
     pattern = pattern.removeprefix("^")
     pattern = pattern.removesuffix("$")
     # ``reverse_url`` passes the regex compiled for matching, so a second request does not compile again.

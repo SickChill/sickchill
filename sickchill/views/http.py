@@ -1,4 +1,4 @@
-"""Request helpers that used to come from Tornado.
+"""Request helpers for the page handlers.
 
 Handlers keep calling ``get_argument``, ``redirect``, ``finish``, and
 ``set_secure_cookie``. This module implements those calls on top of a
@@ -201,7 +201,7 @@ def _contained(root: str, relative: str) -> str:
 
 
 def static_version(path: str) -> str | None:
-    """SHA-512 of a static file, matching Tornado's ``?v=`` query."""
+    """SHA-512 of a static file, used as the ``?v=`` cache query."""
     gui = os.path.join(settings.PROG_DIR, "gui", settings.GUI_NAME or "slick")
     relative = path.replace("\\", "/").lstrip("/")
     cache_prefix = "cache/images/"
@@ -327,7 +327,7 @@ class BaseHandler:
                     page = PageTemplate(rh=self, filename="404.html")
                     self.finish(page.render(title="404", header=_text("Oops: 404 Not Found")))
                 except Exception as error:
-                    logger.info(f"A mako render error occurred: {error}")
+                    logger.info(f"A template render error occurred: {error}")
                     self.finish("<html><title>404</title><body>404</body></html>")
                 return
             self.finish(_text("Wrong API key used"))

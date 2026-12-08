@@ -36,13 +36,13 @@ def test_tuple_for_targets_compile_to_jinja_assignments():
 def test_loop_assignments_leak_to_the_parent_frame():
     token = jinja_pages._frames.set([{"kept": 1, "loop": "outer"}])
     try:
-        jinja_pages._frames.get().append({"loop": "inner", "curQuality": 5, "_mako_in_loop": True})
+        jinja_pages._frames.get().append({"loop": "inner", "curQuality": 5, "_page_in_loop": True})
         jinja_pages.pop_frame()
         frame = jinja_pages._frames.get()[-1]
         assert frame["curQuality"] == 5
         assert frame["loop"] == "outer"
         assert frame["kept"] == 1
-        assert "_mako_in_loop" not in frame
+        assert "_page_in_loop" not in frame
     finally:
         jinja_pages._frames.reset(token)
 
@@ -290,7 +290,7 @@ def test_python_loop_break_stays_in_python():
         jinja_pages.exec_py("config_subtitles.html", "for item in [1]:\n    break\nfinished = 1")
         frame = jinja_pages._frames.get()[-1]
         assert frame["finished"] == 1
-        assert frame["_mako_loop_control"] == ""
+        assert frame["_page_loop_control"] == ""
     finally:
         jinja_pages._frames.reset(token)
         jinja_pages._render_kwargs.reset(kwargs)
@@ -330,9 +330,11 @@ def test_failed_html_load_is_not_cached(tmp_path, monkeypatch):
         clear_cache()
 
 
-def test_missing_mako_name_is_rejected():
+def test_missing_template_name_is_rejected():
+    with pytest.raises(jinja_pages.CompileError, match="Cannot read template"):
+        compile_template("does-not-exist.html")
     with pytest.raises(jinja_pages.CompileError, match="Missing HTML template"):
-        compile_template("does-not-exist.mako")
+        compile_template("does-not-exist.txt")
 
 
 def _exec_source(template_name: str, marker: str) -> str:

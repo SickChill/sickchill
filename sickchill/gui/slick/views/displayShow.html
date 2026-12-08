@@ -453,398 +453,179 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
     </div>
 </div>
 <div class="row">
-    <div class="col-md-12">
-        {{ exec_py("displayShow.html", "curSeason = -1 ") }}
-        {% for epResult in py("displayShow.html", "episode_rows") %}{{ push_frame() }}{{ loop_bind(loop, epResult=epResult) }}
-        {% if py("displayShow.html", "int(epResult[\"season\"]) != curSeason") %}{% if py("displayShow.html", "epResult[\"season\"] != sql_results[0][\"season\"]") %} </tbody>
-                                </table>
-    </div>
-</div>
-                    </div>
-{% endif %}
-<div class="row seasonheader" data-season-id="{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}">
-    <div class="col-md-12">
-        <br>
-        <h3 style="display: inline;"><a id="season-{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}"></a>{{ out("displayShow.html", "(_(\"Specials\"), _(\"Season {num}\").format(num=epResult[\"season\"]))[int(epResult[\"season\"]) > 0]", [], False) }}</h3>
-        {% if py("displayShow.html", "not settings.DISPLAY_ALL_SEASONS") %}{% if py("displayShow.html", "curSeason == -1") %}
-        <button
-            id="showseason-{{ out("displayShow.html", "epResult['season']", [], False) }}"
-            type="button"
-            class="btn btn-xs pull-right"
-            aria-expanded="true"
-            data-target="#collapseSeason-{{ out("displayShow.html", "epResult['season']", [], False) }}"
-            data-toggle="collapse"
-        >{{ out("displayShow.html", "_('Hide Episodes')", [], False) }}</button>
-        {% else %}
-        <button
-            id="showseason-{{ out("displayShow.html", "epResult['season']", [], False) }}"
-            type="button"
-            class="btn btn-xs pull-right"
-            data-target="#collapseSeason-{{ out("displayShow.html", "epResult['season']", [], False) }}"
-            data-toggle="collapse"
-        >{{ out("displayShow.html", "_('Show Episodes')", [], False) }}</button>
-        {% endif %}{% endif %}
-    </div>
-</div>
-<div id="{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}-cols" class="row">
-    <div class="col-md-12">
-        <div class="horizontal-scroll">
-            <table
-                id="{{ out("displayShow.html", "(\"showTable\", \"animeTable\")[show.is_anime]", [], False) }}"
-                class="displayShowTable display_show"
-                border="0"
-                cellpadding="0"
-                cellspacing="0"
-            >
-                <thead>
-                    <tr class="seasoncols {{ out("displayShow.html", "epResult[\"season\"]", [], False) }}">
-                        <th
-                            class="col-checkbox"
-                            data-priority="critical"
-                            data-sorter="false"
-                        >
-                            <input
-                                id="{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}"
-                                type="checkbox"
-                                class="seasonCheck"
-                                aria-label="{{ out("displayShow.html", "_('Select all episodes in season {season}').format(season=epResult[\"season\"])", [], False) }}"
-                            >
-                        </th>
-                        <th class="col-metadata" data-sorter="false">{{ out("displayShow.html", "_('NFO')", [], False) }}</th>
-                        <th class="col-metadata" data-sorter="false">{{ out("displayShow.html", "_('TBN')", [], False) }}</th>
-                        <th class="col-ep episode" data-sorter="false">{{ out("displayShow.html", "_('Episode')", [], False) }}</th>
-                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[show.is_anime]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Absolute')", [], False) }}</th>
-                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[scene]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Scene')", [], False) }}</th>
-                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[scene_anime]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Scene Absolute')", [], False) }}</th>
-                        <th class="col-name" data-sorter="false">{{ out("displayShow.html", "_('Name')", [], False) }}</th>
-                        <th class="col-name columnSelector-false location" data-sorter="false">{{ out("displayShow.html", "_('File Name')", [], False) }}</th>
-                        <th class="col-ep columnSelector-false size" data-sorter="false">{{ out("displayShow.html", "_('Size')", [], False) }}</th>
-                        <th class="col-airdate" data-sorter="false">{{ out("displayShow.html", "_('Airdate')", [], False) }}</th>
-                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[bool(settings.DOWNLOAD_URL)]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Download')", [], False) }}</th>
-                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[bool(settings.KODI_HOST and settings.USE_KODI)]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Play')", [], False) }}</th>
-                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[bool(settings.USE_SUBTITLES)]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Subtitles')", [], False) }}</th>
-                        <th class="col-ep" data-sorter="false">{{ out("displayShow.html", "_('Status')", [], False) }}</th>
-                        <th class="col-search text-nowrap" data-sorter="false">
-                            {{ out("displayShow.html", "_('Search')", [], False) }}
-                            <a class="manual-snatch-show-release" href="manual_search_show_releases?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}">
-                                <span class="displayshow-icon-plus" title="Manual Snatch Season"></span>
-                            </a>
-                        </th>
-                    </tr>
-                </thead>
-
-                {% if py("displayShow.html", "not settings.DISPLAY_ALL_SEASONS") %}
-                <tbody id="collapseSeason-{{ out("displayShow.html", "epResult['season']", [], False) }}" class="toggle collapse{{ out("displayShow.html", "(\"\", \" in\")[curSeason == -1]", [], False) }}">
-                    {% else %}
-                    <tbody>
-                        {% endif %} {{ exec_py("displayShow.html", "curSeason = epResult[\"season\"] ") }}
-                        {% endif %}
-                        <tr id="S{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}E{{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}" class="{{ out("displayShow.html", "Overview.overviewStrings[epCats[epResult['ep_str']]]", [], False) }} season-{{ out("displayShow.html", "curSeason", [], False) }} seasonstyle">
-                            <td class="col-checkbox">
-                                {% if py("displayShow.html", "try_int(epResult[\"status\"]) != UNAIRED") %}
-                                <input
-                                    id="{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
-                                    type="checkbox"
-                                    class="epCheck"
-                                    aria-label="{{ out("displayShow.html", "_('Select season {season} episode {episode}').format(season=epResult[\"season\"], episode=epResult[\"episode\"])", [], False) }}"
-                                    name="{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
-                                >
-                                {% endif %}
-                            </td>
-                            <td class="text-center">
-                                <img
-                                    alt="{{ out("displayShow.html", "(\"N\", \"Y\")[bool(epResult[\"hasnfo\"])]", [], False) }}"
-                                    height="11"
-                                    src="{{ out("displayShow.html", "static_url('images/' + (\"nfo-no.gif\", \"nfo.gif\")[bool(epResult[\"hasnfo\"])])", [], False) }}"
-                                    width="23"
-                                >
-                            </td>
-                            <td class="text-center">
-                                <img
-                                    alt="{{ out("displayShow.html", "(\"N\", \"Y\")[bool(epResult[\"hastbn\"])]", [], False) }}"
-                                    height="11"
-                                    src="{{ out("displayShow.html", "static_url('images/' + (\"tbn-no.gif\", \"tbn.gif\")[bool(epResult[\"hastbn\"])])", [], False) }}"
-                                    width="23"
-                                >
-                            </td>
-                            <td class="text-center episode">
-                                {{ out("displayShow.html", "epResult['episode_text']", [], False) }}
-                            </td>
-                            <td class="text-center">{{ out("displayShow.html", "epResult[\"absolute_number\"]", [], False) }}</td>
-                            <td class="text-center">
-                                <input
-                                    id="sceneSeasonXEpisode_{{ out("displayShow.html", "show.indexerid", [], False) }}_{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}_{{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
-                                    type="text"
-                                    class="sceneSeasonXEpisode form-control input-scene"
-                                    data-for-episode="{{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
-                                    data-for-season="{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}"
-                                    maxlength="8"
-                                    placeholder="{{ out("displayShow.html", "str(epResult['default_season']) + 'x' + str(epResult['default_episode'])", [], False) }}"
-                                    size="6"
-                                    title="{{ out("displayShow.html", "_('Change the value here if scene numbering differs from the indexer episode numbering')", [], False) }}"
-                                    {% if py("displayShow.html", "epResult['default_episode_numbering']") %}
-                                    value=""
-                                    {% else %}
-                                    value="{{ out("displayShow.html", "str(epResult['season_number'])", [], False) }}x{{ out("displayShow.html", "str(epResult['episode_number'])", [], False) }}"
-                                    {% endif %}
-                                    style="padding: 0; text-align: center; max-width: 60px;"
-                                    autocapitalize="off"
-                                >
-                            </td>
-                            <td class="text-center">
-                                <input
-                                    id="sceneAbsolute_{{ out("displayShow.html", "show.indexerid", [], False) }}_{{ out("displayShow.html", "epResult[\"absolute_number\"]", [], False) }}"
-                                    type="text"
-                                    class="sceneAbsolute form-control input-scene"
-                                    data-for-absolute="{{ out("displayShow.html", "epResult[\"absolute_number\"]", [], False) }}"
-                                    maxlength="8"
-                                    placeholder="{{ out("displayShow.html", "str(epResult['default_absolute_number'])", [], False) }}"
-                                    size="6"
-                                    title="{{ out("displayShow.html", "_('Change the value here if scene absolute numbering differs from the indexer absolute numbering')", [], False) }}"
-                                    {% if py("displayShow.html", "epResult['default_absolute_numbering']") %}
-                                    value=""
-                                    {% else %}
-                                    value="{{ out("displayShow.html", "str(epResult['sc_absolute'])", [], False) }}"
-                                    {% endif %}
-                                    style="padding: 0; text-align: center; max-width: 60px;"
-                                    autocapitalize="off"
-                                >
-                            </td>
-                            <td class="col-name">
-                                {% if py("displayShow.html", "epResult[\"description\"]") %}
-                                <img
-                                    id="plot_info_{{ out("displayShow.html", "str(show.indexerid)", [], False) }}_{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}_{{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
-                                    class="plotInfo"
-                                    alt=""
-                                    height="16"
-                                    src="{{ out("displayShow.html", "static_url('images/info32.png')", [], False) }}"
-                                    width="16"
-                                >
-                                {% else %}
-                                <img
-                                    class="plotInfoNone"
-                                    alt=""
-                                    height="16"
-                                    src="{{ out("displayShow.html", "static_url('images/info32.png')", [], False) }}"
-                                    width="16"
-                                >
-                                {% endif %} {{ out("displayShow.html", "epResult[\"name\"]", [], False) }}
-                            </td>
-                            <td class="col-name location">{{ out("displayShow.html", "epResult['episode_location']", [], False) }}</td>
-                            <td class="col-ep size">
-                                {% if py("displayShow.html", "epResult[\"file_size\"]") %} {{ out("displayShow.html", "pretty_file_size(epResult[\"file_size\"])", [], False) }}
-                                {% endif %} </td>
-                            <td class="col-airdate">
-                                {% if py("displayShow.html", "epResult['air_kind'] == 'time'") %}
-                                <time class="date" datetime="{{ out("displayShow.html", "epResult['air_iso']", [], False) }}">{{ out("displayShow.html", "epResult['air_text']", [], False) }}</time>
-                                {% elif py("displayShow.html", "epResult['air_kind'] == 'never'") %}
-                                Never
-                                {% else %}
-                                Unknown
-                                {% endif %}
-                            </td>
-                            <td class="col-download">
-                                {% if py("displayShow.html", "settings.DOWNLOAD_URL and epResult['location']") %}
-                                <a href="{{ out("displayShow.html", "epResult['download_url']", [], False) }}">{{ out("displayShow.html", "_('Download')", [], False) }}</a>
-                                {% endif %} </td>
-                            <td class="col-play text-center">
-                                <a class="play-on-kodi {{ out("displayShow.html", "hidden(epResult['location'] and settings.USE_KODI and settings.KODI_HOST)", [], False) }}"
-                                    href="playOnKodi?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
-                                >
-                                    <span class="displayshow-play-icon-kodi" title="KODI"></span>
-                                </a>
-                            </td>
-                            <td class="col-subtitles text-center">
-                                {% for flag in py("displayShow.html", "(epResult[\"subtitles\"] or '').split(',')") %}{{ push_frame() }}{{ loop_bind(loop, flag=flag) }}{% if py("displayShow.html", "flag.strip()") %}{% if py("displayShow.html", "flag != 'und'") %} <a class="epRetrySubtitlesSearch" href="retrySearchSubtitles?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}&amp;lang={{ out("displayShow.html", "flag", [], False) }}">
-                                    <img
-                                        alt="{{ out("displayShow.html", "subtitles.name_from_code(flag)", [], False) }}"
-                                        data-image-url="{{ out("displayShow.html", "static_url('images/subtitles/flags/' + flag + '.png')", [], False) }}"
-                                        height="11"
-                                        onerror="this.onerror=null;this.src='{{ out("displayShow.html", "static_url('images/flags/unknown.png')", [], False) }}';"
-                                        src="{{ out("displayShow.html", "static_url('images/subtitles/flags/' + flag + '.png')", [], False) }}"
-                                        width="16"
-                                    >
-                                </a>
-                                {% else %}
-                                <img
-                                    alt="{{ out("displayShow.html", "subtitles.name_from_code(flag)", [], False) }}"
-                                    height="11"
-                                    onerror="this.onerror=null;this.src='{{ out("displayShow.html", "static_url('images/flags/unknown.png')", [], False) }}';"
-                                    src="{{ out("displayShow.html", "static_url('images/subtitles/flags/' + flag + '.png')", [], False) }}"
-                                    width="16"
-                                >
-                                {% endif %}{% endif %}{{ pop_frame() }}{% endfor %}
-                            </td>
-                            {% if py("displayShow.html", "epResult['cur_quality'] != Quality.NONE") %}
-                            <td class="col-status">{{ out("displayShow.html", "renderStatusPill(epResult['cur_status'])", [], False) }} {{ out("displayShow.html", "renderQualityPill(epResult['cur_quality'])", [], False) }}</td>
-                            {% else %}
-                            <td class="col-status">{{ out("displayShow.html", "renderStatusPill(epResult['cur_status'])", [], False) }}</td>
-                            {% endif %}
-                            <td class="col-search">
-                                {% if py("displayShow.html", "int(epResult[\"season\"]) != 0") %}{% if py("displayShow.html", "(int(epResult[\"status\"]) in Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST + Quality.DOWNLOADED ) and settings.USE_FAILED_DOWNLOADS") %} <a
-                                    id="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
-                                    class="epRetry"
-                                    href="retryEpisode?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
-                                    name="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
-                                >
-                                    <span class="displayshow-icon-search" title="Retry Download"></span>
-                                </a>
-                                {% else %} <a
-                                    id="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
-                                    class="epSearch"
-                                    href="searchEpisode?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
-                                    name="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
-                                >
-                                    <span class="displayshow-icon-search" title="Manual Search"></span>
-                                </a>
-                                {% endif %} <a class="manual-snatch-show-release" href="manual_search_show_releases?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}">
-                                    <span class="displayshow-icon-plus" title="Manual Snatch"></span>
-                                </a>
-                                {% endif %}{% if py("displayShow.html", "int(epResult[\"status\"]) not in Quality.SNATCHED + Quality.SNATCHED_PROPER and settings.USE_SUBTITLES and show.subtitles and epResult[\"location\"] and subtitles.needs_subtitles(epResult['subtitles'])") %}{% if py("displayShow.html", "int(epResult[\"season\"]) != 0 or settings.SUBTITLES_INCLUDE_SPECIALS") %} <a class="epSubtitlesSearch" href="searchEpisodeSubtitles?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}">
-                                    <span class="displayshow-icon-sub" title="Search Subtitles"></span>
-                                </a>
-                                {% endif %}{% endif %} </td>
-                        </tr>
-                        {{ pop_frame() }}{% endfor %}
-                    </tbody>
-                </table>
+    <div id="episode-list" class="col-md-12">
+        {% include "inc_display_show_episodes.html" %}
+        {% if py("displayShow.html", "has_more_episodes") %}
+        <div
+            id="episode-load-status"
+            class="episode-load-status alert alert-info"
+            data-from-edit="{{ out("displayShow.html", "(0, 1)[bool(from_edit)]", [], False) }}"
+            data-limit="{{ out("displayShow.html", "initial_limit", [], False) }}"
+            data-offset="{{ out("displayShow.html", "loaded_count", [], False) }}"
+            data-show="{{ out("displayShow.html", "show.indexerid", [], False) }}"
+            data-total="{{ out("displayShow.html", "total_episodes", [], False) }}"
+            role="status"
+        >
+            <span class="status-text">
+                {{ out("displayShow.html", "_('Showing')", [], False) }}
+                <span class="loaded-count">{{ out("displayShow.html", "loaded_count", [], False) }}</span>
+                {{ out("displayShow.html", "_('of')", [], False) }}
+                <span class="total-count">{{ out("displayShow.html", "total_episodes", [], False) }}</span>
+                {{ out("displayShow.html", "_('episodes')", [], False) }}
+                <span class="loading-indicator"> – {{ out("displayShow.html", "_('loading more…')", [], False) }}</span>
+            </span>
+            <button
+                id="episode-load-pause"
+                type="button"
+                class="btn btn-xs episode-load-pause"
+            >{{ out("displayShow.html", "_('Pause')", [], False) }}</button>
+            <div class="progress">
+                <div
+                    class="progress-bar"
+                    style="width: {{ out("displayShow.html", "str(int(loaded_count * 100 / total_episodes) if total_episodes else 0) + '%'", [], False) }}"
+                    aria-valuemax="100"
+                    aria-valuemin="0"
+                    aria-valuenow="{{ out("displayShow.html", "int(loaded_count * 100 / total_episodes) if total_episodes else 0", [], False) }}"
+                    role="progressbar"
+                ></div>
             </div>
         </div>
-    </div>
-                    <!-- Modals -->
-                    <div id="manualSearchModalFailed" class="modal fade">
-                        <div class="modal-dialog">
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <button
-                                        type="button"
-                                        class="close"
-                                        aria-hidden="true"
-                                        data-dismiss="modal"
-                                    >&times;</button>
-                                    <h4 class="modal-title">{{ out("displayShow.html", "_('Manual Search')", [], False) }}</h4>
-                                </div>
-                                <div class="modal-body">
-                                    <p>{{ out("displayShow.html", "_('Do you want to mark this episode as failed?')", [], False) }}</p>
-                                    <p class="text-warning"><small>{{ out("displayShow.html", "_('The episode release name will be added to the failed history, preventing it to be downloaded again.')", [], False) }}</small></p>
-                                </div>
-                                <div class="modal-footer">
-                                    <button
-                                        type="button"
-                                        class="btn btn-danger"
-                                        data-dismiss="modal"
-                                    >No</button>
-                                    <button
-                                        type="button"
-                                        class="btn btn-success"
-                                        data-dismiss="modal"
-                                    >Yes</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+        {% endif %}
 
-                    <div id="manualSearchModalQuality" class="modal fade">
-                        <div class="modal-dialog">
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <button
-                                        type="button"
-                                        class="close"
-                                        aria-hidden="true"
-                                        data-dismiss="modal"
-                                    >&times;</button>
-                                    <h4 class="modal-title">{{ out("displayShow.html", "_('Manual Search')", [], False) }}</h4>
-                                </div>
-                                <div class="modal-body">
-                                    <p>{{ out("displayShow.html", "_('Do you want to include the current episode quality in the search?')", [], False) }}</p>
-                                    <p class="text-warning"><small>{{ out("displayShow.html", "_('Choosing No will ignore any releases with the same episode quality as the one currently downloaded/snatched.')", [], False) }}</small></p>
-                                </div>
-                                <div class="modal-footer">
-                                    <button
-                                        type="button"
-                                        class="btn btn-danger"
-                                        data-dismiss="modal"
-                                    >No</button>
-                                    <button
-                                        type="button"
-                                        class="btn btn-success"
-                                        data-dismiss="modal"
-                                    >Yes</button>
-                                </div>
-                            </div>
-                        </div>
+        <!-- Modals -->
+        <div id="manualSearchModalFailed" class="modal fade">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button
+                            type="button"
+                            class="close"
+                            aria-hidden="true"
+                            data-dismiss="modal"
+                        >&times;</button>
+                        <h4 class="modal-title">{{ out("displayShow.html", "_('Manual Search')", [], False) }}</h4>
                     </div>
+                    <div class="modal-body">
+                        <p>{{ out("displayShow.html", "_('Do you want to mark this episode as failed?')", [], False) }}</p>
+                        <p class="text-warning"><small>{{ out("displayShow.html", "_('The episode release name will be added to the failed history, preventing it to be downloaded again.')", [], False) }}</small></p>
+                    </div>
+                    <div class="modal-footer">
+                        <button
+                            type="button"
+                            class="btn btn-danger"
+                            data-dismiss="modal"
+                        >No</button>
+                        <button
+                            type="button"
+                            class="btn btn-success"
+                            data-dismiss="modal"
+                        >Yes</button>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-                    <div id="confirmSubtitleDownloadModal" class="modal fade">
-                        <div class="modal-dialog">
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <button
-                                        type="button"
-                                        class="close"
-                                        aria-hidden="true"
-                                        data-dismiss="modal"
-                                    >&times;</button>
-                                    <h4 class="modal-title">{{ out("displayShow.html", "_('Download subtitle')", [], False) }}</h4>
-                                </div>
-                                <div class="modal-body">
-                                    <p>{{ out("displayShow.html", "_('Do you want to re-download the subtitle for this language?')", [], False) }}</p>
-                                    <p class="text-warning"><small>{{ out("displayShow.html", "_('It will overwrite your current subtitle')", [], False) }}</small></p>
-                                </div>
-                                <div class="modal-footer">
-                                    <button
-                                        type="button"
-                                        class="btn btn-info"
-                                        data-dismiss="modal"
-                                    >{{ out("displayShow.html", "_('No')", [], False) }}</button>
-                                    <button
-                                        type="button"
-                                        class="btn btn-success"
-                                        data-dismiss="modal"
-                                    >{{ out("displayShow.html", "_('Yes')", [], False) }}</button>
-                                </div>
-                            </div>
-                        </div>
+        <div id="manualSearchModalQuality" class="modal fade">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button
+                            type="button"
+                            class="close"
+                            aria-hidden="true"
+                            data-dismiss="modal"
+                        >&times;</button>
+                        <h4 class="modal-title">{{ out("displayShow.html", "_('Manual Search')", [], False) }}</h4>
                     </div>
+                    <div class="modal-body">
+                        <p>{{ out("displayShow.html", "_('Do you want to include the current episode quality in the search?')", [], False) }}</p>
+                        <p class="text-warning"><small>{{ out("displayShow.html", "_('Choosing No will ignore any releases with the same episode quality as the one currently downloaded/snatched.')", [], False) }}</small></p>
+                    </div>
+                    <div class="modal-footer">
+                        <button
+                            type="button"
+                            class="btn btn-danger"
+                            data-dismiss="modal"
+                        >No</button>
+                        <button
+                            type="button"
+                            class="btn btn-success"
+                            data-dismiss="modal"
+                        >Yes</button>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-                    <div id="playOnKodiModal" class="modal fade">
-                        <div class="modal-dialog">
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <button
-                                        type="button"
-                                        class="close"
-                                        data-dismiss="modal"
-                                    >
-                                        <span aria-hidden="true">&times;</span>
-                                        <span class="sr-only">{{ out("displayShow.html", "_('Close')", [], False) }}</span>
-                                    </button>
-                                    <h4 class="modal-title">{{ out("displayShow.html", "_('Select Kodi Player')", [], False) }}</h4>
-                                </div>
-                                <div class="modal-body">
-                                    <div class="form-group col-md-12">
-                                        <select
-                                            id="kodi-play-host"
-                                            class="form-control"
-                                            name="kodi-play-host"
-                                        >
-                                            {% if py("displayShow.html", "settings.USE_KODI and settings.KODI_HOST") %}{{ try_render("{[stmt] for index, connection in py(\"displayShow.html\", \"enumerate(notifiers.kodi_notifier.connections)\") [/stmt]}{[expr] push_frame() [/expr]}{[expr] loop_bind(loop, index=index, connection=connection) [/expr]}                                        <option value=\"{[expr] out(\"displayShow.html\", \"index\", [], False) [/expr]}\">{[expr] out(\"displayShow.html\", \"connection.name\", [], False) [/expr]} ({[expr] out(\"displayShow.html\", \"connection.host\", [], False) [/expr]})</option>\n{[expr] pop_frame() [/expr]}{[stmt] endfor [/stmt]}", "                                    {[expr] exec_py(\"displayShow.html\", \"pass \") [/expr]}\n", "Exception") }}{% endif %}                        </select>
-                                    </div>
-                                </div>
-                                <div class="modal-footer">
-                                    <button
-                                        type="button"
-                                        class="btn btn-success"
-                                        data-dismiss="modal"
-                                    >{{ out("displayShow.html", "_('Play')", [], False) }}</button>
-                                    <button
-                                        type="button"
-                                        class="btn btn-info"
-                                        data-dismiss="modal"
-                                    >{{ out("displayShow.html", "_('Cancel')", [], False) }}</button>
-                                </div>
-                            </div>
+        <div id="confirmSubtitleDownloadModal" class="modal fade">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button
+                            type="button"
+                            class="close"
+                            aria-hidden="true"
+                            data-dismiss="modal"
+                        >&times;</button>
+                        <h4 class="modal-title">{{ out("displayShow.html", "_('Download subtitle')", [], False) }}</h4>
+                    </div>
+                    <div class="modal-body">
+                        <p>{{ out("displayShow.html", "_('Do you want to re-download the subtitle for this language?')", [], False) }}</p>
+                        <p class="text-warning"><small>{{ out("displayShow.html", "_('It will overwrite your current subtitle')", [], False) }}</small></p>
+                    </div>
+                    <div class="modal-footer">
+                        <button
+                            type="button"
+                            class="btn btn-info"
+                            data-dismiss="modal"
+                        >{{ out("displayShow.html", "_('No')", [], False) }}</button>
+                        <button
+                            type="button"
+                            class="btn btn-success"
+                            data-dismiss="modal"
+                        >{{ out("displayShow.html", "_('Yes')", [], False) }}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="playOnKodiModal" class="modal fade">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button
+                            type="button"
+                            class="close"
+                            data-dismiss="modal"
+                        >
+                            <span aria-hidden="true">&times;</span>
+                            <span class="sr-only">{{ out("displayShow.html", "_('Close')", [], False) }}</span>
+                        </button>
+                        <h4 class="modal-title">{{ out("displayShow.html", "_('Select Kodi Player')", [], False) }}</h4>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group col-md-12">
+                            <select
+                                id="kodi-play-host"
+                                class="form-control"
+                                name="kodi-play-host"
+                            >
+                                {% if py("displayShow.html", "settings.USE_KODI and settings.KODI_HOST") %}{{ try_render("{[stmt] for index, connection in py(\"displayShow.html\", \"enumerate(notifiers.kodi_notifier.connections)\") [/stmt]}{[expr] push_frame() [/expr]}{[expr] loop_bind(loop, index=index, connection=connection) [/expr]}                                        <option value=\"{[expr] out(\"displayShow.html\", \"index\", [], False) [/expr]}\">{[expr] out(\"displayShow.html\", \"connection.name\", [], False) [/expr]} ({[expr] out(\"displayShow.html\", \"connection.host\", [], False) [/expr]})</option>\n{[expr] pop_frame() [/expr]}{[stmt] endfor [/stmt]}", "                                    {[expr] exec_py(\"displayShow.html\", \"pass \") [/expr]}\n", "Exception") }}{% endif %}                        </select>
                         </div>
                     </div>
-                    {% endblock %}
+                    <div class="modal-footer">
+                        <button
+                            type="button"
+                            class="btn btn-success"
+                            data-dismiss="modal"
+                        >{{ out("displayShow.html", "_('Play')", [], False) }}</button>
+                        <button
+                            type="button"
+                            class="btn btn-info"
+                            data-dismiss="modal"
+                        >{{ out("displayShow.html", "_('Cancel')", [], False) }}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endblock %}

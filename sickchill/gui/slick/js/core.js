@@ -95,31 +95,89 @@ function configSuccess(reload = true) {
     window.location.reload();
 }
 
+function showNetworkFallback(image) {
+    // Network logos may not exist in images/network/; hide the broken image and show the name
+    image.addEventListener('error', () => {
+        image.style.display = 'none';
+        const name = image.getAttribute('alt') || image.getAttribute('title');
+        if (!name || image.nextElementSibling) {
+            return;
+        }
+
+        const label = document.createElement('span');
+        label.className = 'show-network-name';
+        label.textContent = name;
+        image.after(label);
+    }, {once: true});
+}
+
+function revealLazyImage(image) {
+    const source = image.dataset.src;
+    if (!source || image.getAttribute('src') === source) {
+        return;
+    }
+
+    image.setAttribute('src', source);
+}
+
 function hydrateLazyImages() {
-    const images = document.querySelectorAll('img[data-src]');
-    for (const image of images) {
+    const pending = [];
+    for (const image of document.querySelectorAll('img[data-src]')) {
         if (!image.getAttribute('loading')) {
             image.setAttribute('loading', 'lazy');
         }
 
-        // Network logos may not exist in images/network/; hide the broken image and show the name
-        if (image.classList.contains('show-network-image') || image.classList.contains('movie-network-image')) {
-            image.addEventListener('error', () => {
-                image.style.display = 'none';
-                const name = image.getAttribute('alt') || image.getAttribute('title');
-                if (!name || image.nextElementSibling) {
-                    return;
-                }
-
-                const label = document.createElement('span');
-                label.className = 'show-network-name';
-                label.textContent = name;
-                image.after(label);
-            }, {once: true});
+        if (!image.getAttribute('decoding')) {
+            image.setAttribute('decoding', 'async');
         }
 
-        image.setAttribute('src', image.dataset.src);
+        if (image.classList.contains('show-network-image') || image.classList.contains('movie-network-image')) {
+            showNetworkFallback(image);
+        }
+
+        if (!image.dataset.src || image.getAttribute('src') === image.dataset.src) {
+            continue;
+        }
+
+        pending.push(image);
     }
+
+    if (pending.length === 0) {
+        return;
+    }
+
+    const revealAll = () => {
+        for (const image of pending) {
+            revealLazyImage(image);
+        }
+    };
+
+    if (typeof IntersectionObserver !== 'function') {
+        revealAll();
+        return;
+    }
+
+    const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) {
+                continue;
+            }
+
+            observer.unobserve(entry.target);
+            revealLazyImage(entry.target);
+        }
+    }, {rootMargin: '250px 0px'});
+
+    for (const image of pending) {
+        observer.observe(image);
+    }
+
+    window.addEventListener('beforeprint', () => {
+        for (const image of pending) {
+            observer.unobserve(image);
+            revealLazyImage(image);
+        }
+    }, {once: true});
 }
 
 function initProgressBars() {
@@ -155,7 +213,14 @@ function bindMasonryImageLayout($grid) {
         }
     }, 100);
 
-    $grid.find('img').on('load', relayout);
+    // Capture reaches image loads that start after the grid is built, including lazy posters.
+    $grid.each(function () {
+        this.addEventListener('load', event => {
+            if (event.target && event.target.tagName === 'IMG') {
+                relayout();
+            }
+        }, {capture: true});
+    });
 }
 
 function installGettext(data) {

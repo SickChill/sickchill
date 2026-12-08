@@ -483,7 +483,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmltcG9ydCByZVxuZnJvbSB0aW1lIGltcG9ydCB0
                         <div>
                             {% if py("layouts/main.html", "resource") %} <span class="footer-item">{{ out("layouts/main.html", "_('Memory used')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "pretty_file_size(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024)", [], False) }}</span></span> |
                             {% endif %} <span class="footer-item">{{ out("layouts/main.html", "_('Load time')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "\"{:.4f}\".format(time() - page_load_start_time)", [], False) }}s</span></span> |
-                            <span class="footer-item">Mako: <span class="footerhighlight">{{ out("layouts/main.html", "\"{:.4f}\".format(time() - mako_load_start_time)", [], False) }}s</span></span> |
+                            <span class="footer-item">{{ out("layouts/main.html", "_('Render')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "\"{:.4f}\".format(time() - render_start_time)", [], False) }}s</span></span> |
                             <span class="footer-item">{{ out("layouts/main.html", "_('Version')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "get_current_version()", [], False) }}</span></span> |
                             <span class="footer-item">{{ out("layouts/main.html", "_('Now')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "datetime.datetime.now().strftime(settings.DATE_PRESET+\" \"+settings.TIME_PRESET)", [], False) }}</span></span>
                         </div>

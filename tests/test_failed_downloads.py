@@ -57,7 +57,7 @@ class FailedDownloadListTests(conftest.SickChillTestDBCase):
             static_url=lambda path, include_version=True: path,
             manage_torrents_url="",
             page_load_start_time=0,
-            mako_load_start_time=0,
+            render_start_time=0,
             process_id="1",
             failedResults=[{"release": "Show_S01E01", "size": -1, "provider": "Indexer"}],
             deadUrls=[{"url": 'http://indexer/a&b"c', "name": "Show.S01E01", "provider": "Indexer", "date": "20261119120000"}],

@@ -4,7 +4,7 @@
 }
 
 /* =======================================================================
-inc_top.mako
+inc_top.html
 ========================================================================== */
 
 .fa {
@@ -379,7 +379,7 @@ inc_top.mako
 }
 
 /* =======================================================================
-inc_bottom.mako
+inc_bottom.html
 ========================================================================== */
 
 .footer {
@@ -399,7 +399,7 @@ inc_bottom.mako
 }
 
 /* =======================================================================
-inc_rootDirs.mako
+inc_rootDirs.html
 ========================================================================== */
 .rootdir-selectbox,
 .rootdir-selectbox #rootDirs,
@@ -416,7 +416,7 @@ inc_rootDirs.mako
 }
 
 /* =======================================================================
-home.mako
+home.html
 ========================================================================== */
 
 .imgbanner .banner {
@@ -572,6 +572,25 @@ span.movie-option {
 .show-image, .movie-image {
     overflow: hidden;
     max-width: 100%;
+}
+
+img.show-image, img.movie-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    background-color: #111;
+}
+
+.episode-load-status .progress {
+    height: 4px;
+    margin-top: 6px;
+    margin-bottom: 0;
+}
+
+.episode-load-pause {
+    margin-left: 8px;
 }
 
 .show-container .ui-progressbar, .movie-container .ui-progressbar {
@@ -749,7 +768,7 @@ td.tvShow a:hover {
 }
 
 /* =======================================================================
-home_addShows.mako
+home_addShows.html
 ========================================================================== */
 
 #addShowPortal {
@@ -853,7 +872,7 @@ div.buttontext p {
 }
 
 /* =======================================================================
-home_newShow.mako
+home_newShow.html
 ========================================================================== */
 
 #addShowForm, #recommendedShowsForm {
@@ -881,7 +900,7 @@ home_newShow.mako
 }
 
 /* =======================================================================
-home_addExistingShow.mako
+home_addExistingShow.html
 ========================================================================== */
 
 .existingtabs {
@@ -913,7 +932,7 @@ ul#rootDirStaticList li input[type="checkbox"] {
 }
 
 /* =======================================================================
-home_trendingShows.mako
+home_trendingShows.html
 ========================================================================== */
 
 .traktShowTitleIcons {
@@ -1003,7 +1022,7 @@ home_trendingShows.mako
 }
 
 /* =======================================================================
-displayShow.mako
+displayShow.html
 ========================================================================== */
 
 #pickShow {
@@ -1551,7 +1570,7 @@ td.col-search {
 }
 
 /* =======================================================================
-schedule.mako
+schedule.html
 ========================================================================== */
 
 .key {
@@ -1767,7 +1786,7 @@ table.cal-even {
 }
 
 /* =======================================================================
-config*.mako
+config*.html
 ========================================================================== */
 
 #config-content {
@@ -2073,7 +2092,7 @@ select .selected {
 }
 
 /* =======================================================================
-config_postProcessing.mako
+config_postProcessing.html
 ========================================================================== */
 
 #config div.example {
@@ -2126,7 +2145,7 @@ config_postProcessing.mako
 }
 
 /* =======================================================================
-config_notifications.mako
+config_notifications.html
 ========================================================================== */
 
 #notifier_enable_list {
@@ -2401,7 +2420,7 @@ div.metadataDiv .disabled {
 }
 
 /* =======================================================================
-manage*.mako
+manage*.html
 ========================================================================== */
 
 .manageTable th {

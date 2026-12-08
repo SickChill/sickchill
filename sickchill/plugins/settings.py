@@ -546,7 +546,7 @@ def _default_for_field_type(field_type: str) -> Any:
 
 
 def sync_legacy_maps_to_settings(cfg: ConfigObj, maps) -> None:
-    """Fill settings.* globals from [NOTIFIERS] / [extensions] using declared maps (for Mako / legacy code).
+    """Fill settings.* globals from [NOTIFIERS] / [extensions] using declared maps.
 
     For notifiers: if an enable-style key is present, load the whole component block
     (enable flag + parameters) so /config/notifications can render safely. Runtime
@@ -598,7 +598,7 @@ def _register_secret_setting(legacy_map, field_def, value) -> None:
 
 
 def _ensure_settings_defaults(sc_settings, fields) -> None:
-    """Replace None settings attrs with type-safe defaults so Mako never sees None."""
+    """Replace None settings attrs with type-safe defaults so templates never see None."""
     for field_def in fields:
         if not hasattr(sc_settings, field_def.settings_attr):
             continue

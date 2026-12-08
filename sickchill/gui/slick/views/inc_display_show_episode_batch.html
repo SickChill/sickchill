@@ -1,0 +1,25 @@
+{{ ensure("displayShow.html") }}
+{{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
+{{ import_defs("inc_defs.html", ["renderStatusPill"]) }}
+<div
+    class="episode-batch"
+    data-count="{{ out("displayShow.html", "batch_count", [], False) }}"
+    data-next-offset="{{ out("displayShow.html", "batch_next_offset", [], False) }}"
+    data-total="{{ out("displayShow.html", "total_episodes", [], False) }}"
+>
+    {% if py("displayShow.html", "continue_rows") %}
+    <table class="episode-batch-continue">
+        <tbody>
+            {% for epResult in py("displayShow.html", "continue_rows") %}{{ push_frame() }}{{ loop_bind(loop, epResult=epResult) }}
+            {{ exec_py("displayShow.html", "curSeason = epResult[\"season\"] ") }}
+            {% include "inc_display_show_episode_row.html" %}
+            {{ pop_frame() }}{% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+    {% if py("displayShow.html", "season_rows") %}
+    <div class="episode-batch-seasons">
+        {% include "inc_display_show_episodes.html" %}
+    </div>
+    {% endif %}
+</div>

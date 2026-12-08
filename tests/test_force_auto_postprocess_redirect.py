@@ -27,7 +27,7 @@ class TestIsSafeInternalRedirect(unittest.TestCase):
                 settings.WEB_ROOT = web_root
                 # Encoded form (as in the query string before/after decode rounds)
                 self.assertFalse(is_safe_internal_redirect("/%5C%5Cattacker.example"))
-                # Tornado-decoded form of the same payload
+                # Decoded form of the same payload
                 self.assertFalse(is_safe_internal_redirect("/\\\\attacker.example"))
                 self.assertFalse(is_safe_internal_redirect("/\\attacker.example"))
                 # Valid paths still accepted under any WEB_ROOT

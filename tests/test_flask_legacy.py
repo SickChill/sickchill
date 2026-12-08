@@ -82,7 +82,7 @@ def test_login_page_and_cookie(client, monkeypatch):
     assert page.status_code == 200
     html = page.get_data(as_text=True)
     assert "username" in html.lower()
-    assert "mako error" not in html.lower()
+    assert "template error" not in html.lower()
 
     posted = client.post("/login/", data={"username": "user", "password": "secret", "remember_me": "1"})
     assert posted.status_code in {301, 302}

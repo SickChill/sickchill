@@ -14,7 +14,7 @@ from sickchill.views.routes import Route
 class ConfigSearch(Config):
     @addslash
     def index(self):
-        # Mako reads settings.TORRENT_* / SAB_* / etc.; keep them synced from [CLIENTS].
+        # Templates read settings.TORRENT_* / SAB_* / etc.; keep them synced from [CLIENTS].
         try:
             from sickchill.plugins.clients.config import sync_clients_from_settings
 

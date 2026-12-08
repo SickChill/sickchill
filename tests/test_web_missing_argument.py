@@ -1,4 +1,4 @@
-"""Missing query args should not be logged as mako 500s."""
+"""Missing query args should not be logged as template 500s."""
 
 from __future__ import annotations
 
@@ -45,4 +45,4 @@ def test_missing_argument_returns_400_body(monkeypatch):
     assert response.status_code == 400
     body = response.get_data(as_text=True).lower()
     assert "400" in body
-    assert "mako error" not in body
+    assert "template error" not in body
