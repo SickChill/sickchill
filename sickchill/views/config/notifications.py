@@ -13,7 +13,7 @@ from sickchill.views.routes import Route
 class ConfigNotifications(Config):
     @addslash
     def index(self):
-        # Mako still reads settings.*; keep notifier settings synced without touching clients/providers.
+        # Templates read settings.*; keep notifier settings synced without touching clients/providers.
         try:
             from sickchill.plugins.legacy_maps import NOTIFIER_LEGACY_MAPS
             from sickchill.plugins.settings import sync_legacy_maps_to_settings

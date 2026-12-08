@@ -1,6 +1,14 @@
-$(() => {
-    $('.plotInfo').each(function () {
-        const match = $(this).attr('id').match(/^plot_info_(\d+)_(\d+)_(\d+)$/);
+function bindPlotTooltips(root) {
+    $(root).find('.plotInfo').each(function () {
+        if ($(this).data('qtip')) {
+            return;
+        }
+
+        const match = ($(this).attr('id') || '').match(/^plot_info_(\d+)_(\d+)_(\d+)$/);
+        if (!match) {
+            return;
+        }
+
         $(this).qtip({
             content: {
                 text: _('Loading...'),
@@ -37,4 +45,10 @@ $(() => {
             },
         });
     });
+}
+
+window.bindPlotTooltips = bindPlotTooltips;
+
+$(() => {
+    bindPlotTooltips(document);
 });

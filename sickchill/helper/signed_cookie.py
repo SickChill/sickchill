@@ -1,8 +1,7 @@
-"""Tornado version-2 signed cookies.
+"""Version-2 signed cookies.
 
-Login stores ``sickchill_user`` with Tornado's ``set_secure_cookie``. This module
-signs and checks that same byte format so those cookies still validate after the
-web server no longer imports Tornado. Version 1 cookies are rejected.
+Login stores ``sickchill_user`` with ``set_secure_cookie``. This module signs
+and checks that byte format. Version 1 cookies are rejected.
 """
 
 import base64
@@ -21,19 +20,19 @@ def _utf8(value: str | bytes) -> bytes:
 
 
 def _format_field(value: str | bytes) -> bytes:
-    # Tornado prefixes the character length for str and the byte length for bytes.
+    # Prefix the character length for str and the byte length for bytes.
     return _utf8(f"{len(value)}:") + _utf8(value)
 
 
 def _signature(secret: str | bytes, signed: bytes) -> bytes:
     digest = hmac.new(_utf8(secret), digestmod=hashlib.sha256)
-    # HMAC-SHA256 is the Tornado version-2 cookie MAC. The payload can contain the API key.
+    # HMAC-SHA256 is the version-2 cookie MAC. The payload can contain the API key.
     digest.update(_utf8(signed))  # lgtm[py/weak-sensitive-data-hashing]
     return _utf8(digest.hexdigest())
 
 
 def create_signed_value(secret: str | bytes, name: str, value: str | bytes, clock: Callable[[], float] | None = None) -> bytes:
-    """Return a Tornado version-2 signed cookie value."""
+    """Return a version-2 signed cookie value."""
     if not secret:
         raise ValueError("A cookie secret is required to sign a value")
     timestamp = _utf8(str(int((clock or time.time)())))

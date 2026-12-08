@@ -8,17 +8,22 @@ from unittest.mock import patch
 from markupsafe import Markup
 
 from sickchill import settings
-from sickchill.common import ARCHIVED, DOWNLOADED, FAILED, SKIPPED, SNATCHED, UNAIRED, WANTED, Quality
+from sickchill.common import ARCHIVED, DOWNLOADED, FAILED, SKIPPED, SNATCHED, UNAIRED, WANTED, Overview, Quality
 from sickchill.db import DBConnection
 from sickchill.gui import jinja_pages
 from sickchill.show.Show import Show
 from sickchill.views.home import (
+    EPISODE_PAGE_SIZE,
     Home,
+    _batch_cursor,
     clear_show_statistics_cache,
+    collect_display_show_rows,
     display_show_episodes,
     display_show_scene_flags,
+    episode_batch_has_more,
     home_show_row,
     show_image_urls,
+    split_display_episode_batch,
 )
 from tests.conftest import SickChillTestDBCase
 
@@ -364,6 +369,213 @@ def test_edited_show_image_urls_reload_replaced_files():
     missing = show_image_urls(lambda path: f"/{path}", show, True)
     assert missing["poster_url"].startswith("/cache/images/poster_thumb.jpg?t=")
     assert "&" not in missing["poster_url"]
+
+
+def test_episode_batch_keeps_the_first_page_under_one_limit():
+    rows = [{"season": 1, "episode": number} for number in range(150, 0, -1)]
+    continued, fresh, consumed = split_display_episode_batch(rows, 0, 500)
+    assert continued == []
+    assert len(fresh) == EPISODE_PAGE_SIZE
+    assert consumed == EPISODE_PAGE_SIZE
+
+    continued, fresh, consumed = split_display_episode_batch(rows, 100, 100)
+    assert len(continued) == 50
+    assert fresh == []
+    assert consumed == 50
+    assert continued[0]["episode"] == 50
+
+    past, later, consumed = split_display_episode_batch(rows, 150, 100)
+    assert past == []
+    assert later == []
+    assert consumed == 0
+
+
+def test_episode_batch_has_more_follows_the_cursor_when_deletions_shrink_the_list():
+    rows = [{"season": 1, "episode": number} for number in range(10, 0, -1)]
+    # Twelve rows were sent, then deletions shrank the list to 10. The cursor is still 1x7.
+    assert episode_batch_has_more(rows, 12, 2, after=(1, 7)) is True
+    assert episode_batch_has_more(rows, 12, 100, after=(1, 7)) is False
+    assert episode_batch_has_more(rows, 12, 2, after=(1, 1)) is False
+    assert episode_batch_has_more(rows, 6, 2) is True
+    assert episode_batch_has_more(rows, 12, 2) is False
+
+
+def test_episode_batch_opens_the_next_season_after_the_current_one():
+    rows = [
+        {"season": 3, "episode": 2},
+        {"season": 3, "episode": 1},
+        {"season": 2, "episode": 5},
+        {"season": 2, "episode": 4},
+    ]
+    continued, fresh, consumed = split_display_episode_batch(rows, 1, 2)
+    assert [row["episode"] for row in continued] == [1]
+    assert [row["season"] for row in fresh] == [2]
+    assert consumed == 2
+
+
+def test_episode_batch_resumes_after_the_clients_last_episode():
+    rows = [
+        {"season": 3, "episode": 3},
+        {"season": 3, "episode": 2},
+        {"season": 3, "episode": 1},
+        {"season": 2, "episode": 2},
+        {"season": 2, "episode": 1},
+    ]
+    # 3x3 was inserted above the rows the client already rendered through 3x1.
+    continued, fresh, consumed = split_display_episode_batch(rows, 2, 2, continue_season=3, after=(3, 1))
+    assert continued == []
+    assert [(row["season"], row["episode"]) for row in fresh] == [(2, 2), (2, 1)]
+    assert consumed == 2
+
+    # The open table is still season 3, so 3x1 stays on that table and 2x4 opens the next one.
+    same_season = [
+        {"season": 3, "episode": 2},
+        {"season": 3, "episode": 1},
+        {"season": 2, "episode": 4},
+    ]
+    continued, fresh, consumed = split_display_episode_batch(same_season, 1, 2, continue_season=3, after=(3, 2))
+    assert [(row["season"], row["episode"]) for row in continued] == [(3, 1)]
+    assert [(row["season"], row["episode"]) for row in fresh] == [(2, 4)]
+    assert consumed == 2
+
+
+def test_episode_batch_does_not_append_a_different_season_than_the_client_has_open():
+    rows = [
+        {"season": 2, "episode": 2},
+        {"season": 2, "episode": 1},
+        {"season": 1, "episode": 3},
+    ]
+    # Offset 1 would read season 2 from the previous row. The client's open table is season 4.
+    continued, fresh, consumed = split_display_episode_batch(rows, 1, 2, continue_season=4, after=(4, 1))
+    assert continued == []
+    assert [(row["season"], row["episode"]) for row in fresh] == [(2, 2), (2, 1)]
+    assert consumed == 2
+
+    # 3x1 was deleted. Resume at the next older episode instead of repeating 3x2.
+    deleted = [
+        {"season": 3, "episode": 2},
+        {"season": 2, "episode": 5},
+    ]
+    continued, fresh, consumed = split_display_episode_batch(deleted, 5, 2, continue_season=3, after=(3, 1))
+    assert continued == []
+    assert [(row["season"], row["episode"]) for row in fresh] == [(2, 5)]
+    assert consumed == 1
+
+    done, later, consumed = split_display_episode_batch(deleted, 1, 2, continue_season=2, after=(2, 5))
+    assert done == []
+    assert later == []
+    assert consumed == 0
+
+    assert _batch_cursor("0", "1") == (0, 1)
+    assert _batch_cursor("", "1") is None
+    specials = [
+        {"season": 1, "episode": 1},
+        {"season": 0, "episode": 2},
+        {"season": 0, "episode": 1},
+    ]
+    continued, fresh, consumed = split_display_episode_batch(specials, 1, 2, continue_season=0, after=(0, 2))
+    assert [(row["season"], row["episode"]) for row in continued] == [(0, 1)]
+    assert fresh == []
+    assert consumed == 1
+
+
+def test_collect_display_show_rows_skips_a_blank_overview():
+    show = SimpleNamespace(get_overview=lambda status: status)
+    rows = [
+        {"season": 2, "episode": 1, "status": Overview.WANTED},
+        {"season": 1, "episode": 1, "status": None},
+    ]
+    displayable, categories, counts = collect_display_show_rows(show, rows)
+    assert displayable == [rows[0]]
+    assert categories == {"2x1": Overview.WANTED}
+    assert counts[Overview.WANTED] == 1
+    assert sum(counts.values()) == 1
+
+
+def _render_episode_batch(**overrides):
+    monkey = overrides.pop("monkeypatch")
+    monkey.setattr(settings, "DISPLAY_SHOW_SPECIALS", False)
+    monkey.setattr(settings, "DISPLAY_ALL_SEASONS", False)
+    monkey.setattr(settings, "DOWNLOAD_URL", "")
+    monkey.setattr(settings, "USE_FAILED_DOWNLOADS", False)
+    monkey.setattr(settings, "USE_SUBTITLES", False)
+    monkey.setattr(settings, "USE_KODI", False)
+    monkey.setattr(settings, "KODI_HOST", "")
+    show = _episode_show()
+    show.indexerid = 9
+    show.subtitles = False
+    row = _episode()
+    formatted = display_show_episodes(show, [row], {"1x2": Overview.WANTED}, {}, {}, {}, {})
+    context = {
+        "continue_rows": [],
+        "season_rows": [],
+        "episode_rows": [],
+        "episode_append": True,
+        "sql_results": [row],
+        "show": show,
+        "scene": False,
+        "scene_anime": False,
+        "epCats": {"1x2": Overview.WANTED},
+        "batch_count": 1,
+        "batch_has_more": 0,
+        "batch_next_offset": 2,
+        "total_episodes": 3,
+        "static_url": lambda path: "/" + path,
+    }
+    context.update(overrides)
+    if context["continue_rows"] == [] and "continue_rows" not in overrides and context["season_rows"] == []:
+        context["continue_rows"] = formatted
+    jinja_pages.clear_cache()
+    return jinja_pages.render_template("inc_display_show_episode_batch.html", context), formatted
+
+
+def test_episode_batch_template_appends_rows_and_new_seasons(monkeypatch):
+    continued_html, formatted = _render_episode_batch(monkeypatch=monkeypatch)
+    assert 'class="episode-batch"' in continued_html
+    assert "episode-batch-continue" in continued_html
+    assert "episode-batch-seasons" not in continued_html
+    assert 'data-count="1"' in continued_html
+    assert 'data-has-more="0"' in continued_html
+    assert 'data-next-offset="2"' in continued_html
+    assert "S1E2" in continued_html
+    assert "wanted" in continued_html
+
+    season_html, _formatted = _render_episode_batch(monkeypatch=monkeypatch, continue_rows=[], season_rows=formatted, episode_rows=formatted)
+    assert "episode-batch-seasons" in season_html
+    assert "seasonheader" in season_html
+    assert 'id="season-1"' in season_html
+    assert "collapse in" not in season_html
+    assert "collapseSeason-1" in season_html
+
+
+def test_season_tables_close_only_when_a_season_is_already_open(monkeypatch):
+    monkeypatch.setattr(settings, "DISPLAY_SHOW_SPECIALS", False)
+    monkeypatch.setattr(settings, "DOWNLOAD_URL", "")
+    show = _episode_show()
+    skipped = _episode(season=4, episode=9, name="Skipped")
+    newer = _episode(season=2, episode=1, name="Newer")
+    older = _episode(season=1, episode=1, name="Older")
+    formatted = display_show_episodes(
+        show,
+        [newer, older],
+        {"2x1": Overview.WANTED, "1x1": Overview.WANTED},
+        {},
+        {},
+        {},
+        {},
+    )
+    html, _formatted = _render_episode_batch(
+        monkeypatch=monkeypatch,
+        continue_rows=[],
+        season_rows=formatted,
+        episode_rows=formatted,
+        episode_append=False,
+        sql_results=[skipped, newer, older],
+        epCats={"2x1": Overview.WANTED, "1x1": Overview.WANTED},
+    )
+    body = html.split("episode-batch-seasons", 1)[1]
+    # The first displayed season is not sql_results[0]. Closing tags wait until curSeason is set.
+    assert body.find('id="season-2"') < body.find("</tbody>") < body.find('id="season-1"')
 
 
 if __name__ == "__main__":

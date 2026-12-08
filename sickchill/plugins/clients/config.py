@@ -139,7 +139,7 @@ def stored_client_password(cfg: ConfigObj | None, client_id: str, fallback: str 
 
 
 def sync_clients_from_settings(cfg: ConfigObj) -> None:
-    """Push [CLIENTS] into settings.* for Mako / snatch / legacy client classes."""
+    """Push [CLIENTS] into settings.* for the page templates and client classes."""
     from sickchill import settings as sc_settings
 
     # Blackhole serves both NZB and torrent methods with independent dirs.

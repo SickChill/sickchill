@@ -1,8 +1,8 @@
 """Render the SickChill page templates with Jinja and auto-escaping.
 
-The pages are ``.html`` files. ``${...}`` expressions from the old Mako sources
-are Python, so the Jinja calls ``out`` / ``py`` / ``exec_py`` to eval them.
-``{% extends %}`` and ``{% block %}`` replace ``<%inherit>`` and ``<%block>``.
+The pages are ``.html`` files. ``${...}`` expressions copied from the old page
+sources are Python, so the Jinja calls ``out`` / ``py`` / ``exec_py`` to eval them.
+Inheritance uses ``{% extends %}`` and ``{% block %}``.
 Interpolations are escaped. ``| n`` and ``capture(...)`` stay raw because the
 value is already HTML. A template literal that is HTML is ``Markup``, so only
 that fragment is trusted: the other branch of the expression is still escaped.
@@ -45,11 +45,11 @@ _EXEC_CODE: dict[str, CodeType] = {}
 
 
 class CompileError(Exception):
-    """A Mako template could not be compiled."""
+    """A page template could not be compiled."""
 
 
 class Undefined:
-    """Mako ``UNDEFINED`` sentinel. ``header is UNDEFINED`` stays false for real values."""
+    """``UNDEFINED`` sentinel. ``header is UNDEFINED`` stays false for real values."""
 
     def __bool__(self) -> bool:
         return False
@@ -64,8 +64,8 @@ class Undefined:
 UNDEFINED = Undefined()
 
 
-class MakoLoop:
-    """Mako ``loop.index`` is 0-based. Jinja's ``loop.index`` is 1-based."""
+class PageLoop:
+    """Template ``loop.index`` is 0-based. Jinja's ``loop.index`` is 1-based."""
 
     def __init__(self, loop) -> None:
         self._loop = loop
@@ -109,22 +109,12 @@ def views_dir() -> str:
 _HEADER_RE = re.compile(r"\A\{#%%\n([A-Za-z0-9+/=]+)\n%%#\}\n")
 
 
-def _template_html_name(name: str) -> str:
-    if name.endswith(".mako"):
-        return name[:-5] + ".html"
-    return name
-
-
 def _jinja_str(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
 def _canonical_template_name(name: str) -> str:
-    name = name.lstrip("/")
-    html_name = _template_html_name(name)
-    if os.path.isfile(os.path.join(views_dir(), html_name)):
-        return html_name
-    return name
+    return name.lstrip("/")
 
 
 def resolve_template(current: str, target: str) -> str:
@@ -143,7 +133,7 @@ def _fallback_gettext(message: str) -> str:
 
 
 def capture(fn, *args, **kwargs):
-    """Mako ``capture(def, ...)`` returns the def's HTML."""
+    """``capture(def, ...)`` returns the def's HTML."""
     return fn(*args, **kwargs)
 
 
@@ -156,7 +146,7 @@ def _known_filters(text: str) -> tuple[str, ...] | None:
 
 
 def _split_filters(expr: str) -> tuple[str, tuple[str, ...]]:
-    """Split a Mako interpolation into the Python expression and trailing filters."""
+    """Split an interpolation into the Python expression and trailing filters."""
     depth = 0
     quote = None
     triple = False
@@ -647,15 +637,15 @@ def _escape_text(text: str) -> str:
 
 
 class _LoopContinue(Exception):
-    """Raised in place of ``continue`` inside a Mako ``<% %>`` block."""
+    """Raised in place of ``continue`` inside a template code block."""
 
 
 class _LoopBreak(Exception):
-    """Raised in place of ``break`` inside a Mako ``<% %>`` block."""
+    """Raised in place of ``break`` inside a template code block."""
 
 
 def _for_targets(target: str) -> list[str]:
-    """Split a Mako ``for`` target. ``(cur_name, cur_generator)`` is two names."""
+    """Split a ``for`` target. ``(cur_name, cur_generator)`` is two names."""
     target = target.strip()
     if len(target) >= 2 and target[0] == "(" and target[-1] == ")":
         depth = 0
@@ -787,7 +777,7 @@ def _loop_jump(code: str) -> str:
 def _emit(nodes: list, page: CompiledPage, name: str, loop_depth: int = 0) -> str:
     parts: list[str] = []
     depth = loop_depth
-    html_name = _template_html_name(name)
+    html_name = name
     i = 0
     while i < len(nodes):
         node = nodes[i]
@@ -806,7 +796,7 @@ def _emit(nodes: list, page: CompiledPage, name: str, loop_depth: int = 0) -> st
             if depth:
                 parts.append(_loop_jump(code))
         elif kind == "include":
-            target = _template_html_name(resolve_template(page.name, node[1]))
+            target = resolve_template(page.name, node[1])
             if node[2]:
                 for assignment in _split_top_commas(node[2]):
                     key, value = assignment.split("=", 1)
@@ -815,7 +805,7 @@ def _emit(nodes: list, page: CompiledPage, name: str, loop_depth: int = 0) -> st
                     parts.append(f"{{{{ set_var({_jinja_str(key.strip())}, py({_jinja_str(html_name)}, {_jinja_str(expr)})) }}}}")
             parts.append(f"{{% include {_jinja_str(target)} %}}")
         elif kind == "namespace":
-            target = _template_html_name(resolve_template(page.name, node[1]))
+            target = resolve_template(page.name, node[1])
             imported = [part.strip() for part in node[2].split(",") if part.strip()]
             parts.append(f"{{{{ import_defs({_jinja_str(target)}, {json.dumps(imported)}) }}}}")
         elif kind == "block":
@@ -908,7 +898,7 @@ def _compile_defs(nodes: list, page: CompiledPage) -> None:
             signature, args = _parse_signature(node[1])
             fragment = _emit(node[2], page, page.name)
             page.def_specs.append({"name": signature, "args": [[arg_name, default] for arg_name, default in args], "fragment": fragment})
-            page.def_functions[signature] = _make_def(_template_html_name(page.name), args, fragment)
+            page.def_functions[signature] = _make_def(page.name, args, fragment)
         elif node[0] == "block":
             _compile_defs(node[2], page)
 
@@ -942,45 +932,6 @@ def _make_def(template_name: str, args: list[tuple[str, str | None]], fragment: 
         return Markup(rendered)
 
     return call
-
-
-def compile_mako(name: str) -> CompiledPage:
-    """Compile one ``.mako`` file. Export uses this to write the ``.html`` page."""
-    name = name.lstrip("/")
-    cached = _COMPILED.get(name)
-    if cached is not None:
-        return cached
-    path = os.path.join(views_dir(), name)
-    try:
-        with open(path, encoding="utf-8") as handle:
-            source = handle.read()
-    except OSError as error:
-        raise CompileError(f"Cannot read template {name}: {error}") from error
-    source = source.replace("\r\n", "\n")
-    page = CompiledPage(name)
-    _COMPILED[name] = page
-    try:
-        nodes, _ = _parse(source)
-    except CompileError as error:
-        _COMPILED.pop(name, None)
-        raise CompileError(f"{name}: {error}") from error
-    modules = [textwrap.dedent(node[1]) for node in nodes if node[0] == "module"]
-    page.module_code = "\n".join(modules)
-    inherits = [node[1] for node in nodes if node[0] == "inherit"]
-    if inherits:
-        page.inherit = _template_html_name(resolve_template(name, inherits[0]))
-    try:
-        _compile_defs(nodes, page)
-        body = _emit(nodes, page, name)
-    except CompileError as error:
-        _COMPILED.pop(name, None)
-        raise CompileError(f"{name}: {error}") from error
-    html_name = _template_html_name(name)
-    if page.inherit:
-        page.jinja_source = "{% extends " + _jinja_str(page.inherit) + " %}\n" + body
-    else:
-        page.jinja_source = "{{ ensure(" + _jinja_str(html_name) + ") }}" + body
-    return page
 
 
 def _load_html(name: str) -> CompiledPage:
@@ -1021,33 +972,6 @@ def compile_template(name: str) -> CompiledPage:
     raise CompileError(f"Missing HTML template {name}")
 
 
-def export_html_templates() -> list[str]:
-    """Write a Jinja ``.html`` file next to each ``.mako`` template."""
-    root = views_dir()
-    written: list[str] = []
-    names: list[str] = []
-    for dirpath, _dirnames, filenames in os.walk(root):
-        for filename in filenames:
-            if filename.endswith(".mako"):
-                full = os.path.join(dirpath, filename)
-                names.append(os.path.relpath(full, root).replace("\\", "/"))
-    for name in sorted(names):
-        page = compile_mako(name)
-        html_name = _template_html_name(name)
-        dest = os.path.join(root, html_name)
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        payload = {"module": page.module_code, "defs": page.def_specs}
-        if payload["module"] or payload["defs"]:
-            blob = base64.b64encode(json.dumps(payload, ensure_ascii=False).encode()).decode()
-            text = "{#%%\n" + blob + "\n%%#}\n" + page.jinja_source
-        else:
-            text = page.jinja_source
-        with open(dest, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
-        written.append(html_name)
-    return written
-
-
 def ensure_module(page: CompiledPage) -> None:
     if page.ready:
         return
@@ -1063,7 +987,7 @@ def ensure_module(page: CompiledPage) -> None:
         "hide": hide,
     }
     if page.module_code.strip():
-        exec(page.module_code, namespace)  # noqa: S102 - template module block, same trust as Mako
+        exec(page.module_code, namespace)  # noqa: S102 - template module block, same trust as the page source
     for def_name, function in page.def_functions.items():
         namespace[def_name] = function
     page.module_ns = namespace
@@ -1142,13 +1066,13 @@ def exec_py(template_name: str, code: str):
     before = {key: namespace[key] for key in namespace}
     control = ""
     try:
-        exec(_exec_code(code), namespace)  # noqa: S102 - template code block, same trust as Mako
+        exec(_exec_code(code), namespace)  # noqa: S102 - template code block, same trust as the page source
     except _LoopContinue:
         control = "continue"
     except _LoopBreak:
         control = "break"
     frame = _frames.get()[-1]
-    if control and not frame.get("_mako_in_loop"):
+    if control and not frame.get("_page_in_loop"):
         raise SyntaxError(f"'{control}' not properly in loop")
     module_ns = page.module_ns or {}
     for key, value in namespace.items():
@@ -1158,16 +1082,16 @@ def exec_py(template_name: str, code: str):
             continue
         if key not in before or before[key] is not value:
             frame[key] = value
-    frame["_mako_loop_control"] = control
+    frame["_page_loop_control"] = control
     return Markup("")
 
 
 def loop_control() -> str:
-    """Jinja reads this after ``exec_py`` to ``continue`` or ``break`` the Mako loop."""
+    """Jinja reads this after ``exec_py`` to ``continue`` or ``break`` the template loop."""
     frames = _frames.get()
     if not frames:
         return ""
-    return frames[-1].get("_mako_loop_control", "")
+    return frames[-1].get("_page_loop_control", "")
 
 
 def set_var(name: str, value):
@@ -1181,7 +1105,7 @@ def push_frame():
 
 
 def pop_frame():
-    """Close a Mako loop frame. Assignments leak to the parent, as they do in Mako.
+    """Close a template loop frame. Assignments leak to the parent.
 
     The inner ``loop`` object stays on the inner frame so an outer loop keeps its own.
     """
@@ -1191,7 +1115,7 @@ def pop_frame():
     inner = frames.pop()
     parent = frames[-1]
     for key, value in inner.items():
-        if key in {"loop", "_mako_in_loop", "_mako_loop_control"}:
+        if key in {"loop", "_page_in_loop", "_page_loop_control"}:
             continue
         parent[key] = value
     return Markup("")
@@ -1199,8 +1123,8 @@ def pop_frame():
 
 def loop_bind(loop, **names):
     frame = _frames.get()[-1]
-    frame["loop"] = MakoLoop(loop)
-    frame["_mako_in_loop"] = True
+    frame["loop"] = PageLoop(loop)
+    frame["_page_in_loop"] = True
     frame.update(names)
     return Markup("")
 
@@ -1340,14 +1264,11 @@ def clear_cache() -> None:
 
 def iter_template_names() -> list[str]:
     root = views_dir()
-    html_names: list[str] = []
-    mako_names: list[str] = []
+    names: list[str] = []
     for dirpath, _dirnames, filenames in os.walk(root):
         for filename in filenames:
+            if not filename.endswith(".html"):
+                continue
             full = os.path.join(dirpath, filename)
-            relative = os.path.relpath(full, root).replace("\\", "/")
-            if filename.endswith(".html"):
-                html_names.append(relative)
-            elif filename.endswith(".mako"):
-                mako_names.append(relative)
-    return sorted(html_names or mako_names)
+            names.append(os.path.relpath(full, root).replace("\\", "/"))
+    return sorted(names)

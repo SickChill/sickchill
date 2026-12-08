@@ -40,7 +40,7 @@ def linkify(text, **kwargs):
 
 
 class Backtrace:
-    """The fields ``500.html`` reads from Mako's ``RichTraceback``."""
+    """The fields ``500.html`` reads from a failed page render."""
 
     def __init__(self, error: BaseException):
         self.errorname = type(error).__name__
@@ -115,7 +115,7 @@ class _Lookup:
 
 
 def get_lookup():
-    """Stand-in for Mako's ``TemplateLookup`` used by the failed-download test."""
+    """Template lookup used by the failed-download test."""
     return _Lookup()
 
 
@@ -126,7 +126,7 @@ class PageTemplate:
         self.context = default_context(rh)
 
     def render(self, *args, **kwargs):
-        self.context["mako_load_start_time"] = time.time()
+        self.context["render_start_time"] = time.time()
         context = dict(self.context)
         context.update(kwargs)
         try:
@@ -134,15 +134,15 @@ class PageTemplate:
                 raise Exception("This is a test Exception")
             return render_template(self.filename, context)
         except Exception as error:
-            logger.info(f"A mako render error occurred: {error}")
+            logger.info(f"A template render error occurred: {error}")
             context["title"] = "500"
-            context["header"] = _("Mako Error")
+            context["header"] = _("Template Error")
             context["backtrace"] = Backtrace(error)
             try:
                 return render_template("500.html", context)
             except Exception as nested:
-                logger.info(f"A mako render error occurred: {nested}")
-                return f"Mako Error: {error}"
+                logger.info(f"A template render error occurred: {nested}")
+                return f"Template Error: {error}"
 
 
 def gui_directory() -> str:

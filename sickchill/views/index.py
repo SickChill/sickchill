@@ -125,7 +125,7 @@ class WebHandler(BaseHandler):
     def async_call(self, function, needs_params):
         threading.current_thread().name = webserver_thread_name(self)
         try:
-            # TODO: Make all routes use get_*_argument so we can take advantage of tornado's argument sanitization, separate post and get, and get rid of this
+            # TODO: Make all routes use get_*_argument so argument handling stays in one place, separate post and get, and get rid of this
             # TODO: Until the new web interface is ready, we should also make each route asynchronous and yield back the result.
             # nonsense loop so we can just yield the method directly
 
@@ -168,7 +168,7 @@ class WebHandler(BaseHandler):
 @Route("(.*)(/?)", name="index")
 class WebRoot(WebHandler):
     def print_traceback(self, error, *args, **kwargs):
-        logger.info(f"A mako error occurred: {error}", stack_info=True, exc_info=True)
+        logger.info(f"A template error occurred: {error}", stack_info=True, exc_info=True)
         logger.debug(f"args: {args}, kwargs: {kwargs}")
         t = PageTemplate(rh=self, filename="500.html")
         kwargs["backtrace"] = Backtrace(error)

@@ -109,7 +109,7 @@ class LegacyMapsMigratorTests(unittest.TestCase):
 
         settings.USE_DISCORD = True
         settings.DISCORD_WEBHOOK = "https://stale"
-        settings.PLEX_SERVER_HOST = None  # regression: Mako re.sub must not see None
+        settings.PLEX_SERVER_HOST = None  # regression: template re.sub must not see None
 
         cfg = ConfigObj()
         cfg["NOTIFIERS"] = {

@@ -72,7 +72,7 @@ class SickChill:
     @staticmethod
     def clear_cache():
         """
-        Remove the Mako cache directory
+        Remove the old template cache directory.
         """
         # noinspection PyBroadException
         try:
@@ -80,7 +80,7 @@ class SickChill:
             if os.path.isdir(cache_folder):
                 shutil.rmtree(cache_folder)
         except Exception:
-            logger.warning("Unable to remove the cache/mako directory!")
+            logger.warning("Unable to remove the old template cache directory!")
 
     def start(self):
         """

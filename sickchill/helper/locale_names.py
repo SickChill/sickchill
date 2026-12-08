@@ -1,7 +1,4 @@
-"""Language names previously imported from tornado._locale_data.
-
-Kept here so the general-config language list does not import Tornado.
-"""
+"""Language names for the general-config language list."""
 
 LOCALE_NAMES = {
     "af_ZA": {"name": "Afrikaans", "name_en": "Afrikaans"},

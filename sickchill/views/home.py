@@ -271,7 +271,7 @@ def display_show_episodes(
     """Episodes displayShow renders. Skips the rows the template used to continue past.
 
     The returned dicts keep the SQL columns and add the values that exec_py used to compute.
-    ``sql_results`` itself is left unchanged so the season header can still compare the first database row.
+    The input rows are not mutated. Season tables close from ``curSeason``, not from the first database row.
     """
     rows = []
     show_specials = bool(settings.DISPLAY_SHOW_SPECIALS)
@@ -334,6 +334,168 @@ def display_show_episodes(
         )
         rows.append(row)
     return rows
+
+
+EPISODE_PAGE_SIZE = 100
+
+
+def clamp_episode_limit(limit) -> int:
+    """One displayShow batch is at most ``EPISODE_PAGE_SIZE`` episodes."""
+    value = try_int(limit, EPISODE_PAGE_SIZE)
+    if value < 1 or value > EPISODE_PAGE_SIZE:
+        return EPISODE_PAGE_SIZE
+    return value
+
+
+def collect_display_show_rows(show_obj, sql_results):
+    """Rows displayShow can render, plus the header counts for the whole show.
+
+    ``get_overview`` is the same filter ``display_show_episodes`` uses. The counts stay
+    on the full show so the summary does not change while later batches are still loading.
+    """
+    ep_counts = {
+        Overview.SKIPPED: 0,
+        Overview.WANTED: 0,
+        Overview.QUAL: 0,
+        Overview.GOOD: 0,
+        Overview.UNAIRED: 0,
+        Overview.SNATCHED: 0,
+        Overview.SNATCHED_PROPER: 0,
+        Overview.SNATCHED_BEST: 0,
+    }
+    episode_categories = {}
+    displayable = []
+    for current_result in sql_results:
+        current_episode_category = show_obj.get_overview(current_result["status"])
+        if not current_episode_category:
+            continue
+        episode_categories[str(current_result["season"]) + "x" + str(current_result["episode"])] = current_episode_category
+        ep_counts[current_episode_category] += 1
+        displayable.append(current_result)
+    return displayable, episode_categories, ep_counts
+
+
+def _batch_cursor(season_text, episode_text):
+    """``(season, episode)`` of the last row the client rendered, or None when either part is missing."""
+    if season_text is None or episode_text is None:
+        return None
+    season_text = str(season_text).strip()
+    episode_text = str(episode_text).strip()
+    if not season_text or not episode_text:
+        return None
+    try:
+        return int(season_text), int(episode_text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _row_after_episode_cursor(rows, season, episode):
+    """Index of the first row after ``season`` x ``episode`` in newest-first order.
+
+    An exact match resumes on the following row. If that episode was removed, the next
+    older row is the resume point. Episodes inserted above the cursor stay off this page.
+    """
+    target = (int(season), int(episode))
+    for index, row in enumerate(rows):
+        key = (int(row["season"]), int(row["episode"]))
+        if key == target:
+            return index + 1
+        if key < target:
+            return index
+    return len(rows)
+
+
+def episode_batch_has_more(rows, offset, limit, *, after=None) -> bool:
+    """True when another batch starts after this page.
+
+    The number of rows already sent is not an index into ``rows``. Deleting episodes
+    ahead of the cursor can drop the list length to that count while older episodes remain.
+    """
+    start = _row_after_episode_cursor(rows, after[0], after[1]) if after is not None else max(0, try_int(offset))
+    return start + clamp_episode_limit(limit) < len(rows)
+
+
+def split_display_episode_batch(rows, offset, limit, *, continue_season=None, after=None):
+    """Split one page into rows that extend the open season and rows that open a new one.
+
+    ``rows`` are already ordered newest first. Offset ``0`` has no open season, so every row
+    starts a season block. A later page keeps appending while the season matches the row
+    before the window. ``continue_season`` is the season the client still has open, and
+    ``after`` is the last ``(season, episode)`` it rendered. The window then starts after
+    that episode, so a fresh query cannot append the wrong season onto the last table.
+    """
+    offset = max(0, try_int(offset))
+    limit = clamp_episode_limit(limit)
+    start = _row_after_episode_cursor(rows, after[0], after[1]) if after is not None else offset
+    window = list(rows[start : start + limit])
+    if not window:
+        return [], [], 0
+    if continue_season is None:
+        if start == 0:
+            return [], window, len(window)
+        season = int(rows[start - 1]["season"])
+    else:
+        season = int(continue_season)
+    continued = []
+    fresh = []
+    for row in window:
+        if not fresh and int(row["season"]) == season:
+            continued.append(row)
+        else:
+            fresh.append(row)
+    return continued, fresh, len(window)
+
+
+def format_display_show_page(show_obj, rows, episode_categories):
+    """Run ``display_show_episodes`` for one slice, with the show's scene and XEM maps."""
+    scene, scene_anime = display_show_scene_flags(show_obj)
+    indexerid = int(show_obj.indexerid)
+    indexer = int(show_obj.indexer)
+    scene_numbering = get_scene_numbering_for_show(indexerid, indexer)
+    xem_numbering = get_xem_numbering_for_show(indexerid, indexer)
+    scene_absolute_numbering = get_scene_absolute_numbering_for_show(indexerid, indexer)
+    xem_absolute_numbering = get_xem_absolute_numbering_for_show(indexerid, indexer)
+    episode_rows = display_show_episodes(
+        show_obj,
+        rows,
+        episode_categories,
+        scene_numbering,
+        xem_numbering,
+        scene_absolute_numbering,
+        xem_absolute_numbering,
+    )
+    return {
+        "episode_rows": episode_rows,
+        "scene": scene,
+        "scene_anime": scene_anime,
+        "scene_numbering": scene_numbering,
+        "xem_numbering": xem_numbering,
+        "scene_absolute_numbering": scene_absolute_numbering,
+        "xem_absolute_numbering": xem_absolute_numbering,
+    }
+
+
+def _partition_formatted_episodes(formatted, continued_source):
+    continued_keys = {(int(row["season"]), int(row["episode"])) for row in continued_source}
+    continued = []
+    fresh = []
+    for row in formatted:
+        key = (int(row["season"]), int(row["episode"]))
+        if key in continued_keys:
+            continued.append(row)
+        else:
+            fresh.append(row)
+    return continued, fresh
+
+
+def display_show_episode_query(show_obj):
+    """Episodes for one show, newest first. Specials follow ``DISPLAY_SHOW_SPECIALS``."""
+    min_season = (1, 0)[settings.DISPLAY_SHOW_SPECIALS]
+    main_db_con = db.DBConnection()
+    return main_db_con.select(
+        "SELECT * FROM tv_episodes WHERE showid = ? AND season >= ? ORDER BY season DESC, episode DESC",
+        [show_obj.indexerid, min_season],
+    )
 
 
 def show_image_urls(static_url, show, bust: bool) -> dict:
@@ -1171,11 +1333,7 @@ class Home(WebRoot):
             "SELECT DISTINCT season FROM tv_episodes WHERE showid = ? AND season IS NOT NULL ORDER BY season DESC", [show_obj.indexerid]
         )
 
-        min_season = (1, 0)[settings.DISPLAY_SHOW_SPECIALS]
-
-        sql_results = main_db_con.select(
-            "SELECT * FROM tv_episodes WHERE showid = ? AND season >= ? ORDER BY season DESC, episode DESC", [show_obj.indexerid, min_season]
-        )
+        sql_results = display_show_episode_query(show_obj)
 
         t = PageTemplate(rh=self, filename="displayShow.html")
         submenu = [{"title": _("Edit"), "path": f"home/editShow?show={show_obj.indexerid}", "icon": "fa fa-pencil"}]
@@ -1296,23 +1454,12 @@ class Home(WebRoot):
                 # noinspection PyPep8
                 submenu.append({"title": _("Download Subtitles"), "path": f"home/subtitleShow?show={show_obj.indexerid}", "icon": "fa fa-language"})
 
-        ep_counts = {
-            Overview.SKIPPED: 0,
-            Overview.WANTED: 0,
-            Overview.QUAL: 0,
-            Overview.GOOD: 0,
-            Overview.UNAIRED: 0,
-            Overview.SNATCHED: 0,
-            Overview.SNATCHED_PROPER: 0,
-            Overview.SNATCHED_BEST: 0,
-        }
-        episode_categories = {}
-
-        for current_result in sql_results:
-            current_episode_category = show_obj.get_overview(current_result["status"])
-            if current_episode_category:
-                episode_categories[str(current_result["season"]) + "x" + str(current_result["episode"])] = current_episode_category
-                ep_counts[current_episode_category] += 1
+        displayable, episode_categories, ep_counts = collect_display_show_rows(show_obj, sql_results)
+        total_episodes = len(displayable)
+        has_more_episodes = total_episodes > EPISODE_PAGE_SIZE
+        page_rows = displayable[:EPISODE_PAGE_SIZE] if has_more_episodes else displayable
+        loaded_count = len(page_rows)
+        initial_limit = EPISODE_PAGE_SIZE
 
         shows = []
         anime = []
@@ -1329,7 +1476,6 @@ class Home(WebRoot):
         show_obj.exceptions = sickchill.show.scene_exceptions.get_scene_exceptions(show_obj.indexerid)
 
         indexerid = int(show_obj.indexerid)
-        indexer = int(show_obj.indexer)
 
         # Delete any previous occurrences
         for index, recentShow in enumerate(settings.SHOWS_RECENT):
@@ -1348,20 +1494,14 @@ class Home(WebRoot):
             },
         )
 
-        scene, scene_anime = display_show_scene_flags(show_obj)
-        scene_numbering = get_scene_numbering_for_show(indexerid, indexer)
-        xem_numbering = get_xem_numbering_for_show(indexerid, indexer)
-        scene_absolute_numbering = get_scene_absolute_numbering_for_show(indexerid, indexer)
-        xem_absolute_numbering = get_xem_absolute_numbering_for_show(indexerid, indexer)
-        episode_rows = display_show_episodes(
-            show_obj,
-            sql_results,
-            episode_categories,
-            scene_numbering,
-            xem_numbering,
-            scene_absolute_numbering,
-            xem_absolute_numbering,
-        )
+        formatted = format_display_show_page(show_obj, page_rows, episode_categories)
+        scene = formatted["scene"]
+        scene_anime = formatted["scene_anime"]
+        scene_numbering = formatted["scene_numbering"]
+        xem_numbering = formatted["xem_numbering"]
+        scene_absolute_numbering = formatted["scene_absolute_numbering"]
+        xem_absolute_numbering = formatted["xem_absolute_numbering"]
+        episode_rows = formatted["episode_rows"]
         # The from_edit response is no-store, so saved fields reload. t= fetches a replaced image.
         image_urls = show_image_urls(self.static_url, show_obj, from_edit)
 
@@ -1406,6 +1546,61 @@ class Home(WebRoot):
             controller="home",
             action="displayShow",
             from_edit=from_edit,
+            has_more_episodes=has_more_episodes,
+            total_episodes=total_episodes,
+            initial_limit=initial_limit,
+            loaded_count=loaded_count,
+            episode_append=False,
+        )
+
+    def displayShowEpisodes(self):
+        """HTML for the next displayShow batch. The first page is rendered by ``displayShow``."""
+        show = self.get_query_argument("show")
+        offset = try_int(self.get_query_argument("offset", default="0"))
+        limit = clamp_episode_limit(self.get_query_argument("limit", default=str(EPISODE_PAGE_SIZE)))
+        from_edit = self.get_query_argument("from_edit", default="0") == "1"
+        if from_edit:
+            self.set_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+            self.set_header("Pragma", "no-cache")
+            self.set_header("Expires", "0")
+
+        try:
+            show_obj = Show.find(settings.show_list, int(show))
+        except (ValueError, TypeError):
+            show_obj = None
+        if not show_obj:
+            self.set_status(404)
+            return ""
+
+        sql_results = display_show_episode_query(show_obj)
+        displayable, categories, _counts = collect_display_show_rows(show_obj, sql_results)
+        cursor = _batch_cursor(self.get_query_argument("last_season", default=""), self.get_query_argument("last_episode", default=""))
+        continued_source, fresh_source, consumed = split_display_episode_batch(
+            displayable,
+            offset,
+            limit,
+            continue_season=None if cursor is None else cursor[0],
+            after=cursor,
+        )
+        formatted = format_display_show_page(show_obj, continued_source + fresh_source, categories)
+        continued, fresh = _partition_formatted_episodes(formatted["episode_rows"], continued_source)
+        next_offset = max(0, try_int(offset)) + consumed
+        has_more = episode_batch_has_more(displayable, offset, limit, after=cursor)
+        t = PageTemplate(rh=self, filename="inc_display_show_episode_batch.html")
+        return t.render(
+            show=show_obj,
+            continue_rows=continued,
+            season_rows=fresh,
+            episode_rows=fresh,
+            episode_append=True,
+            sql_results=sql_results,
+            scene=formatted["scene"],
+            scene_anime=formatted["scene_anime"],
+            epCats=categories,
+            batch_count=consumed,
+            batch_has_more=int(has_more),
+            batch_next_offset=next_offset,
+            total_episodes=len(displayable),
         )
 
     def plotDetails(self):
@@ -2090,7 +2285,7 @@ class Home(WebRoot):
 
                 logger.debug(f"Attempting to set status of {show} episode {cur_ep} to {status}")
 
-                # if mako changes from epStr to episode_object.episode_number see line 1600
+                # Episode ids are "season x episode". See the setStatus caller for the same split.
                 ep_info = cur_ep.split("x")
 
                 if not all(ep_info):

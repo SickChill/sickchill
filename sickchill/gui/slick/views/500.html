@@ -3,16 +3,16 @@
 {% block content %}{{ ensure("500.html") }}
 <h1 class="header">{{ out("500.html", "header", [], False) }}</h1>
 <p>
-    {{ out("500.html", "_(\"\"\"A mako error has occurred.<br>\n            If this happened during an update a simple page refresh may be the solution.<br>\n            Mako errors that happen during updates may be a one time error if there were significant ui changes.\"\"\")", [], True) }}
+    {{ out("500.html", "_(\"\"\"A template error has occurred.<br>\n            If this happened during an update a simple page refresh may be the solution.<br>\n            Template errors that happen during updates may be a one time error if there were significant ui changes.\"\"\")", [], True) }}
     <br>
 </p>
 <hr>
 <a
     class="btn btn-default"
     data-toggle="collapse"
-    href="#mako-error"
+    href="#template-error"
 >{{ out("500.html", "_('Show/Hide Error')", [], False) }}</a>
-<div id="mako-error" class="collapse">
+<div id="template-error" class="collapse">
     <br>
     <div class="align-center">
             <pre>

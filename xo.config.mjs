@@ -90,7 +90,7 @@ const xoConfig = [
         // are the message expression, not extra HTML attributes.
         files: ['sickchill/gui/slick/views/**/*.html'],
         rules: {
-            // These match the Mako pages. Changing them would change the text,
+            // These match the existing page templates. Changing them would change the text,
             // layout, or control behavior those templates already shipped.
             '@html-eslint/no-aria-hidden-on-focusable': 'off',
             '@html-eslint/no-duplicate-attrs': 'off',

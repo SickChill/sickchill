@@ -1,7 +1,6 @@
 """Flask test client coverage for the shows list. Does not bind port 8081."""
 
 import base64
-import sys
 from types import SimpleNamespace
 
 import pytest
@@ -10,7 +9,7 @@ from frontend.app import create_app
 from sickchill import settings
 from sickchill.helper.signed_cookie import create_signed_value, decode_signed_value
 
-# Tornado 6.6.1 create_signed_value(secret="test-secret", name="sickchill_user", value="abc", clock=lambda: 1700000000)
+# create_signed_value(secret="test-secret", name="sickchill_user", value="abc", clock=lambda: 1700000000)
 TORNADO_V2_COOKIE = "2|1:0|10:1700000000|14:sickchill_user|4:YWJj|ce88128b7c08856fb0489ba2188390b4d974d8883a44c8a3c337b134b43a0df7"
 SECRET = "test-secret"
 
@@ -55,7 +54,7 @@ def _require_password(monkeypatch):
     monkeypatch.setattr(settings, "WEB_PASSWORD", "secret")
 
 
-def test_tornado_v2_cookie_fixture_decodes():
+def test_version2_signed_cookie_fixture_decodes():
     assert decode_signed_value(SECRET, "sickchill_user", TORNADO_V2_COOKIE, clock=lambda: 1700000000) == b"abc"
     assert create_signed_value(SECRET, "sickchill_user", "abc", clock=lambda: 1700000000) == TORNADO_V2_COOKIE.encode()
     with pytest.raises(ValueError, match="cookie secret"):
@@ -83,15 +82,12 @@ def test_show_name_is_escaped_in_html_and_plain_in_json(client):
     assert "&lt;" not in payload.get_data(as_text=True)
 
 
-def test_list_contains_fixture_shows_without_loading_mako(client):
-    preexisting = {name for name in sys.modules if name == "mako" or name.startswith("mako.")}
+def test_list_contains_fixture_shows(client):
     page = client.get("/shows/")
     html = page.get_data(as_text=True)
     assert "Listing Shows" in html
     assert "tt0000001" in html
     assert "tt0000002" in html
-    loaded = {name for name in sys.modules if name == "mako" or name.startswith("mako.")}
-    assert loaded == preexisting
 
 
 def test_show_row_drops_zero_indexer_and_year():
