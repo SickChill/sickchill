@@ -935,7 +935,6 @@ def check_url(url):
     try:
         requests.head(url, verify=False, timeout=10).raise_for_status()
     except Exception as error:
-        # noinspection PyTypeChecker
         handle_requests_exception(error)
         return False
     return True
@@ -1505,7 +1504,6 @@ def download_file(url, filename, session=None, headers=None, **kwargs):  # pylin
                 )
 
     except Exception as error:
-        # noinspection PyTypeChecker
         handle_requests_exception(error)
         return False if not return_filename else ""
 

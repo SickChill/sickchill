@@ -410,7 +410,6 @@ class QueueItemAdd(ShowQueueItem):
                 show_image_url=self.show.show_image_url,
                 quality=self.show.quality,
             )
-        # noinspection PyUnresolvedReferences
         return info(
             id=0,
             name=self.show_name,

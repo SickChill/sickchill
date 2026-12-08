@@ -205,10 +205,8 @@ def configure_com(start: bool = False) -> bool:
         # noinspection PyBroadException
         try:
             if start:
-                # noinspection PyUnresolvedReferences
                 pythoncom.CoInitializeEx()
             else:
-                # noinspection PyUnresolvedReferences
                 pythoncom.CoUninitializeEx()
 
             return True

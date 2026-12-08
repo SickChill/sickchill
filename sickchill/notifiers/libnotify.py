@@ -4,21 +4,17 @@ import warnings
 
 from sickchill import common, logger, settings
 
-# noinspection PyUnresolvedReferences
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
     try:
-        # noinspection PyUnresolvedReferences
         from pgi.repository import Notify
     except (ImportError, Exception):
         try:
-            # noinspection PyUnresolvedReferences
             from gi.repository import Notify
         except (ImportError, Exception):
             Notify = None
 
 
-# noinspection PyUnresolvedReferences
 class Notifier(object):
     def __init__(self):
         self.notify_initialized = None

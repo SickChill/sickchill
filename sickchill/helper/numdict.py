@@ -35,7 +35,6 @@ class NumDict(MutableMapping):
         if key in self.data:
             return self.data[key]
         if hasattr(self.__class__, "__missing__"):
-            # noinspection PyUnresolvedReferences
             return self.__class__.__missing__(self, key)
         raise KeyError(key)
 
