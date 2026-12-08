@@ -20,6 +20,7 @@ from sickchill.views.home import (
     collect_display_show_rows,
     display_show_episodes,
     display_show_scene_flags,
+    episode_batch_has_more,
     home_show_row,
     show_image_urls,
     split_display_episode_batch,
@@ -389,6 +390,16 @@ def test_episode_batch_keeps_the_first_page_under_one_limit():
     assert consumed == 0
 
 
+def test_episode_batch_has_more_follows_the_cursor_when_deletions_shrink_the_list():
+    rows = [{"season": 1, "episode": number} for number in range(10, 0, -1)]
+    # Twelve rows were sent, then deletions shrank the list to 10. The cursor is still 1x7.
+    assert episode_batch_has_more(rows, 12, 2, after=(1, 7)) is True
+    assert episode_batch_has_more(rows, 12, 100, after=(1, 7)) is False
+    assert episode_batch_has_more(rows, 12, 2, after=(1, 1)) is False
+    assert episode_batch_has_more(rows, 6, 2) is True
+    assert episode_batch_has_more(rows, 12, 2) is False
+
+
 def test_episode_batch_opens_the_next_season_after_the_current_one():
     rows = [
         {"season": 3, "episode": 2},
@@ -506,6 +517,7 @@ def _render_episode_batch(**overrides):
         "scene_anime": False,
         "epCats": {"1x2": Overview.WANTED},
         "batch_count": 1,
+        "batch_has_more": 0,
         "batch_next_offset": 2,
         "total_episodes": 3,
         "static_url": lambda path: "/" + path,
@@ -523,6 +535,7 @@ def test_episode_batch_template_appends_rows_and_new_seasons(monkeypatch):
     assert "episode-batch-continue" in continued_html
     assert "episode-batch-seasons" not in continued_html
     assert 'data-count="1"' in continued_html
+    assert 'data-has-more="0"' in continued_html
     assert 'data-next-offset="2"' in continued_html
     assert "S1E2" in continued_html
     assert "wanted" in continued_html

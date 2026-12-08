@@ -1331,14 +1331,16 @@ function loadRemainingEpisodes() {
     let offset = Number(status.dataset.offset) || 0;
     let total = Number(status.dataset.total) || 0;
     const limit = Number(status.dataset.limit) || 100;
+    let hasMore = true;
     let paused = false;
     let stopped = false;
     let inFlight = false;
     let request = null;
 
     function fetchNext() {
-        if (stopped || paused || inFlight || offset >= total) {
-            if (!stopped && !paused && !inFlight && offset >= total) {
+        // Deletions can make the loaded count reach total while the cursor still has rows after it.
+        if (stopped || paused || inFlight || !hasMore) {
+            if (!stopped && !paused && !inFlight && !hasMore) {
                 finishEpisodeLoad(status, total);
             }
 
@@ -1383,22 +1385,20 @@ function loadRemainingEpisodes() {
                 total = reportedTotal;
             }
 
-            // An empty page means the cursor is already at the end of the current list.
-            if (Number(batch.dataset.count) === 0) {
-                setEpisodeLoadProgress(status, Math.min(offset, total), total);
-                finishEpisodeLoad(status, total);
-                return;
-            }
-
+            // The same end signal at both checks: the server says this page is the last, or it is empty.
+            hasMore = batch.dataset.hasMore !== '0' && Number(batch.dataset.count) !== 0;
             const next = Number(batch.dataset.nextOffset);
-            if (!Number.isFinite(next) || next <= offset) {
+            if (hasMore && (!Number.isFinite(next) || next <= offset)) {
                 showEpisodeLoadError(status, retryLoad);
                 return;
             }
 
-            offset = next;
+            if (Number.isFinite(next) && next > offset) {
+                offset = next;
+            }
+
             setEpisodeLoadProgress(status, Math.min(offset, total), total);
-            if (offset >= total) {
+            if (!hasMore) {
                 finishEpisodeLoad(status, total);
                 return;
             }
@@ -1481,7 +1481,7 @@ function loadRemainingEpisodes() {
         }
 
         stopped = false;
-        if (!paused && offset < total) {
+        if (!paused && hasMore) {
             fetchNext();
         }
     });

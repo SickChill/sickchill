@@ -405,6 +405,16 @@ def _row_after_episode_cursor(rows, season, episode):
     return len(rows)
 
 
+def episode_batch_has_more(rows, offset, limit, *, after=None) -> bool:
+    """True when another batch starts after this page.
+
+    The number of rows already sent is not an index into ``rows``. Deleting episodes
+    ahead of the cursor can drop the list length to that count while older episodes remain.
+    """
+    start = _row_after_episode_cursor(rows, after[0], after[1]) if after is not None else max(0, try_int(offset))
+    return start + clamp_episode_limit(limit) < len(rows)
+
+
 def split_display_episode_batch(rows, offset, limit, *, continue_season=None, after=None):
     """Split one page into rows that extend the open season and rows that open a new one.
 
@@ -1575,6 +1585,7 @@ class Home(WebRoot):
         formatted = format_display_show_page(show_obj, continued_source + fresh_source, categories)
         continued, fresh = _partition_formatted_episodes(formatted["episode_rows"], continued_source)
         next_offset = max(0, try_int(offset)) + consumed
+        has_more = episode_batch_has_more(displayable, offset, limit, after=cursor)
         t = PageTemplate(rh=self, filename="inc_display_show_episode_batch.html")
         return t.render(
             show=show_obj,
@@ -1587,6 +1598,7 @@ class Home(WebRoot):
             scene_anime=formatted["scene_anime"],
             epCats=categories,
             batch_count=consumed,
+            batch_has_more=int(has_more),
             batch_next_offset=next_offset,
             total_episodes=len(displayable),
         )
