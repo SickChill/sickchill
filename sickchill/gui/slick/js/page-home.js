@@ -489,7 +489,8 @@ window.SICKCHILL.home = {
         $('.displayShowTable').ajaxEpSearch({colorRow: true});
 
         function enableLink(link) {
-            link.on('click.disabled', false);
+            // A direct handler that returns false stops the event before the list listener.
+            link.off('click.disabled');
             link.prop('enableClick', '1');
             link.fadeTo('fast', 1);
         }
@@ -760,13 +761,13 @@ window.SICKCHILL.home = {
                 }
             });
 
-            // Hide season headers with no episodes under them
+            // Hide season headers with no episodes under them.
+            // Collapse sets display on the tbody, not the row. :visible would treat that season as empty and hide its wrapper for good.
             $('div.seasonheader').each(function () {
-                let numberRows = 0;
                 const seasonNo = $(this).attr('data-season-id');
-                $('tr.season-' + seasonNo + ' :visible').each(() => {
-                    numberRows++;
-                });
+                const numberRows = $('tr.season-' + seasonNo).filter(function () {
+                    return this.style.display !== 'none';
+                }).length;
                 if (numberRows === 0) {
                     $(this).hide();
                     $('#' + seasonNo + '-cols').hide();
@@ -1177,6 +1178,33 @@ function initAppendedEpisodeTables(list, existing, continued) {
     });
 }
 
+function selectContinuedEpisodes(rows) {
+    if (rows.length === 0) {
+        return;
+    }
+
+    const seasonClass = [...rows[0].classList].find(name => name.startsWith('season-'));
+    if (!seasonClass) {
+        return;
+    }
+
+    const seasonBox = document.querySelector(`#${CSS.escape(seasonClass.slice('season-'.length))}`);
+    if (!seasonBox || !seasonBox.classList.contains('seasonCheck') || !seasonBox.checked) {
+        return;
+    }
+
+    for (const row of rows) {
+        // Filters set display on the row. A collapsed tbody does not.
+        if (row.style.display === 'none') {
+            continue;
+        }
+
+        for (const box of row.querySelectorAll('input.epCheck')) {
+            box.checked = true;
+        }
+    }
+}
+
 function appendEpisodeBatch(html) {
     const holder = document.createElement('div');
     holder.innerHTML = html;
@@ -1190,6 +1218,7 @@ function appendEpisodeBatch(html) {
     const existing = [...list.querySelectorAll(':scope .displayShowTable')];
     const continueBody = batch.querySelector(':scope .episode-batch-continue tbody');
     let continued = false;
+    let continuedRows = [];
     if (continueBody) {
         const bodies = list.querySelectorAll(':scope .displayShowTable tbody');
         const lastBody = [...bodies].at(-1);
@@ -1200,6 +1229,7 @@ function appendEpisodeBatch(html) {
             }
 
             continued = true;
+            continuedRows = rows;
         }
     }
 
@@ -1213,6 +1243,7 @@ function appendEpisodeBatch(html) {
     initAppendedEpisodeTables(list, existing, continued);
     bindEpisodeTips(list);
     applyEpisodeFilters();
+    selectContinuedEpisodes(continuedRows);
     revealPendingSeason();
     return batch;
 }
@@ -1320,13 +1351,13 @@ function loadRemainingEpisodes() {
         request.done(html => {
             const batch = appendEpisodeBatch(html);
             if (!batch) {
-                showEpisodeLoadError(status, fetchNext);
+                showEpisodeLoadError(status, retryLoad);
                 return;
             }
 
             const next = Number(batch.dataset.nextOffset);
             if (!Number.isFinite(next) || next <= offset) {
-                showEpisodeLoadError(status, fetchNext);
+                showEpisodeLoadError(status, retryLoad);
                 return;
             }
 
@@ -1348,7 +1379,7 @@ function loadRemainingEpisodes() {
                 return;
             }
 
-            showEpisodeLoadError(status, fetchNext);
+            showEpisodeLoadError(status, retryLoad);
         });
         request.always(() => {
             inFlight = false;
@@ -1357,6 +1388,16 @@ function loadRemainingEpisodes() {
     }
 
     const pause = status.querySelector('.episode-load-pause');
+
+    function retryLoad() {
+        paused = false;
+        if (pause) {
+            pause.textContent = _('Pause');
+        }
+
+        fetchNext();
+    }
+
     if (pause) {
         pause.addEventListener('click', () => {
             paused = !paused;
@@ -1395,6 +1436,16 @@ function loadRemainingEpisodes() {
         stopped = true;
         if (request) {
             request.abort();
+        }
+    });
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) {
+            return;
+        }
+
+        stopped = false;
+        if (!paused && offset < total) {
+            fetchNext();
         }
     });
 

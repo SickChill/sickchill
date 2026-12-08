@@ -6,7 +6,8 @@ let selectedEpisode = '';
 $.fn.manualSearches = [];
 
 function enableLink(link) {
-    link.on('click.disabled', false);
+    // A direct handler that returns false stops the event before the document listener.
+    link.off('click.disabled');
     link.prop('enableClick', '1');
     link.fadeTo('fast', 1);
 }
