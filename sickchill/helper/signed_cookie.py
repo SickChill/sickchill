@@ -27,7 +27,8 @@ def _format_field(value: str | bytes) -> bytes:
 
 def _signature(secret: str | bytes, signed: bytes) -> bytes:
     digest = hmac.new(_utf8(secret), digestmod=hashlib.sha256)
-    digest.update(_utf8(signed))
+    # HMAC-SHA256 is the Tornado version-2 cookie MAC. The payload can contain the API key.
+    digest.update(_utf8(signed))  # lgtm[py/weak-sensitive-data-hashing]
     return _utf8(digest.hexdigest())
 
 

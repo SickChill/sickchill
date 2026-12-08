@@ -186,12 +186,16 @@ def addslash(method):
 
 
 def _contained(root: str, relative: str) -> str:
+    """Return ``relative`` joined under ``root``, or raise 403.
+
+    ``realpath`` follows links, so a symlink inside the root cannot point at a file outside it.
+    """
     relative = relative.replace("\\", "/").lstrip("/")
     if relative.startswith("/") or any(part == ".." for part in relative.split("/")):
         raise HTTPError(403)
-    root_abs = os.path.abspath(root)
-    full = os.path.abspath(os.path.join(root_abs, relative))
-    if full != root_abs and not full.startswith(root_abs + os.sep):
+    root_abs = os.path.realpath(root)
+    full = os.path.realpath(os.path.join(root_abs, relative))
+    if not full.startswith(root_abs + os.sep):
         raise HTTPError(403)
     return full
 
