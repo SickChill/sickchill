@@ -1,6 +1,6 @@
 [project]
 name = "sickchill"
-version = "2026.11.23"
+version = "2026.12.12"
 description = "Automatic Video Library Manager for TV Shows"
 readme = "README.md"
 
