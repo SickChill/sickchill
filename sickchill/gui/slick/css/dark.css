@@ -1,5 +1,5 @@
 /* =======================================================================
-inc_top.mako
+inc_top.html
 ========================================================================== */
 
 .ui-dialog,
@@ -89,7 +89,7 @@ inc_top.mako
 }
 
 /* =======================================================================
-inc_bottom.mako
+inc_bottom.html
 ========================================================================== */
 
 .footer {
@@ -101,7 +101,7 @@ inc_bottom.mako
 }
 
 /* =======================================================================
-home.mako
+home.html
 ========================================================================== */
 
 .imgbanner .banner {
@@ -198,7 +198,7 @@ td.tvShow a:hover {
 }
 
 /* =======================================================================
-home_newShow.mako
+home_newShow.html
 ========================================================================== */
 
 #displayText {
@@ -218,7 +218,7 @@ home_newShow.mako
 }
 
 /* =======================================================================
-home_addExistingShow.mako
+home_addExistingShow.html
 ========================================================================== */
 
 ul#rootDirStaticList li {
@@ -227,7 +227,7 @@ ul#rootDirStaticList li {
 }
 
 /* =======================================================================
-home_trendingShows.mako
+home_trendingShows.html
 ========================================================================== */
 
 .traktContainer {
@@ -244,7 +244,7 @@ home_trendingShows.mako
 }
 
 /* =======================================================================
-displayShow.mako
+displayShow.html
 ========================================================================== */
 
 #prevShow,
@@ -295,7 +295,7 @@ th.row-seasonheader {
 }
 
 /* =======================================================================
-schedule.mako
+schedule.html
 ========================================================================== */
 
 h2.day, h2.network {
@@ -336,7 +336,7 @@ table.cal-even {
 }
 
 /* =======================================================================
-config*.mako
+config*.html
 ========================================================================== */
 
 .component-group {
@@ -362,7 +362,7 @@ config*.mako
 }
 
 /* =======================================================================
-config_postProcessing.mako
+config_postProcessing.html
 ========================================================================== */
 
 #config div.example {
@@ -388,7 +388,7 @@ config_postProcessing.mako
 }
 
 /* =======================================================================
-config_notifications.mako
+config_notifications.html
 ========================================================================== */
 
 #notifier_enable_list li,
@@ -426,7 +426,7 @@ div.metadata_example label {
 }
 
 /* =======================================================================
-manage*.mako
+manage*.html
 ========================================================================== */
 
 .separator {
@@ -463,7 +463,6 @@ pre {
     background: -webkit-gradient(linear, left top, left bottom, from(#297AB8), to(#15528F));
     background: -moz-linear-gradient(top, #297AB8, #15528F);
     background-color: #15528F;
-    filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#297AB8', endColorstr='#15528F');
 }
 
 .navbar-default .navbar-nav > li > a:hover,
@@ -525,7 +524,6 @@ pre {
     border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
     border-color: #111111;
     background-color: #2672B6;
-    *background-color: #2672B6;
     background-image: -ms-linear-gradient(top, #297AB8, #15528F);
     background-image: -webkit-gradient(linear, 0 0, 0 100%, from(#297AB8), to(#15528F));
     background-image: -webkit-linear-gradient(top, #297AB8, #15528F);
@@ -533,7 +531,6 @@ pre {
     background-image: linear-gradient(top, #297AB8, #15528F);
     background-image: -moz-linear-gradient(top, #297AB8, #15528F);
     color: #FFFFFF;
-    filter: progid:dximagetransform.microsoft.gradient(startColorstr='#297AB8', endColorstr='#15528F', GradientType=0);
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.75);
 }
 
@@ -543,7 +540,6 @@ pre {
 .btn.disabled,
 .btn[disabled] {
     background-color: #2672B6;
-    *background-color: #2672B6;
     color: #FFFFFF;
 }
 
@@ -554,7 +550,6 @@ pre {
 
 .btn:hover {
     background: #2672B6 0 -150px;
-    *background-color: #2672B6;
     color: #FFFFFF;
     text-decoration: none;
     -webkit-transition: background-position 0.0s linear;
@@ -571,7 +566,6 @@ pre {
 .btn.active,
 .btn:active {
     background: #2672B6 none;
-    background-color: #2672B6 \9;
     color: #FFFFFF;
 }
 
@@ -632,12 +626,9 @@ pnotify.css
     background-image: linear-gradient(#333333, #3D3D3D) !important;
     background-image: -webkit-linear-gradient(#333333, #3D3D3D) !important;
     background-image: -o-linear-gradient(#333333, #3D3D3D) !important;
-    -moz-box-shadow: 0 0 2px #000000;
     -webkit-box-shadow: 0 0 2px #000000;
     -o-box-shadow: 0 0 2px #000000;
     box-shadow: 0 0 2px #000000;
-    -ms-filter: progid:dximagetransform.microsoft.gradient(startColorstr=#333333, endColorstr=#3D3D3D) !important;
-    filter: progid:dximagetransform.microsoft.gradient(startColorstr=#333333, endColorstr=#3D3D3D) !important;
 }
 
 .ui-pnotify-title {

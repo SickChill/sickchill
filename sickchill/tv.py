@@ -17,26 +17,10 @@ from xml.etree import ElementTree
 from text_unidecode import unidecode
 
 import sickchill
-import sickchill.oldbeard.providers
-import sickchill.oldbeard.scene_numbering
-from sickchill import logger, settings
-from sickchill.helper.common import dateTimeFormat, episode_num, is_media_file, remove_extension, replace_extension, sanitize_filename, try_int
-from sickchill.helper.exceptions import (
-    CantRefreshShowException,
-    CantRemoveShowException,
-    CantUpdateShowException,
-    EpisodeDeletedException,
-    EpisodeNotFoundException,
-    MultipleEpisodesInDatabaseException,
-    MultipleShowObjectsException,
-    MultipleShowsInDatabaseException,
-    NoNFOException,
-    ShowDirectoryNotFoundException,
-    ShowNotFoundException,
-)
-from sickchill.oldbeard import db, helpers, network_timezones, notifiers, postProcessor, subtitles
-from sickchill.oldbeard.blackandwhitelist import BlackAndWhiteList
-from sickchill.oldbeard.common import (
+import sickchill.providers
+import sickchill.show.scene_numbering
+from sickchill import db, logger, notifiers, settings
+from sickchill.common import (
     ARCHIVED,
     DOWNLOADED,
     FAILED,
@@ -57,9 +41,27 @@ from sickchill.oldbeard.common import (
     statusStrings,
     uses_absolute_numbering,
 )
-from sickchill.oldbeard.imdb_api import Imdb, ImdbFacade
-from sickchill.oldbeard.name_parser.parser import InvalidNameException, InvalidShowException, NameParser
-from sickchill.oldbeard.network_timezones import sc_now, sc_timezone, sc_today
+from sickchill.helper import helpers, network_timezones
+from sickchill.helper.common import dateTimeFormat, episode_num, is_media_file, remove_extension, replace_extension, sanitize_filename, try_int
+from sickchill.helper.exceptions import (
+    CantRefreshShowException,
+    CantRemoveShowException,
+    CantUpdateShowException,
+    EpisodeDeletedException,
+    EpisodeNotFoundException,
+    MultipleEpisodesInDatabaseException,
+    MultipleShowObjectsException,
+    MultipleShowsInDatabaseException,
+    NoNFOException,
+    ShowDirectoryNotFoundException,
+    ShowNotFoundException,
+)
+from sickchill.helper.network_timezones import sc_now, sc_today
+from sickchill.process import postProcessor
+from sickchill.process.name_parser.parser import InvalidNameException, InvalidShowException, NameParser, name_parser_cache
+from sickchill.show import subtitles
+from sickchill.show.blackandwhitelist import BlackAndWhiteList
+from sickchill.show.indexers.imdb_api import Imdb, ImdbFacade, imdb_country_fields
 from sickchill.show.Show import Show
 
 try:
@@ -136,6 +138,9 @@ class TVShow(object):
 
         self.lock = threading.Lock()
         self.episodes = {}
+        self._episodes_loaded = False
+        self._episodes_generation = 0
+        self._episodes_load_lock = threading.Lock()
         self.next_airdate = ""
         self.release_groups = None
         self.indexer = indexer
@@ -195,7 +200,11 @@ class TVShow(object):
 
     @anime.setter
     def anime(self, value: int) -> None:
+        previous = self._anime
         self.__refresh_if_changed("anime", value)
+        # Searches parse without a show object, so the mode is not always in the cache key.
+        if previous != self._anime:
+            name_parser_cache.drop_show(self.indexer, self.indexerid)
 
     @property
     def is_sports(self) -> bool:
@@ -306,10 +315,15 @@ class TVShow(object):
         return self._location
 
     def flush_episodes(self):
-        for current_season in self.episodes:
-            self.episodes[current_season].clear()
+        # The cache clear and the generation bump are one step. A scan that already
+        # started cannot mark this cache complete after the bump.
+        with self._episodes_load_lock:
+            for current_season in self.episodes:
+                self.episodes[current_season].clear()
 
-        self.episodes.clear()
+            self.episodes.clear()
+            self._episodes_generation += 1
+            self._episodes_loaded = False
 
     def refresh(self, force: bool = False, front: bool = False) -> tuple[Union[str, None], "TVShow"]:
         """
@@ -336,7 +350,9 @@ class TVShow(object):
         Finds library episodes named TBA with airdate on or before today+7 days, then
         re-fetches the show's episode list via the V4 indexer (translated titles +
         ``seasons_order`` season type) and applies non-TBA titles / related packet fields
-        only for those rows. Does not change status, delete episodes, or use the show queue.
+        only for those rows. An episode that has already aired and is still UNAIRED or
+        UNKNOWN is moved to the show default (or Skipped when older than SHOW_SKIP_OLDER),
+        the same rule a non-force indexer load uses. Does not delete episodes or use the show queue.
 
         :return: Number of episodes updated
         """
@@ -410,6 +426,9 @@ class TVShow(object):
                         continue
                     old_name = ep_obj.name
                     changed_fields = ep_obj.apply_tba_indexer_packet(packet)
+                    # Name/airdate can land while status is still the future UNAIRED set at add time.
+                    if TVEpisode._promote_aired_unaired_status(ep_obj, force_all=False):
+                        changed_fields.append("status")
                     if not changed_fields:
                         continue
                     sql = ep_obj.get_sql()
@@ -737,6 +756,8 @@ class TVShow(object):
     def load_episodes_from_db(self):
         logger.debug("Loading all episodes from the database")
         scanned_episodes = {}
+        with self._episodes_load_lock:
+            generation = self._episodes_generation
 
         try:
             main_db_con = db.DBConnection()
@@ -782,6 +803,9 @@ class TVShow(object):
         if show_name and showid:
             logger.debug(f"{showid}: Finished loading all episodes for {show_name} from the DB")
 
+        with self._episodes_load_lock:
+            if generation == self._episodes_generation:
+                self._episodes_loaded = True
         return scanned_episodes
 
     def load_episodes_from_indexer(self, force_all: bool = False):
@@ -1239,12 +1263,10 @@ class TVShow(object):
                     logger.info(f"{self.indexerid}: IMDb id {self.imdb_id} redirects to {new_imdb_id}")
                     self.imdb_id = new_imdb_id
 
-                # country_codes from auxiliary origins (pipe-separated ISO alpha-2)
-                country_codes_raw = getattr(title, "country_codes", "") or ""
-                if isinstance(country_codes_raw, (list, tuple)):
-                    country_codes_str = "|".join(str(c) for c in country_codes_raw if c)
-                else:
-                    country_codes_str = str(country_codes_raw or "")
+                countries, country_codes = imdb_country_fields(
+                    getattr(title, "countries", None) or self.imdb_info.get("countries"),
+                    getattr(title, "country_codes", None) or self.imdb_info.get("country_codes"),
+                )
 
                 self.imdb_info.update(
                     {
@@ -1255,8 +1277,8 @@ class TVShow(object):
                         "akas": self.imdb_info.get("akas", ""),
                         "runtimes": getattr(title, "runtime", self.runtime),
                         "genres": "|".join(getattr(title, "genres", []) or []),
-                        "countries": "",  # legacy column, no longer populated
-                        "country_codes": country_codes_str or self.imdb_info.get("country_codes", ""),
+                        "countries": countries,
+                        "country_codes": country_codes,
                         "certificates": getattr(title, "certification", "") or "",
                         "rating": str(getattr(title, "rating", 0.0)),
                         "votes": str(getattr(title, "rating_count", 0)),
@@ -1347,11 +1369,11 @@ class TVShow(object):
         cache_db_con.mass_action(sql_l)
 
         # Drop process-global name cache entries for this show (DB rows already deleted)
-        from sickchill.oldbeard import name_cache
+        from sickchill.show import name_cache
 
         name_cache.drop_indexer(self.indexerid)
 
-        for provider in sickchill.oldbeard.providers.__all__:
+        for provider in sickchill.providers.__all__:
             if cache_db_con.has_table(provider) and cache_db_con.has_column(provider, "indexerid"):
                 cache_db_con.action("delete from {} WHERE indexerid = ?".format(provider), [self.indexerid])
 
@@ -1477,7 +1499,7 @@ class TVShow(object):
                 # check if downloaded files still exist, update our data if this has changed
                 if not settings.SKIP_REMOVED_FILES:
                     with episode_object.lock:
-                        # if it used to have a file associated with it, and it doesn't anymore then set it to oldbeard.EP_DEFAULT_DELETED_STATUS
+                        # if it used to have a file associated with it, and it doesn't anymore then set it to settings.EP_DEFAULT_DELETED_STATUS
                         if episode_object.status in Quality.DOWNLOADED:
                             if settings.EP_DEFAULT_DELETED_STATUS == ARCHIVED:
                                 old_status_, old_quality = Quality.splitCompositeStatus(episode_object.status)
@@ -1586,11 +1608,9 @@ class TVShow(object):
 
         # Save IMDb info to database
         if self.imdb_id and self.imdb_info:
-            # Defensive normalization for countries (handles any existing tuple/list in memory)
-            countries_val = self.imdb_info.get("countries") or ""
-            if isinstance(countries_val, (list, tuple)):
-                countries_val = "|".join(str(c) for c in countries_val if c)
-
+            countries, country_codes = imdb_country_fields(self.imdb_info.get("countries"), self.imdb_info.get("country_codes"))
+            self.imdb_info["countries"] = countries
+            self.imdb_info["country_codes"] = country_codes
             imdb_data = {
                 "imdb_id": self.imdb_id or "",
                 "title": self.imdb_info.get("title") or self.name or "",
@@ -1598,8 +1618,8 @@ class TVShow(object):
                 "akas": self.imdb_info.get("akas") or "",
                 "runtimes": self.imdb_info.get("runtimes") or self.runtime or "",
                 "genres": self.imdb_info.get("genres") or "",
-                "countries": "",  # legacy column, cleared
-                "country_codes": self.imdb_info.get("country_codes") or "",
+                "countries": countries,
+                "country_codes": country_codes,
                 "certificates": self.imdb_info.get("certificates") or self.imdb_info.get("certification") or "",
                 "rating": str(self.imdb_info.get("rating") or 0.0),
                 "votes": str(self.imdb_info.get("votes") or 0),
@@ -1742,6 +1762,22 @@ class TVShow(object):
                 )
             )
             return True
+        elif (
+            ep_status in Quality.DOWNLOADED + Quality.SNATCHED + Quality.SNATCHED_PROPER
+            and not preferred_qualities
+            and quality in allowed_qualities
+            and cur_quality not in allowed_qualities
+        ):
+            logger.debug(
+                "Episode already exists with quality {existing_quality}, which is not allowed,"
+                " getting found result for {name} {ep} with quality {new_quality}".format(
+                    existing_quality=Quality.qualityStrings[cur_quality],
+                    new_quality=Quality.qualityStrings[quality],
+                    name=self.name,
+                    ep=episode_num(season, episode),
+                )
+            )
+            return True
         elif cur_quality == Quality.UNKNOWN and manual_search:
             logger.debug(
                 "Episode already exists but quality is Unknown, getting found result for {name} {ep} with quality {quality}".format(
@@ -1803,10 +1839,12 @@ class TVShow(object):
     def __getstate__(self):
         d = dict(self.__dict__)
         del d["lock"]
+        del d["_episodes_load_lock"]
         return d
 
     def __setstate__(self, d):
         d["lock"] = threading.Lock()
+        d["_episodes_load_lock"] = threading.Lock()
         self.__dict__.update(d)
 
 
@@ -2071,19 +2109,19 @@ class TVEpisode(object):
             self.indexerid = int(sql_results[0]["indexerid"])
             self.indexer = int(sql_results[0]["indexer"])
 
-            sickchill.oldbeard.scene_numbering.xem_refresh(self.show.indexerid, self.show.indexer)
+            sickchill.show.scene_numbering.xem_refresh(self.show.indexerid, self.show.indexer)
 
             self.scene_season = try_int(sql_results[0]["scene_season"])
             self.scene_episode = try_int(sql_results[0]["scene_episode"])
             self.scene_absolute_number = try_int(sql_results[0]["scene_absolute_number"])
 
             if self.scene_absolute_number == 0:
-                self.scene_absolute_number = sickchill.oldbeard.scene_numbering.get_scene_absolute_numbering(
+                self.scene_absolute_number = sickchill.show.scene_numbering.get_scene_absolute_numbering(
                     self.show.indexerid, self.show.indexer, self.absolute_number
                 )
 
             if self.scene_season == 0 or self.scene_episode == 0:
-                self.scene_season, self.scene_episode = sickchill.oldbeard.scene_numbering.get_scene_numbering(
+                self.scene_season, self.scene_episode = sickchill.show.scene_numbering.get_scene_numbering(
                     self.show.indexerid, self.show.indexer, self.season, self.episode
                 )
 
@@ -2173,6 +2211,56 @@ class TVEpisode(object):
 
         return changed
 
+    def _promote_aired_unaired_status(self, force_all: bool = False) -> bool:
+        """Move UNAIRED/UNKNOWN to Skipped or the show default once the airdate is past.
+
+        Other statuses are left alone, including Wanted, Skipped, and anything with a file.
+        A future airdate or a missing airdate stays UNAIRED. ``force_all`` matches
+        ``load_from_indexer``: it skips the SHOW_SKIP_OLDER window and uses the show default.
+
+        :return: True when status changed
+        """
+        old_status = getattr(self, "status", None)
+        if old_status not in (UNAIRED, UNKNOWN):
+            return False
+
+        airdate = getattr(self, "airdate", None)
+        if not isinstance(airdate, datetime.date) or airdate >= sc_today() or airdate <= datetime.date.min:
+            return False
+
+        location = self.location if isinstance(getattr(self, "location", None), str) else ""
+        if location and os.path.isfile(location):
+            return False
+
+        show = getattr(self, "show", None)
+        show_location = getattr(show, "get_location", "") if show is not None else ""
+        if (
+            isinstance(show_location, str)
+            and show_location
+            and not os.path.isdir(show_location)
+            and not settings.CREATE_MISSING_SHOW_DIRS
+            and not settings.ADD_SHOWS_WO_DIR
+        ):
+            return False
+
+        if getattr(self, "season", None) == 0:
+            self.status = SKIPPED
+            logger.debug(f"Episode is a Special, marking: {statusStrings[self.status]}")
+        elif settings.SHOW_SKIP_OLDER > 0 and not force_all:
+            # Only UNAIRED/UNKNOWN reach here. Older than the window becomes Skipped
+            # even when the show default is Wanted. A force load skips this window.
+            if airdate < sc_today() - datetime.timedelta(days=settings.SHOW_SKIP_OLDER):
+                self.status = SKIPPED
+                logger.debug(f"Episode air date is older than settings, marking: {statusStrings[self.status]}")
+            else:
+                self.status = self.show.default_ep_status
+                logger.debug(f"Episode air date is newer than settings, marking: {statusStrings[self.status]}")
+        else:
+            self.status = self.show.default_ep_status
+            logger.debug(f"Episode has already aired, marking: {statusStrings[self.status]}")
+
+        return self.status != old_status
+
     def load_from_indexer(self, season=None, episode=None, force_all: bool = False, indexer_episode=None):
         """
         Load episode metadata from the indexer.
@@ -2201,6 +2289,9 @@ class TVEpisode(object):
                     local=self.last_update_indexer,
                 )
             )
+            # TVDB often does not bump lastUpdated when a day passes. Still promote an
+            # aired UNAIRED/UNKNOWN episode, or it stays unaired until a force update.
+            TVEpisode._promote_aired_unaired_status(self, force_all=False)
             return True
 
         if not indexer_episode.get("episodeName"):
@@ -2237,13 +2328,11 @@ class TVEpisode(object):
         self.season = (season, self.season)[season is None]
         self.episode = (episode, self.episode)[season is None]
 
-        sickchill.oldbeard.scene_numbering.xem_refresh(self.show.indexerid, self.show.indexer)
+        sickchill.show.scene_numbering.xem_refresh(self.show.indexerid, self.show.indexer)
 
-        self.scene_absolute_number = sickchill.oldbeard.scene_numbering.get_scene_absolute_numbering(
-            self.show.indexerid, self.show.indexer, self.absolute_number
-        )
+        self.scene_absolute_number = sickchill.show.scene_numbering.get_scene_absolute_numbering(self.show.indexerid, self.show.indexer, self.absolute_number)
 
-        self.scene_season, self.scene_episode = sickchill.oldbeard.scene_numbering.get_scene_numbering(
+        self.scene_season, self.scene_episode = sickchill.show.scene_numbering.get_scene_numbering(
             self.show.indexerid, self.show.indexer, self.season, self.episode
         )
 
@@ -2300,24 +2389,8 @@ class TVEpisode(object):
             if self.airdate >= sc_today() or self.airdate <= datetime.date.min:
                 logger.debug(f"{self.show.indexerid}: Episode airs in the future or has no airdate, marking it {statusStrings[UNAIRED]}")
                 self.status = UNAIRED
-            elif self.status in [UNAIRED, UNKNOWN]:
-                if self.season == 0:
-                    self.status = SKIPPED
-                    logger.debug(f"Episode is a Special, marking: {statusStrings[self.status]}")
-                else:
-                    if settings.SHOW_SKIP_OLDER > 0 and not force_all:
-                        # Only do UNAIRED/UNKNOWN, it could already be snatched/ignored/skipped, or downloaded/archived to disconnected media
-                        # auto-skip specials and check date in delta period too.
-                        if self.airdate < sc_today() - datetime.timedelta(days=settings.SHOW_SKIP_OLDER):
-                            self.status = SKIPPED
-                            logger.debug(f"Episode air date is older than settings, marking: {statusStrings[self.status]}")
-                        else:
-                            self.status = self.show.default_ep_status
-                            logger.debug(f"Episode air date is newer than settings, marking: {statusStrings[self.status]}")
-                    else:
-                        self.status = self.show.default_ep_status
-                        logger.debug(f"Episode has already aired, marking: {statusStrings[self.status]}")
-            else:
+            elif not TVEpisode._promote_aired_unaired_status(self, force_all=force_all) and self.status not in (UNAIRED, UNKNOWN):
+                # Wanted, skipped, snatched, ignored, downloaded, and archived stay as they are.
                 logger.debug(f"Not touching status [ {statusStrings[self.status]} ] It could be skipped/ignored/snatched/archived")
 
         elif is_media_file(self.location):
@@ -2380,13 +2453,13 @@ class TVEpisode(object):
                     self.episode = int(ep_details.findtext("episode"))
                     self.season = int(ep_details.findtext("season"))
 
-                    sickchill.oldbeard.scene_numbering.xem_refresh(self.show.indexerid, self.show.indexer)
+                    sickchill.show.scene_numbering.xem_refresh(self.show.indexerid, self.show.indexer)
 
-                    self.scene_absolute_number = sickchill.oldbeard.scene_numbering.get_scene_absolute_numbering(
+                    self.scene_absolute_number = sickchill.show.scene_numbering.get_scene_absolute_numbering(
                         self.show.indexerid, self.show.indexer, self.absolute_number
                     )
 
-                    self.scene_season, self.scene_episode = sickchill.oldbeard.scene_numbering.get_scene_numbering(
+                    self.scene_season, self.scene_episode = sickchill.show.scene_numbering.get_scene_numbering(
                         self.show.indexerid, self.show.indexer, self.season, self.episode
                     )
 

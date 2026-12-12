@@ -1,15 +1,16 @@
-"""Missing query args should not be logged as mako 500s."""
+"""Missing query args should not be logged as template 500s."""
 
 from __future__ import annotations
 
 from unittest.mock import MagicMock
 
 import pytest
-from tornado.testing import AsyncHTTPTestCase
-from tornado.web import Application, MissingArgumentError
 
+from frontend.app import create_app
+from sickchill import settings
 from sickchill.views.home import Home
-from sickchill.views.index import BaseHandler, WebHandler
+from sickchill.views.http import MissingArgumentError
+from sickchill.views.index import WebHandler
 
 
 def test_test_rename_missing_show_returns_generic_message():
@@ -24,30 +25,24 @@ def test_test_rename_missing_show_returns_generic_message():
 
 
 def test_async_call_reraises_missing_argument_error():
-    inner = WebHandler.async_call.__wrapped__
     handler = WebHandler.__new__(WebHandler)
 
     def boom():
         raise MissingArgumentError("show")
 
     with pytest.raises(MissingArgumentError):
-        inner(handler, boom, False)
+        handler.async_call(boom, False)
 
 
-class _NeedShowHandler(BaseHandler):
-    def get(self):
-        self.get_query_argument("show")
-        self.write("ok")
-
-
-class TestMissingArgumentHTTP(AsyncHTTPTestCase):
-    def get_app(self):
-        return Application([("/", _NeedShowHandler)])
-
-    def test_missing_argument_returns_400_body(self):
-        response = self.fetch("/")
-        self.assertEqual(response.code, 400)
-        self.assertTrue(response.body)
-        body = response.body.decode("utf-8", errors="replace").lower()
-        self.assertIn("400", body)
-        self.assertNotIn("mako error", body)
+def test_missing_argument_returns_400_body(monkeypatch):
+    monkeypatch.setattr(settings, "WEB_USERNAME", None)
+    monkeypatch.setattr(settings, "WEB_PASSWORD", None)
+    monkeypatch.setattr(settings, "WEB_ROOT", "")
+    monkeypatch.setattr(settings, "DEBUG", False)
+    app = create_app()
+    app.config.update(TESTING=True)
+    response = app.test_client().get("/imageSelector/url_wrap")
+    assert response.status_code == 400
+    body = response.get_data(as_text=True).lower()
+    assert "400" in body
+    assert "template error" not in body

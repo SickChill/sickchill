@@ -1,9 +1,8 @@
-from tornado.web import addslash
-
 from sickchill import logger, settings
-from sickchill.oldbeard import ui
+from sickchill.helper import ui
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -11,7 +10,7 @@ from sickchill.views.routes import Route
 class ConfigShares(Config):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="config_shares.mako")
+        t = PageTemplate(rh=self, filename="config_shares.html")
         return t.render(
             title=_("Config - Shares"),
             header=_("Windows Shares Configuration"),

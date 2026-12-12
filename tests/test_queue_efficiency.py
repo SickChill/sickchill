@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import datetime
 import unittest
 from unittest.mock import MagicMock, patch
 
-from sickchill.oldbeard import generic_queue, search_queue, show_queue
-from sickchill.oldbeard.generic_queue import QueuePriorities
+from sickchill.helper import generic_queue
+from sickchill.helper.generic_queue import QueuePriorities
+from sickchill.search import search_queue
+from sickchill.show import show_queue
 
 
 class TestQueuePrioritiesUser(unittest.TestCase):
@@ -54,9 +55,8 @@ class TestShowQueueTBA(unittest.TestCase):
         show.indexerid = 1
         from sickchill.helper.exceptions import CantUpdateShowException
 
-        with patch.object(sq, "is_being_updated", return_value=True):
-            with self.assertRaises(CantUpdateShowException):
-                sq.download_tba_names(show)
+        with patch.object(sq, "is_being_updated", return_value=True), self.assertRaises(CantUpdateShowException):
+            sq.download_tba_names(show)
 
     def test_download_tba_names_promotes_queued_update(self):
         sq = show_queue.ShowQueue()
@@ -219,7 +219,7 @@ class TestSeasonTypesAllowFetch(unittest.TestCase):
         idxr._default_season_types = TVDB._default_season_types
         idxr._fetch_series_season_types = MagicMock(return_value=[{"slug": "netflix", "name": "Netflix"}])
 
-        with patch("sickchill.oldbeard.db.DBConnection") as mock_db:
+        with patch("sickchill.db.DBConnection") as mock_db:
             mock_db.return_value.select.return_value = []
             result = TVDB.series_season_types(idxr, 12345, use_cache=True, allow_fetch=False)
 

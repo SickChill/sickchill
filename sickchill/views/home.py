@@ -4,6 +4,8 @@ import binascii
 import datetime
 import json
 import os
+import re
+import threading
 import time
 import urllib.parse
 from pathlib import Path
@@ -11,15 +13,19 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote_plus
 
 import requests
+from markupsafe import Markup
 
-import sickchill.oldbeard
-from sickchill import adba, logger, settings
-from sickchill.helper import try_int
-from sickchill.helper.common import episode_num, pretty_file_size
-from sickchill.helper.exceptions import CantUpdateShowException, NoNFOException, ShowDirectoryNotFoundException
-from sickchill.oldbeard import clients, config, db, filters, helpers, notifiers, sab, search_queue, ui
-from sickchill.oldbeard.blackandwhitelist import BlackAndWhiteList, short_group_names
-from sickchill.oldbeard.common import (
+import sickchill
+from sickchill import adba, clients, db, logger, notifiers, settings
+from sickchill.clients import sab
+from sickchill.clients.trakt_api import (
+    TraktAPI,
+    traktDeviceCodeExpiredException,
+    traktDeviceCodePendingException,
+    traktException,
+    traktRateLimitException,
+)
+from sickchill.common import (
     FAILED,
     IGNORED,
     SKIPPED,
@@ -32,8 +38,17 @@ from sickchill.oldbeard.common import (
     parse_anime_mode,
     statusStrings,
 )
-from sickchill.oldbeard.network_timezones import sc_now, sc_timezone, sc_today
-from sickchill.oldbeard.scene_numbering import (
+from sickchill.helper import config, filters, helpers, network_timezones, scdatetime, try_int, ui
+from sickchill.helper.common import episode_num, pretty_file_size
+from sickchill.helper.exceptions import CantUpdateShowException, NoNFOException, ShowDirectoryNotFoundException
+from sickchill.helper.network_timezones import sc_today
+from sickchill.providers import result_classes
+from sickchill.providers.GenericProvider import GenericProvider
+from sickchill.providers.metadata.generic import GenericMetadata
+from sickchill.providers.metadata.helpers import getShowImage, is_allowed_show_image_url
+from sickchill.search import search_queue
+from sickchill.show.blackandwhitelist import BlackAndWhiteList, short_group_names
+from sickchill.show.scene_numbering import (
     get_scene_absolute_numbering,
     get_scene_absolute_numbering_for_show,
     get_scene_numbering,
@@ -42,17 +57,6 @@ from sickchill.oldbeard.scene_numbering import (
     get_xem_numbering_for_show,
     set_scene_numbering,
 )
-from sickchill.oldbeard.trakt_api import (
-    TraktAPI,
-    traktDeviceCodeExpiredException,
-    traktDeviceCodePendingException,
-    traktException,
-    traktRateLimitException,
-)
-from sickchill.providers import result_classes
-from sickchill.providers.GenericProvider import GenericProvider
-from sickchill.providers.metadata.generic import GenericMetadata
-from sickchill.providers.metadata.helpers import getShowImage, is_allowed_show_image_url
 from sickchill.show.Show import Show
 from sickchill.system.Restart import Restart
 from sickchill.system.Shutdown import Shutdown
@@ -63,6 +67,453 @@ from sickchill.views.routes import Route
 
 if TYPE_CHECKING:
     from sickchill.tv import TVShow
+
+
+_SHOW_STATISTICS_TTL_SECONDS = 60
+_show_statistics_lock = threading.Lock()
+# stored_at, today ordinal, display specials, (show_stat, max_download_count)
+_show_statistics_cache = [None, None, None, None]
+
+
+def clear_show_statistics_cache() -> None:
+    """Drop the cached home statistics. The next call reads the database again."""
+    with _show_statistics_lock:
+        _show_statistics_cache[:] = [None, None, None, None]
+
+
+def _sql_in(statuses):
+    values = [int(status) for status in statuses]
+    return "(" + ",".join("?" * len(values)) + ")", values
+
+
+def _query_show_statistics(today: int, display_specials: bool):
+    """One pass over tv_episodes. Counts match the old per-show subqueries.
+
+    Next and previous air dates are the minimum and maximum air dates in that
+    same pass. SQLite MIN/MAX skip the nulls from rows that do not qualify.
+    """
+    snatched_sql, snatched_args = _sql_in(Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST)
+    downloaded_sql, downloaded_args = _sql_in(Quality.DOWNLOADED + Quality.ARCHIVED)
+    # Raw status values, not quality-qualified composites. That matches the old query.
+    backlog_sql, backlog_args = _sql_in((SKIPPED, WANTED, FAILED))
+    upcoming_sql, upcoming_args = _sql_in((UNAIRED, WANTED))
+    season_sql = "" if display_specials else "AND season > 0"
+
+    sql = f"""
+        SELECT showid,
+            SUM(CASE WHEN season > 0 AND episode > 0 AND airdate > 1 AND status IN {snatched_sql} THEN 1 ELSE 0 END) AS ep_snatched,
+            SUM(CASE WHEN season > 0 AND episode > 0 AND airdate > 1 AND status IN {downloaded_sql} THEN 1 ELSE 0 END) AS ep_downloaded,
+            SUM(CASE WHEN season > 0 AND episode > 0 AND airdate > 1 AND (
+                (airdate <= ? AND status IN {backlog_sql})
+                OR status IN {snatched_sql}
+                OR status IN {downloaded_sql}
+            ) THEN 1 ELSE 0 END) AS ep_total,
+            MIN(CASE WHEN airdate >= ? {season_sql} AND status IN {upcoming_sql} THEN airdate END) AS ep_airs_next,
+            MAX(CASE WHEN airdate > 1 {season_sql} AND status <> ? THEN airdate END) AS ep_airs_prev
+        FROM tv_episodes
+        GROUP BY showid
+    """
+    args = [
+        *snatched_args,
+        *downloaded_args,
+        today,
+        *backlog_args,
+        *snatched_args,
+        *downloaded_args,
+        today,
+        *upcoming_args,
+        UNAIRED,
+    ]
+    sql_result = db.DBConnection().select(sql, args)
+
+    show_stat = {}
+    max_download_count = 1000
+    for cur_result in sql_result:
+        show_stat[cur_result["showid"]] = cur_result
+        max_download_count = max(max_download_count, cur_result["ep_total"])
+
+    return show_stat, max_download_count * 100
+
+
+_CONTINUING_STATUS = re.compile(r"(?i)(?:new|returning)\s*series")
+_ENDED_STATUS = re.compile(r"(?i)(?:nded)")
+
+
+def _home_air(ordinal, show):
+    """Format one home air date. An empty value, or ValueError/OSError, is an empty cell."""
+    if not ordinal:
+        return True, "", ""
+    try:
+        parsed = network_timezones.parse_date_time(ordinal, show.airs, show.network)
+        air_date = scdatetime.scdatetime.convert_to_setting(parsed)
+        return False, air_date.isoformat("T"), scdatetime.scdatetime.scfdate(air_date)
+    except (ValueError, OSError):
+        return True, "", ""
+
+
+def home_show_row(show, stat):
+    """Download text, progress, and air dates for one home-list show.
+
+    ``stat`` is that show's ``show_statistics`` row, or None when it has no episode rows.
+    A missing row still produces the unaired progress text.
+    """
+    cur_snatched = 0
+    cur_downloaded = 0
+    cur_total = 0
+    download_stat = "0"
+    download_stat_tip = ""
+    next_ordinal = ""
+    prev_ordinal = ""
+    if stat is not None:
+        next_ordinal = stat["ep_airs_next"]
+        prev_ordinal = stat["ep_airs_prev"]
+        cur_snatched = stat["ep_snatched"] or 0
+        cur_downloaded = stat["ep_downloaded"] or 0
+        cur_total = stat["ep_total"] or 0
+        download_stat = str(cur_downloaded)
+        download_stat_tip = _("Downloaded") + ": " + str(cur_downloaded)
+        if cur_snatched:
+            download_stat += "+" + str(cur_snatched)
+            download_stat_tip += "&#013;" + _("Snatched") + ": " + str(cur_snatched)
+
+    download_stat += " / " + str(cur_total)
+    download_stat_tip += "&#013;" + _("Total") + ": " + str(cur_total)
+    if cur_total:
+        progressbar_percent = cur_downloaded * 100 / float(cur_total)
+    else:
+        progressbar_percent = 100.0
+        download_stat_tip = _("Unaired")
+
+    next_empty, next_iso, next_text = _home_air(next_ordinal, show)
+    prev_empty, prev_iso, prev_text = _home_air(prev_ordinal, show)
+    display_status = show.status
+    if display_status:
+        if _CONTINUING_STATUS.search(show.status):
+            display_status = "Continuing"
+        elif _ENDED_STATUS.search(show.status):
+            display_status = "Ended"
+
+    return {
+        "next_empty": next_empty,
+        "next_iso": next_iso,
+        "next_text": next_text,
+        "prev_empty": prev_empty,
+        "prev_iso": prev_iso,
+        "prev_text": prev_text,
+        "download_stat": download_stat,
+        "download_stat_tip": download_stat_tip,
+        "progressbar_percent": progressbar_percent,
+        "cur_total": cur_total,
+        "show_size": show.show_size or 0,
+        "display_status": display_status,
+    }
+
+
+def _home_rows(shows, anime, show_stat):
+    rows = {}
+    for show in (*shows, *anime):
+        entry = show_stat.get(show.indexerid) if show_stat else None
+        rows[show.indexerid] = home_show_row(show, entry)
+    return rows
+
+
+def display_show_scene_flags(show):
+    """Scene columns are constant for the show. The episode loop used to recompute them on every row."""
+    not_date_or_sport = not show.air_by_date and not show.is_sports
+    scene = bool(not_date_or_sport and not show.is_anime and show.is_scene)
+    scene_anime = bool(not_date_or_sport and show.is_anime and show.is_scene)
+    return scene, scene_anime
+
+
+def _copy_sql_row(row):
+    # sqlite3.Row supports dict() even though iterating the row yields values.
+    return dict(row)
+
+
+def _episode_air(row, show):
+    """Same air-date cases the displayShow cell used: a time, Never, or Unknown."""
+    try:
+        if int(row["airdate"]) > 1:
+            air_date = datetime.datetime.fromordinal(row["airdate"])
+            # Naive UTC epoch, the same instant utcfromtimestamp(0) produced in the template.
+            if air_date > datetime.datetime(1970, 1, 1) and show.network:
+                parsed = network_timezones.parse_date_time(row["airdate"], show.airs, show.network)
+                air_date = scdatetime.scdatetime.convert_to_setting(parsed)
+            return "time", air_date.isoformat("T"), scdatetime.scdatetime.scfdatetime(air_date)
+        return "never", "", ""
+    except Exception:
+        return "unknown", "", ""
+
+
+def _relative_episode_location(location, show_location):
+    if location and show_location and location.lower().startswith(show_location.lower()):
+        return location[len(show_location) + 1 :]
+    return location
+
+
+def _episode_download_url(location):
+    filename = location
+    for root_dir in settings.ROOT_DIRS.split("|")[1:]:
+        if filename.startswith(root_dir):
+            filename = filename.replace(root_dir, "").lstrip("/\\")
+    return urllib.parse.urljoin(settings.DOWNLOAD_URL, urllib.parse.quote(filename))
+
+
+def display_show_episodes(
+    show,
+    sql_results,
+    ep_cats,
+    scene_numbering,
+    xem_numbering,
+    scene_absolute_numbering,
+    xem_absolute_numbering,
+):
+    """Episodes displayShow renders. Skips the rows the template used to continue past.
+
+    The returned dicts keep the SQL columns and add the values that exec_py used to compute.
+    The input rows are not mutated. Season tables close from ``curSeason``, not from the first database row.
+    """
+    rows = []
+    show_specials = bool(settings.DISPLAY_SHOW_SPECIALS)
+    show_location = show.get_location
+    for current in sql_results:
+        ep_str = str(current["season"]) + "x" + str(current["episode"])
+        if ep_str not in ep_cats:
+            continue
+        if not show_specials and int(current["season"]) == 0:
+            continue
+        row = _copy_sql_row(current)
+        default_season, default_episode, default_absolute_number = 0, 0, 0
+        numbering_key = (row["season"], row["episode"])
+        if numbering_key in xem_numbering:
+            default_season, default_episode = xem_numbering[numbering_key]
+        if row["absolute_number"] in xem_absolute_numbering:
+            default_absolute_number = xem_absolute_numbering[row["absolute_number"]]
+        if row["absolute_number"] in scene_absolute_numbering:
+            sc_absolute = scene_absolute_numbering[row["absolute_number"]]
+            default_absolute_numbering = False
+        else:
+            sc_absolute = default_absolute_number
+            default_absolute_numbering = True
+        if numbering_key in scene_numbering:
+            season_number, episode_number = scene_numbering[numbering_key]
+            default_episode_numbering = False
+        else:
+            season_number, episode_number = default_season, default_episode
+            default_episode_numbering = True
+        episode_location = _relative_episode_location(row["location"], show_location)
+        episode_text = str(row["episode"])
+        if episode_location:
+            # Markup on the left escapes the path and number, same as the old template rewrite.
+            episode_text = Markup('<span title="') + episode_location + Markup('" class="addQTip">') + episode_text + Markup("</span>")
+        air_kind, air_iso, air_text = _episode_air(row, show)
+        cur_status, cur_quality = Quality.splitCompositeStatus(int(row["status"]))
+        download_url = ""
+        if settings.DOWNLOAD_URL and row["location"]:
+            download_url = _episode_download_url(row["location"])
+        row.update(
+            {
+                "ep_str": ep_str,
+                "default_season": default_season,
+                "default_episode": default_episode,
+                "default_absolute_number": default_absolute_number,
+                "season_number": season_number,
+                "episode_number": episode_number,
+                "default_episode_numbering": default_episode_numbering,
+                "sc_absolute": sc_absolute,
+                "default_absolute_numbering": default_absolute_numbering,
+                "episode_location": episode_location,
+                "episode_text": episode_text,
+                "air_kind": air_kind,
+                "air_iso": air_iso,
+                "air_text": air_text,
+                "cur_status": cur_status,
+                "cur_quality": cur_quality,
+                "download_url": download_url,
+            }
+        )
+        rows.append(row)
+    return rows
+
+
+EPISODE_PAGE_SIZE = 100
+
+
+def clamp_episode_limit(limit) -> int:
+    """One displayShow batch is at most ``EPISODE_PAGE_SIZE`` episodes."""
+    value = try_int(limit, EPISODE_PAGE_SIZE)
+    if value < 1 or value > EPISODE_PAGE_SIZE:
+        return EPISODE_PAGE_SIZE
+    return value
+
+
+def collect_display_show_rows(show_obj, sql_results):
+    """Rows displayShow can render, plus the header counts for the whole show.
+
+    ``get_overview`` is the same filter ``display_show_episodes`` uses. The counts stay
+    on the full show so the summary does not change while later batches are still loading.
+    """
+    ep_counts = {
+        Overview.SKIPPED: 0,
+        Overview.WANTED: 0,
+        Overview.QUAL: 0,
+        Overview.GOOD: 0,
+        Overview.UNAIRED: 0,
+        Overview.SNATCHED: 0,
+        Overview.SNATCHED_PROPER: 0,
+        Overview.SNATCHED_BEST: 0,
+    }
+    episode_categories = {}
+    displayable = []
+    for current_result in sql_results:
+        current_episode_category = show_obj.get_overview(current_result["status"])
+        if not current_episode_category:
+            continue
+        episode_categories[str(current_result["season"]) + "x" + str(current_result["episode"])] = current_episode_category
+        ep_counts[current_episode_category] += 1
+        displayable.append(current_result)
+    return displayable, episode_categories, ep_counts
+
+
+def _batch_cursor(season_text, episode_text):
+    """``(season, episode)`` of the last row the client rendered, or None when either part is missing."""
+    if season_text is None or episode_text is None:
+        return None
+    season_text = str(season_text).strip()
+    episode_text = str(episode_text).strip()
+    if not season_text or not episode_text:
+        return None
+    try:
+        return int(season_text), int(episode_text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _row_after_episode_cursor(rows, season, episode):
+    """Index of the first row after ``season`` x ``episode`` in newest-first order.
+
+    An exact match resumes on the following row. If that episode was removed, the next
+    older row is the resume point. Episodes inserted above the cursor stay off this page.
+    """
+    target = (int(season), int(episode))
+    for index, row in enumerate(rows):
+        key = (int(row["season"]), int(row["episode"]))
+        if key == target:
+            return index + 1
+        if key < target:
+            return index
+    return len(rows)
+
+
+def episode_batch_has_more(rows, offset, limit, *, after=None) -> bool:
+    """True when another batch starts after this page.
+
+    The number of rows already sent is not an index into ``rows``. Deleting episodes
+    ahead of the cursor can drop the list length to that count while older episodes remain.
+    """
+    start = _row_after_episode_cursor(rows, after[0], after[1]) if after is not None else max(0, try_int(offset))
+    return start + clamp_episode_limit(limit) < len(rows)
+
+
+def split_display_episode_batch(rows, offset, limit, *, continue_season=None, after=None):
+    """Split one page into rows that extend the open season and rows that open a new one.
+
+    ``rows`` are already ordered newest first. Offset ``0`` has no open season, so every row
+    starts a season block. A later page keeps appending while the season matches the row
+    before the window. ``continue_season`` is the season the client still has open, and
+    ``after`` is the last ``(season, episode)`` it rendered. The window then starts after
+    that episode, so a fresh query cannot append the wrong season onto the last table.
+    """
+    offset = max(0, try_int(offset))
+    limit = clamp_episode_limit(limit)
+    start = _row_after_episode_cursor(rows, after[0], after[1]) if after is not None else offset
+    window = list(rows[start : start + limit])
+    if not window:
+        return [], [], 0
+    if continue_season is None:
+        if start == 0:
+            return [], window, len(window)
+        season = int(rows[start - 1]["season"])
+    else:
+        season = int(continue_season)
+    continued = []
+    fresh = []
+    for row in window:
+        if not fresh and int(row["season"]) == season:
+            continued.append(row)
+        else:
+            fresh.append(row)
+    return continued, fresh, len(window)
+
+
+def format_display_show_page(show_obj, rows, episode_categories):
+    """Run ``display_show_episodes`` for one slice, with the show's scene and XEM maps."""
+    scene, scene_anime = display_show_scene_flags(show_obj)
+    indexerid = int(show_obj.indexerid)
+    indexer = int(show_obj.indexer)
+    scene_numbering = get_scene_numbering_for_show(indexerid, indexer)
+    xem_numbering = get_xem_numbering_for_show(indexerid, indexer)
+    scene_absolute_numbering = get_scene_absolute_numbering_for_show(indexerid, indexer)
+    xem_absolute_numbering = get_xem_absolute_numbering_for_show(indexerid, indexer)
+    episode_rows = display_show_episodes(
+        show_obj,
+        rows,
+        episode_categories,
+        scene_numbering,
+        xem_numbering,
+        scene_absolute_numbering,
+        xem_absolute_numbering,
+    )
+    return {
+        "episode_rows": episode_rows,
+        "scene": scene,
+        "scene_anime": scene_anime,
+        "scene_numbering": scene_numbering,
+        "xem_numbering": xem_numbering,
+        "scene_absolute_numbering": scene_absolute_numbering,
+        "xem_absolute_numbering": xem_absolute_numbering,
+    }
+
+
+def _partition_formatted_episodes(formatted, continued_source):
+    continued_keys = {(int(row["season"]), int(row["episode"])) for row in continued_source}
+    continued = []
+    fresh = []
+    for row in formatted:
+        key = (int(row["season"]), int(row["episode"]))
+        if key in continued_keys:
+            continued.append(row)
+        else:
+            fresh.append(row)
+    return continued, fresh
+
+
+def display_show_episode_query(show_obj):
+    """Episodes for one show, newest first. Specials follow ``DISPLAY_SHOW_SPECIALS``."""
+    min_season = (1, 0)[settings.DISPLAY_SHOW_SPECIALS]
+    main_db_con = db.DBConnection()
+    return main_db_con.select(
+        "SELECT * FROM tv_episodes WHERE showid = ? AND season >= ? ORDER BY season DESC, episode DESC",
+        [show_obj.indexerid, min_season],
+    )
+
+
+def show_image_urls(static_url, show, bust: bool) -> dict:
+    """Poster, banner, and fanart URLs for displayShow.
+
+    A normal view uses the ``?v=`` digest, so a replaced file is a new URL.
+    After editShow, ``t`` is joined onto that URL for this response only. The page
+    itself is ``no-store``, so the saved show fields are read again as well.
+    """
+    stamp = int(time.time())
+    urls = {}
+    for key, which in (("fanart_url", "fanart"), ("poster_url", "poster_thumb"), ("banner_url", "banner")):
+        url = static_url(show.show_image_url(which))
+        if bust:
+            joiner = "&" if "?" in url else "?"
+            url = f"{url}{joiner}t={stamp}"
+        urls[key] = url
+    return urls
 
 
 @Route("/home(/?.*)", name="home")
@@ -89,7 +540,7 @@ class Home(WebRoot):
         self.from_edit = None
 
     def _genericMessage(self, subject=None, message=None):
-        t = PageTemplate(rh=self, filename="genericMessage.mako")
+        t = PageTemplate(rh=self, filename="genericMessage.html")
         return t.render(message=message, subject=subject, topmenu="home", title="")
 
     @staticmethod
@@ -114,19 +565,27 @@ class Home(WebRoot):
 
         return episode_object, ""
 
-    def index(self):
-        t = PageTemplate(rh=self, filename="home.mako")
-        selected_root = self.get_body_argument("root", "")
+    @staticmethod
+    def _root_dir_from_selection(selected_root):
+        """Resolve a posted root-dir index to a path prefix.
 
-        if selected_root and settings.ROOT_DIRS:
-            backend_dirs = settings.ROOT_DIRS.split("|")[1:]
-            try:
-                assert selected_root != "-1"
-                selected_root_dir = backend_dirs[int(selected_root)]
-            except (IndexError, ValueError, TypeError, AssertionError):
-                selected_root_dir = ""
-        else:
-            selected_root_dir = ""
+        The All option posts ``-1``. Using that as a list index wraps to the last directory.
+        """
+        if not selected_root or not settings.ROOT_DIRS:
+            return ""
+        backend_dirs = settings.ROOT_DIRS.split("|")[1:]
+        try:
+            root_index = int(selected_root)
+            if root_index < 0:
+                return ""
+            return backend_dirs[root_index]
+        except (IndexError, ValueError, TypeError):
+            return ""
+
+    def index(self):
+        t = PageTemplate(rh=self, filename="home.html")
+        selected_root = self.get_body_argument("root", "")
+        selected_root_dir = self._root_dir_from_selection(selected_root)
 
         shows = []
         anime = []
@@ -144,6 +603,7 @@ class Home(WebRoot):
             topmenu="home",
             sorted_show_lists=[["Shows", shows], ["Anime", anime]],
             show_stat=stats[0],
+            home_rows=_home_rows(shows, anime, stats[0]),
             max_download_count=stats[1],
             controller="home",
             action="index",
@@ -151,7 +611,7 @@ class Home(WebRoot):
         )
 
     def filter(self):
-        t = PageTemplate(rh=self, filename="home.mako")
+        t = PageTemplate(rh=self, filename="home.html")
 
         selected_root = self.get_body_argument("root", "")
         page = try_int(self.get_argument("p", default="0"))
@@ -161,15 +621,7 @@ class Home(WebRoot):
         if kind not in ("all", "series", "anime"):
             kind = "all"
 
-        if selected_root and settings.ROOT_DIRS:
-            backend_dirs = settings.ROOT_DIRS.split("|")[1:]
-            try:
-                assert selected_root != "-1"
-                selected_root_dir = backend_dirs[int(selected_root)]
-            except (IndexError, ValueError, TypeError, AssertionError):
-                selected_root_dir = ""
-        else:
-            selected_root_dir = ""
+        selected_root_dir = self._root_dir_from_selection(selected_root)
 
         shows_to_show = []
         skipped = 0
@@ -222,6 +674,7 @@ class Home(WebRoot):
             topmenu="home",
             sorted_show_lists=[["Shows", shows], ["Anime", anime]],
             show_stat=stats[0],
+            home_rows=_home_rows(shows, anime, stats[0]),
             max_download_count=stats[1],
             controller="home",
             action="index",
@@ -230,52 +683,22 @@ class Home(WebRoot):
 
     @staticmethod
     def show_statistics():
-        """Loads show and episode statistics from db"""
-        main_db_con = db.DBConnection()
-        today = str(sc_today().toordinal())
+        """Episode counts and next/previous airdates for the home list.
 
-        status_quality = "(" + ",".join([str(x) for x in Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST]) + ")"
-        status_download = "(" + ",".join([str(x) for x in Quality.DOWNLOADED + Quality.ARCHIVED]) + ")"
-
-        sql_statement = "SELECT showid,"
-
-        # noinspection PyPep8
-        sql_statement += (
-            " (SELECT COUNT(*) FROM tv_episodes WHERE showid=tv_eps.showid AND season > 0 AND episode > 0 AND airdate > 1 AND status IN "
-            + status_quality
-            + ") AS ep_snatched,"
-        )
-        # noinspection PyPep8
-        sql_statement += (
-            " (SELECT COUNT(*) FROM tv_episodes WHERE showid=tv_eps.showid AND season > 0 AND episode > 0 AND airdate > 1 AND status IN "
-            + status_download
-            + ") AS ep_downloaded,"
-        )
-        sql_statement += " (SELECT COUNT(*) FROM tv_episodes WHERE showid=tv_eps.showid AND season > 0 AND episode > 0 AND airdate > 1"
-        sql_statement += " AND ((airdate <= " + today + " AND status IN (" + ",".join([str(SKIPPED), str(WANTED), str(FAILED)]) + "))"
-        sql_statement += " OR (status IN " + status_quality + ") OR (status IN " + status_download + "))) AS ep_total,"
-
-        sql_statement += " (SELECT airdate FROM tv_episodes WHERE showid=tv_eps.showid AND airdate >= " + today
-        sql_statement += (" AND season > 0", "")[settings.DISPLAY_SHOW_SPECIALS] + " AND status IN (" + ",".join([str(UNAIRED), str(WANTED)]) + ")"
-        sql_statement += " ORDER BY airdate ASC LIMIT 1) AS ep_airs_next,"
-
-        sql_statement += " (SELECT airdate FROM tv_episodes WHERE showid=tv_eps.showid AND airdate > 1"
-        sql_statement += (" AND season > 0", "")[settings.DISPLAY_SHOW_SPECIALS] + f" AND status <> {UNAIRED}"
-        sql_statement += " ORDER BY airdate DESC LIMIT 1) AS ep_airs_prev"
-        sql_statement += " FROM tv_episodes tv_eps GROUP BY showid"
-
-        sql_result = main_db_con.select(sql_statement)
-
-        show_stat = {}
-        max_download_count = 1000
-        for cur_result in sql_result:
-            show_stat[cur_result["showid"]] = cur_result
-            if cur_result["ep_total"] > max_download_count:
-                max_download_count = cur_result["ep_total"]
-
-        max_download_count *= 100
-
-        return show_stat, max_download_count
+        One grouped scan of ``tv_episodes``. The result is reused for 60 seconds.
+        The cache key includes today's ordinal and whether specials are shown, so a
+        status change appears on the next refresh after that minute.
+        """
+        today = sc_today().toordinal()
+        display_specials = bool(settings.DISPLAY_SHOW_SPECIALS)
+        now = time.monotonic()
+        with _show_statistics_lock:
+            stored_at, cached_today, cached_specials, cached_result = _show_statistics_cache
+            if stored_at is not None and now - stored_at < _SHOW_STATISTICS_TTL_SECONDS and cached_today == today and cached_specials == display_specials:
+                return cached_result
+            result = _query_show_statistics(today, display_specials)
+            _show_statistics_cache[:] = (time.monotonic(), today, display_specials, result)
+            return result
 
     def is_alive(self):
         callback = self.get_query_argument("callback")
@@ -582,7 +1005,7 @@ class Home(WebRoot):
         result = notifiers.nmj_notifier.notify_settings(unquote_plus(host))
         if result:
             return '{{"message": _("Got settings from {host}"), "database": "{database}", "mount": "{mount}"}}'.format(
-                **{"host": host, "database": settings.NMJ_DATABASE, "mount": settings.NMJ_MOUNT}
+                host=host, database=settings.NMJ_DATABASE, mount=settings.NMJ_MOUNT
             )
 
         # noinspection PyPep8
@@ -602,11 +1025,11 @@ class Home(WebRoot):
         instance = self.get_body_argument("instance")
         result = notifiers.nmjv2_notifier.notify_settings(unquote_plus(host), dbloc, instance)
         if result:
-            return '{{"message": _("NMJ Database found at: {host}"), "database": "{database}"}}'.format(**{"host": host, "database": settings.NMJv2_DATABASE})
+            return '{{"message": _("NMJ Database found at: {host}"), "database": "{database}"}}'.format(host=host, database=settings.NMJv2_DATABASE)
 
         # noinspection PyPep8
         return '{{"message": _("Unable to find NMJ Database at location: {dbloc}. Is the right location selected and PCH running?"), "database": ""}}'.format(
-            **{"dbloc": dbloc}
+            dbloc=dbloc
         )
 
     def getTraktToken(self):
@@ -799,7 +1222,7 @@ class Home(WebRoot):
             for subject in backend_dirs:
                 root_dir[subject] = helpers.disk_usage_hr(subject)
 
-        t = PageTemplate(rh=self, filename="status.mako")
+        t = PageTemplate(rh=self, filename="status.html")
         return t.render(
             title=_("Status"),
             header=_("Status"),
@@ -825,7 +1248,7 @@ class Home(WebRoot):
         if not Restart.restart(pid):
             return self.redirect("/" + settings.DEFAULT_PAGE + "/")
 
-        t = PageTemplate(rh=self, filename="restart.mako")
+        t = PageTemplate(rh=self, filename="restart.html")
 
         return t.render(
             title=_("Home"),
@@ -855,7 +1278,7 @@ class Home(WebRoot):
                 # do a hard restart
                 settings.events.put(settings.events.SystemEvent.RESTART)
 
-                t = PageTemplate(rh=self, filename="restart.mako")
+                t = PageTemplate(rh=self, filename="restart.html")
                 return t.render(
                     title=_("Home"),
                     header=_("Restarting SickChill"),
@@ -910,13 +1333,9 @@ class Home(WebRoot):
             "SELECT DISTINCT season FROM tv_episodes WHERE showid = ? AND season IS NOT NULL ORDER BY season DESC", [show_obj.indexerid]
         )
 
-        min_season = (1, 0)[settings.DISPLAY_SHOW_SPECIALS]
+        sql_results = display_show_episode_query(show_obj)
 
-        sql_results = main_db_con.select(
-            "SELECT * FROM tv_episodes WHERE showid = ? AND season >= ? ORDER BY season DESC, episode DESC", [show_obj.indexerid, min_season]
-        )
-
-        t = PageTemplate(rh=self, filename="displayShow.mako")
+        t = PageTemplate(rh=self, filename="displayShow.html")
         submenu = [{"title": _("Edit"), "path": f"home/editShow?show={show_obj.indexerid}", "icon": "fa fa-pencil"}]
 
         try:
@@ -969,9 +1388,9 @@ class Home(WebRoot):
                     "icon": "fa fa-trash",
                 }
             )
-            submenu.append({"title": _("Re-scan files"), "path": f"home/refreshShow?show={show_obj.indexerid}&amp;force=1", "icon": "fa fa-refresh"})
+            submenu.append({"title": _("Re-scan files"), "path": f"home/refreshShow?show={show_obj.indexerid}&force=1", "icon": "fa fa-refresh"})
             # noinspection PyPep8
-            submenu.append({"title": _("Force Full Update"), "path": f"home/updateShow?show={show_obj.indexerid}&amp;force=1", "icon": "fa fa-exchange"})
+            submenu.append({"title": _("Force Full Update"), "path": f"home/updateShow?show={show_obj.indexerid}&force=1", "icon": "fa fa-exchange"})
             # noinspection PyPep8
             submenu.append(
                 {
@@ -1035,23 +1454,12 @@ class Home(WebRoot):
                 # noinspection PyPep8
                 submenu.append({"title": _("Download Subtitles"), "path": f"home/subtitleShow?show={show_obj.indexerid}", "icon": "fa fa-language"})
 
-        ep_counts = {
-            Overview.SKIPPED: 0,
-            Overview.WANTED: 0,
-            Overview.QUAL: 0,
-            Overview.GOOD: 0,
-            Overview.UNAIRED: 0,
-            Overview.SNATCHED: 0,
-            Overview.SNATCHED_PROPER: 0,
-            Overview.SNATCHED_BEST: 0,
-        }
-        episode_categories = {}
-
-        for current_result in sql_results:
-            current_episode_category = show_obj.get_overview(current_result["status"])
-            if current_episode_category:
-                episode_categories[str(current_result["season"]) + "x" + str(current_result["episode"])] = current_episode_category
-                ep_counts[current_episode_category] += 1
+        displayable, episode_categories, ep_counts = collect_display_show_rows(show_obj, sql_results)
+        total_episodes = len(displayable)
+        has_more_episodes = total_episodes > EPISODE_PAGE_SIZE
+        page_rows = displayable[:EPISODE_PAGE_SIZE] if has_more_episodes else displayable
+        loaded_count = len(page_rows)
+        initial_limit = EPISODE_PAGE_SIZE
 
         shows = []
         anime = []
@@ -1065,10 +1473,9 @@ class Home(WebRoot):
         if show_obj.is_anime:
             bwl = show_obj.release_groups
 
-        show_obj.exceptions = sickchill.oldbeard.scene_exceptions.get_scene_exceptions(show_obj.indexerid)
+        show_obj.exceptions = sickchill.show.scene_exceptions.get_scene_exceptions(show_obj.indexerid)
 
         indexerid = int(show_obj.indexerid)
-        indexer = int(show_obj.indexer)
 
         # Delete any previous occurrences
         for index, recentShow in enumerate(settings.SHOWS_RECENT):
@@ -1086,6 +1493,17 @@ class Home(WebRoot):
                 "name": show_obj.name,
             },
         )
+
+        formatted = format_display_show_page(show_obj, page_rows, episode_categories)
+        scene = formatted["scene"]
+        scene_anime = formatted["scene_anime"]
+        scene_numbering = formatted["scene_numbering"]
+        xem_numbering = formatted["xem_numbering"]
+        scene_absolute_numbering = formatted["scene_absolute_numbering"]
+        xem_absolute_numbering = formatted["xem_absolute_numbering"]
+        episode_rows = formatted["episode_rows"]
+        # The from_edit response is no-store, so saved fields reload. t= fetches a replaced image.
+        image_urls = show_image_urls(self.static_url, show_obj, from_edit)
 
         # Season order label: same series-specific TVDB names as editShow (Aired Order, platform titles, …)
         seasons_order_slug = getattr(show_obj, "resolved_seasons_order", None) or getattr(show_obj, "seasons_order", None)
@@ -1106,22 +1524,83 @@ class Home(WebRoot):
             show_message=show_message,
             show=show_obj,
             sql_results=sql_results,
+            episode_rows=episode_rows,
+            scene=scene,
+            scene_anime=scene_anime,
+            fanart_url=image_urls["fanart_url"],
+            poster_url=image_urls["poster_url"],
+            banner_url=image_urls["banner_url"],
             seasonResults=season_results,
             sorted_show_lists=[["Shows", shows], ["Anime", anime]],
             bwl=bwl,
             ep_counts=ep_counts,
             epCats=episode_categories,
             all_scene_exceptions=show_obj.exceptions,
-            scene_numbering=get_scene_numbering_for_show(indexerid, indexer),
-            xem_numbering=get_xem_numbering_for_show(indexerid, indexer),
-            scene_absolute_numbering=get_scene_absolute_numbering_for_show(indexerid, indexer),
-            xem_absolute_numbering=get_xem_absolute_numbering_for_show(indexerid, indexer),
+            scene_numbering=scene_numbering,
+            xem_numbering=xem_numbering,
+            scene_absolute_numbering=scene_absolute_numbering,
+            xem_absolute_numbering=xem_absolute_numbering,
             seasons_order_slug=seasons_order_slug,
             seasons_order_label=seasons_order_label,
             title=show_obj.name,
             controller="home",
             action="displayShow",
             from_edit=from_edit,
+            has_more_episodes=has_more_episodes,
+            total_episodes=total_episodes,
+            initial_limit=initial_limit,
+            loaded_count=loaded_count,
+            episode_append=False,
+        )
+
+    def displayShowEpisodes(self):
+        """HTML for the next displayShow batch. The first page is rendered by ``displayShow``."""
+        show = self.get_query_argument("show")
+        offset = try_int(self.get_query_argument("offset", default="0"))
+        limit = clamp_episode_limit(self.get_query_argument("limit", default=str(EPISODE_PAGE_SIZE)))
+        from_edit = self.get_query_argument("from_edit", default="0") == "1"
+        if from_edit:
+            self.set_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+            self.set_header("Pragma", "no-cache")
+            self.set_header("Expires", "0")
+
+        try:
+            show_obj = Show.find(settings.show_list, int(show))
+        except (ValueError, TypeError):
+            show_obj = None
+        if not show_obj:
+            self.set_status(404)
+            return ""
+
+        sql_results = display_show_episode_query(show_obj)
+        displayable, categories, _counts = collect_display_show_rows(show_obj, sql_results)
+        cursor = _batch_cursor(self.get_query_argument("last_season", default=""), self.get_query_argument("last_episode", default=""))
+        continued_source, fresh_source, consumed = split_display_episode_batch(
+            displayable,
+            offset,
+            limit,
+            continue_season=None if cursor is None else cursor[0],
+            after=cursor,
+        )
+        formatted = format_display_show_page(show_obj, continued_source + fresh_source, categories)
+        continued, fresh = _partition_formatted_episodes(formatted["episode_rows"], continued_source)
+        next_offset = max(0, try_int(offset)) + consumed
+        has_more = episode_batch_has_more(displayable, offset, limit, after=cursor)
+        t = PageTemplate(rh=self, filename="inc_display_show_episode_batch.html")
+        return t.render(
+            show=show_obj,
+            continue_rows=continued,
+            season_rows=fresh,
+            episode_rows=fresh,
+            episode_append=True,
+            sql_results=sql_results,
+            scene=formatted["scene"],
+            scene_anime=formatted["scene_anime"],
+            epCats=categories,
+            batch_count=consumed,
+            batch_has_more=int(has_more),
+            batch_next_offset=next_offset,
+            total_episodes=len(displayable),
         )
 
     def plotDetails(self):
@@ -1136,7 +1615,7 @@ class Home(WebRoot):
 
     def sceneExceptions(self):
         show = try_int(self.get_query_argument("show"))
-        exeptions_list = sickchill.oldbeard.scene_exceptions.get_all_scene_exceptions(show)
+        exeptions_list = sickchill.show.scene_exceptions.get_all_scene_exceptions(show)
         if not exeptions_list:
             return _("No scene exceptions")
 
@@ -1229,7 +1708,7 @@ class Home(WebRoot):
 
             return self._genericMessage(_("Error"), error_string)
 
-        show_obj.exceptions = sickchill.oldbeard.scene_exceptions.get_all_scene_exceptions(show_obj.indexerid)
+        show_obj.exceptions = sickchill.show.scene_exceptions.get_all_scene_exceptions(show_obj.indexerid)
 
         main_db_con = db.DBConnection()
         seasonResults = main_db_con.select(
@@ -1237,7 +1716,7 @@ class Home(WebRoot):
         )
 
         if not (location or any_qualities or best_qualities or season_folders):
-            t = PageTemplate(rh=self, filename="editShow.mako")
+            t = PageTemplate(rh=self, filename="editShow.html")
             groups = []
             whitelist = []
             blacklist = []
@@ -1341,7 +1820,6 @@ class Home(WebRoot):
         exceptions = {}
 
         if exceptions_list:
-            # noinspection PyUnresolvedReferences
             for season in exceptions_list.split(","):
                 season, shows = season.split(":")
 
@@ -1570,7 +2048,7 @@ class Home(WebRoot):
 
         logger.debug("Updating show exceptions")
         try:
-            sickchill.oldbeard.scene_exceptions.update_custom_scene_exceptions(show_obj.indexerid, exceptions)
+            sickchill.show.scene_exceptions.update_custom_scene_exceptions(show_obj.indexerid, exceptions)
         except CantUpdateShowException:
             logger.debug("Error updating scene exceptions", exc_info=True)
             errors.append(_("Unable to force an update on scene exceptions of the show."))
@@ -1670,7 +2148,7 @@ class Home(WebRoot):
             return self._genericMessage(_("Error"), _("Unable to find the specified show"))
 
         try:
-            from sickchill.oldbeard.show_queue import ShowQueueActions
+            from sickchill.show.show_queue import ShowQueueActions
 
             item = settings.showQueueScheduler.action.download_tba_names(show_obj)
             if item and item.action_id in (ShowQueueActions.UPDATE, ShowQueueActions.FORCEUPDATE):
@@ -1771,9 +2249,7 @@ class Home(WebRoot):
 
     def setStatus(self, direct=False):
         if direct:
-            # noinspection PyUnresolvedReferences
             show = self.to_change_show
-            # noinspection PyUnresolvedReferences
             eps = self.to_change_eps
             status = self.get_body_argument("newStatus")
         else:
@@ -1809,7 +2285,7 @@ class Home(WebRoot):
 
                 logger.debug(f"Attempting to set status of {show} episode {cur_ep} to {status}")
 
-                # if mako changes from epStr to episode_object.episode_number see line 1600
+                # Episode ids are "season x episode". See the setStatus caller for the same split.
                 ep_info = cur_ep.split("x")
 
                 if not all(ep_info):
@@ -1937,7 +2413,7 @@ class Home(WebRoot):
             return self._genericMessage(_("Error"), _("Can't rename episodes when the show dir is missing."))
 
         show_obj.get_all_episodes(has_location=True)
-        t = PageTemplate(rh=self, filename="testRename.mako")
+        t = PageTemplate(rh=self, filename="testRename.html")
         submenu = [{"title": _("Edit"), "path": f"home/editShow?show={show_obj.indexerid}", "icon": "ui-icon ui-icon-pencil"}]
 
         return t.render(
@@ -2023,7 +2499,7 @@ class Home(WebRoot):
 
         # TODO: If no cache results do a search on indexers and post back to this method.
 
-        t = PageTemplate(rh=self, filename="manual_search_show_releases.mako")
+        t = PageTemplate(rh=self, filename="manual_search_show_releases.html")
         submenu = [{"title": _("Edit"), "path": f"home/editShow?show={show}", "icon": "fa fa-pencil"}]
         return t.render(
             submenu=submenu,
@@ -2044,7 +2520,7 @@ class Home(WebRoot):
         cache_db_con = db.DBConnection("cache.db", row_type="dict")
         result = cache_db_con.select_one("SELECT * FROM results WHERE url = ?", [url])
         if result:
-            provider = sickchill.oldbeard.providers.getProviderClass(result.get("provider"))
+            provider = sickchill.providers.getProviderClass(result.get("provider"))
             if provider.provider_type == GenericProvider.TORRENT:
                 result = result_classes.TorrentSearchResult.make_result(result)
             elif provider.provider_type == GenericProvider.NZB:
@@ -2059,7 +2535,7 @@ class Home(WebRoot):
         if isinstance(result, str):
             sickchill.logger.info(_("Could not snatch manually selected result: {result}").format(result=result))
         elif isinstance(result, result_classes.SearchResult):
-            sickchill.oldbeard.search.snatch_episode(result, SNATCHED_BEST)
+            sickchill.search.search.snatch_episode(result, SNATCHED_BEST)
 
         return self.redirect("/home/displayShow?show=" + show)
 
@@ -2113,7 +2589,7 @@ class Home(WebRoot):
 
                 return ep_loc
 
-            if isinstance(search_thread, sickchill.oldbeard.search_queue.ManualSearchQueueItem):
+            if isinstance(search_thread, sickchill.search.search_queue.ManualSearchQueueItem):
                 # noinspection PyProtectedMember
                 results.append(
                     {
@@ -2131,7 +2607,6 @@ class Home(WebRoot):
                 )
             else:
                 for episode_object in search_thread.segment:
-                    # noinspection PyProtectedMember
                     results.append(
                         {
                             "show": episode_object.show.indexerid,
@@ -2173,12 +2648,11 @@ class Home(WebRoot):
 
         # Finished Searches
         searchstatus = "Finished"
-        for searchThread in sickchill.oldbeard.search_queue.MANUAL_SEARCH_HISTORY:
+        for searchThread in sickchill.search.search_queue.MANUAL_SEARCH_HISTORY:
             if show and str(searchThread.show.indexerid) != show:
                 continue
 
-            if isinstance(searchThread, sickchill.oldbeard.search_queue.ManualSearchQueueItem):
-                # noinspection PyTypeChecker
+            if isinstance(searchThread, sickchill.search.search_queue.ManualSearchQueueItem):
                 if not any(row["episodeindexid"] == searchThread.segment.indexerid for row in episodes):
                     episodes += getEpisodes(searchThread, searchstatus)
             else:
@@ -2244,7 +2718,7 @@ class Home(WebRoot):
             print("error")
             return json.dumps({"result": "failure", "errorMessage": error_msg})
 
-        sickchill.oldbeard.notifiers.kodi_notifier.play_episode(episode_object, host)
+        sickchill.notifiers.kodi_notifier.play_episode(episode_object, host)
         return json.dumps({"result": "success"})
 
     def retrySearchSubtitles(self):

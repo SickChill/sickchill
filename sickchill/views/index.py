@@ -1,143 +1,38 @@
-import base64
 import json
 import os
 import threading
-import time
-import traceback
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time as dt_time, timedelta
+from inspect import Parameter, signature
 from mimetypes import guess_type
-from secrets import compare_digest
-from urllib.parse import urljoin
-
-from mako.exceptions import RichTraceback
-from tornado.concurrent import run_on_executor
-from tornado.iostream import StreamClosedError
-from tornado.web import HTTPError, RequestHandler, authenticated
 
 import sickchill.start
-from sickchill import logger, settings
+from sickchill import db, logger, settings
+from sickchill.helper import config, helpers, ui
+from sickchill.helper.network_timezones import sc_now, sc_timezone, sc_today
 from sickchill.init_helpers import check_installed, locale_dir
-from sickchill.oldbeard import config, db, helpers, ui
-from sickchill.oldbeard.network_timezones import sc_now, sc_timezone, sc_today
+from sickchill.services.ui.auth import request_is_allowed
 from sickchill.show.ComingEpisodes import ComingEpisodes
 from sickchill.views.api.webapi import function_mapper
-from sickchill.views.common import PageTemplate
+from sickchill.views.common import Backtrace, PageTemplate
+from sickchill.views.http import BaseHandler as HTTPBase, HTTPError, authenticated
 from sickchill.views.routes import Route
 
-try:
-    import jwt
-    from jwt.algorithms import RSAAlgorithm
-except (ImportError, Exception):
-    jwt = None
-    RSAAlgorithm = None
 
-
-class BaseHandler(RequestHandler):
-    def data_received(self, chunk):
-        pass
-
-    def initialize(self):
-        super().initialize()
-        self.page_load_start_time = time.time()
-
-    def set_default_headers(self):
-        self.set_header("X-Robots-Tag", "noindex")
-        # self.set_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
-
-    def write_error(self, status_code, **kwargs):
-        # handle 404 http errors
-        if status_code == 404:
-            url = self.request.uri
-            if settings.WEB_ROOT and self.request.uri.startswith(settings.WEB_ROOT):
-                url = url[len(settings.WEB_ROOT) + 1 :]
-
-            if url[:3] != "api":
-                t = PageTemplate(rh=self, filename="404.mako")
-                self.finish(t.render(title="404", header=_("Oops: 404 Not Found")))
-                return
-
-            self.finish(_("Wrong API key used"))
-            return
-
-        if self.settings.get("debug") and "exc_info" in kwargs:
-            exc_info = kwargs["exc_info"]
-            trace_info = "".join(["{0}<br>".format(line) for line in traceback.format_exception(*exc_info)])
-            request_info = "".join(["<strong>{0}</strong>: {1}<br>".format(k, self.request.__dict__[k]) for k in self.request.__dict__])
-            error = exc_info[1]
-
-            self.set_header("Content-Type", "text/html")
-            self.finish(
-                """<html>
-                    <title>{0}</title>
-                    <body>
-                        <h2>Error</h2>
-                        <p>{1}</p>
-                        <h2>Traceback</h2>
-                        <p>{2}</p>
-                        <h2>Request Info</h2>
-                        <p>{3}</p>
-                        <button onclick="window.location='{4}/errorlogs/';">View Log(Errors)</button>
-                    </body>
-                    </html>""".format(error, error, trace_info, request_info, settings.WEB_ROOT)
-            )
-            return
-
-        super().write_error(status_code, **kwargs)
-
-    def redirect(self, url, permanent=False, status=None):
-        """Sends a redirect to the given (optionally relative) URL.
-
-        ----->>>>> NOTE: Removed self.finish <<<<<-----
-
-        If the ``status`` argument is specified, that value is used as the
-        HTTP status code; otherwise either 301 (permanent) or 302
-        (temporary) is chosen based on the ``permanent`` argument.
-        The default is 302 (temporary).
-        """
-        if not url.startswith(settings.WEB_ROOT):
-            url = settings.WEB_ROOT + url
-
-        if self._headers_written:
-            raise Exception("Cannot redirect after headers have been written")
-        if not status:
-            status = 301 if permanent else 302
-        else:
-            assert isinstance(status, int)
-            assert 300 <= status <= 399
-        self.set_status(status)
-        self.set_header("Location", urljoin(self.request.uri, url))
-
+class BaseHandler(HTTPBase):
     def get_current_user(self):
         if isinstance(self, UI):
             return True
 
-        if settings.WEB_USERNAME and settings.WEB_PASSWORD:
-            # Logged into UI?
-            if self.get_signed_cookie("sickchill_user"):
-                return True
-
-            # Authenticate using jwt for CF Access
-            # NOTE: Setting a username and password is STILL required to protect poorly configured tunnels or firewalls
-            if settings.CF_AUTH_DOMAIN and settings.CF_POLICY_AUD and jwt:
-                token = self.request.cookies.get("CF_Authorization") or self.request.headers.get("Cf-Access-Jwt-Assertion")
-                if token:
-                    key_set = helpers.getURL(f"{settings.CF_AUTH_DOMAIN}/cdn-cgi/access/certs", returns="json")
-                    if key_set:
-                        for key in key_set["keys"]:
-                            if jwt.decode(token, key=RSAAlgorithm.from_jwk(key), audience=settings.CF_POLICY_AUD):
-                                return True
-
-            # Basic Auth at a minimum
-            auth_header = self.request.headers.get("Authorization")
-            if auth_header and auth_header.startswith("Basic "):
-                auth_decoded = base64.decodebytes(auth_header[6:].encode()).decode()
-                username, password = auth_decoded.split(":", 2)
-                return bool(compare_digest(username, settings.WEB_USERNAME) and compare_digest(password, settings.WEB_PASSWORD))
-        else:
-            # Local network
-            # strip <scope id> / <zone id> (%value/if_name) from remote_ip IPv6 scoped literal IP Addresses (RFC 4007) until phihag/ipaddress is updated tracking cpython 3.9.
-            return helpers.is_ip_local(self.request.remote_ip.rsplit("%")[0])
+        request = self.request
+        cookies = request.cookies
+        headers = request.headers
+        return request_is_allowed(
+            cookie_value=cookies.get("sickchill_user") if cookies is not None else None,
+            authorization=headers.get("Authorization") if headers is not None else None,
+            remote_ip=getattr(request, "remote_ip", None),
+            cf_cookie=cookies.get("CF_Authorization") if cookies is not None else None,
+            cf_assertion=headers.get("Cf-Access-Jwt-Assertion") if headers is not None else None,
+        )
 
     def get_user_locale(self):
         return settings.GUI_LANG or None
@@ -149,10 +44,6 @@ def webserver_thread_name(handler) -> str:
 
 
 class WebHandler(BaseHandler):
-    def initialize(self):
-        super().initialize()
-        self.executor = ThreadPoolExecutor(thread_name_prefix=webserver_thread_name(self))
-
     def _client_disconnected(self) -> bool:
         """True if the browser already closed the request (navigate away, AJAX abort, etc.)."""
         if getattr(self, "_finished", False):
@@ -187,11 +78,10 @@ class WebHandler(BaseHandler):
             return "<unprintable>"
 
     @authenticated
-    async def get(self, route, *_args, **_kwargs):
+    def get(self, route, *_args, **_kwargs):
         try:
             # route -> method obj
-            route = route.strip("/").replace(".", "_").replace("-", "_") or "index"
-            # logger.debug(f"Route: {route}")
+            route = (route or "").strip("/").replace(".", "_").replace("-", "_") or "index"
             if hasattr(self, route):
                 method = getattr(self, route)
             else:
@@ -201,8 +91,6 @@ class WebHandler(BaseHandler):
                 helpers.add_site_message(", ".join(message), tag=message[0])
                 return self.redirect("/home/")
 
-            from inspect import Parameter, signature
-
             sig = signature(method)
             # Warn only for *args/**kwargs or required params (legacy kwargs injection).
             # Skip optional params used for in-process flags (e.g. editShow(direct_call=False)).
@@ -211,10 +99,9 @@ class WebHandler(BaseHandler):
                 if needs_update:
                     logger.debug(f"{route} has signature {sig} and needs updated to use get_*_argument to properly decode and sanitize argument values")
 
-            results = await self.async_call(method, len(sig.parameters))
+            results = self.async_call(method, len(sig.parameters))
 
             # Client often disconnects during long work (refresh, search abort, leave page).
-            # Disable Tornado's automatic finish so it does not call finish() after we return.
             if self._client_disconnected():
                 self._auto_finish = False
                 if settings.DEVELOPER:
@@ -223,30 +110,22 @@ class WebHandler(BaseHandler):
 
             try:
                 if results is None:
-                    await self.finish()
+                    self.finish()
                 else:
-                    await self.finish(results)
-            except StreamClosedError as e:
-                # Benign: stream closed between the check above and finish()
+                    self.finish(results)
+            except Exception as error:
                 if settings.DEVELOPER:
-                    logger.debug(f"self.finish exception {e}, result {self._summarize_finish_result(results)} (route '{route}', client disconnected)")
+                    logger.debug(f"self.finish exception {error}, result {self._summarize_finish_result(results)} (route '{route}')")
                 else:
-                    logger.debug(f"self.finish exception {e}")
-            except Exception as e:
-                # Keep DEVELOPER detail for authors; summarize payloads so HTML pages are not dumped.
-                if settings.DEVELOPER:
-                    logger.debug(f"self.finish exception {e}, result {self._summarize_finish_result(results)} (route '{route}')")
-                else:
-                    logger.debug(f"self.finish exception {e}")
+                    logger.debug(f"self.finish exception {error}")
         except AttributeError:
             logger.debug(f"Failed doing webui request '{route}'", exc_info=True)
             raise HTTPError(404)
 
-    @run_on_executor
     def async_call(self, function, needs_params):
         threading.current_thread().name = webserver_thread_name(self)
         try:
-            # TODO: Make all routes use get_*_argument so we can take advantage of tornado's argument sanitization, separate post and get, and get rid of this
+            # TODO: Make all routes use get_*_argument so argument handling stays in one place, separate post and get, and get rid of this
             # TODO: Until the new web interface is ready, we should also make each route asynchronous and yield back the result.
             # nonsense loop so we can just yield the method directly
 
@@ -289,10 +168,10 @@ class WebHandler(BaseHandler):
 @Route("(.*)(/?)", name="index")
 class WebRoot(WebHandler):
     def print_traceback(self, error, *args, **kwargs):
-        logger.info(f"A mako error occurred: {error}", stack_info=True, exc_info=True)
+        logger.info(f"A template error occurred: {error}", stack_info=True, exc_info=True)
         logger.debug(f"args: {args}, kwargs: {kwargs}")
-        t = PageTemplate(rh=self, filename="500.mako")
-        kwargs["backtrace"] = RichTraceback(error=error)
+        t = PageTemplate(rh=self, filename="500.html")
+        kwargs["backtrace"] = Backtrace(error)
         return t.render(*args, **kwargs)
 
     def index(self):
@@ -324,7 +203,7 @@ class WebRoot(WebHandler):
         else:
             apikey = _("API Key not generated")
 
-        t = PageTemplate(rh=self, filename="apiBuilder.mako")
+        t = PageTemplate(rh=self, filename="apiBuilder.html")
         return t.render(
             title=_("API Builder"),
             header=_("API Builder"),
@@ -414,7 +293,7 @@ class WebRoot(WebHandler):
         if layout not in ("poster", "banner", "list", "calendar"):
             layout = settings.COMING_EPS_LAYOUT
 
-        t = PageTemplate(rh=self, filename="schedule.mako")
+        t = PageTemplate(rh=self, filename="schedule.html")
         return t.render(
             next_week=next_week1,
             today=today,

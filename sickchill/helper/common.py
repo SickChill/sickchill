@@ -486,11 +486,21 @@ def episode_num(season=None, episode=None, **kwargs):
 
 
 def choose_data_dir(program_dir) -> Path:
+    """Return the data directory that already holds this install's config.
+
+    Candidates are the folder beside the program, ``~/sickchill``, then the XDG
+    config directory. ``config.ini`` is checked before any database, so a stray
+    ``sickchill.db`` in the source tree does not hide ``~/.config/sickchill``.
+    """
     old_data_dir = Path(program_dir).parent
     old_profile_path = Path.home().joinpath("sickchill")
     proper_data_dir = Path(appdirs.user_config_dir(appname="sickchill"))
-    for location in [old_data_dir, old_profile_path, proper_data_dir]:
-        for check in ["sickbeard.db", "sickchill.db", "config.ini"]:
+    locations = [old_data_dir, old_profile_path, proper_data_dir]
+    for location in locations:
+        if os.access(location.joinpath("config.ini"), os.R_OK):
+            return location.resolve()
+    for location in locations:
+        for check in ("sickbeard.db", "sickchill.db"):
             if os.access(location.joinpath(check), os.R_OK):
                 return location.resolve()
     return proper_data_dir.resolve()

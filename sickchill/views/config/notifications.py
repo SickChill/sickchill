@@ -1,13 +1,11 @@
 import os
 
-from tornado.web import addslash
-
 import sickchill.start
 from sickchill import logger, settings
-from sickchill.helper import try_int
-from sickchill.oldbeard import config, filters, ui
+from sickchill.helper import config, filters, try_int, ui
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -15,7 +13,7 @@ from sickchill.views.routes import Route
 class ConfigNotifications(Config):
     @addslash
     def index(self):
-        # Mako still reads settings.*; keep notifier settings synced without touching clients/providers.
+        # Templates read settings.*; keep notifier settings synced without touching clients/providers.
         try:
             from sickchill.plugins.legacy_maps import NOTIFIER_LEGACY_MAPS
             from sickchill.plugins.settings import sync_legacy_maps_to_settings
@@ -24,7 +22,7 @@ class ConfigNotifications(Config):
         except Exception:
             logger.warning("Could not synchronize notifier settings for the notifications page", exc_info=True)
 
-        t = PageTemplate(rh=self, filename="config_notifications.mako")
+        t = PageTemplate(rh=self, filename="config_notifications.html")
 
         return t.render(
             submenu=self.ConfigMenu(),
@@ -235,7 +233,11 @@ class ConfigNotifications(Config):
         settings.PUSHBULLET_NOTIFY_ONDOWNLOAD = config.checkbox_to_value(self.get_body_argument("pushbullet_notify_ondownload", default=None))
         settings.PUSHBULLET_NOTIFY_ONSUBTITLEDOWNLOAD = config.checkbox_to_value(self.get_body_argument("pushbullet_notify_onsubtitledownload", default=None))
         settings.PUSHBULLET_API = self.get_body_argument("pushbullet_api", default=None)
-        settings.PUSHBULLET_DEVICE = self.get_body_argument("pushbullet_device_list", default=None)
+        # The select is omitted until its options load. The hidden field keeps the saved device.
+        device = self.get_body_argument("pushbullet_device_list", default=None)
+        if device is None:
+            device = self.get_body_argument("pushbullet_device", default=None)
+        settings.PUSHBULLET_DEVICE = device
         settings.PUSHBULLET_CHANNEL = self.get_body_argument("pushbullet_channel_list", default="")
 
         settings.USE_GOTIFY = config.checkbox_to_value(self.get_body_argument("use_gotify", default=None))

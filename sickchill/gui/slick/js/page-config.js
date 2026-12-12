@@ -959,15 +959,18 @@ window.SICKCHILL.config = {
                 pushbullet.currentChannel = $('#pushbullet_channel').val();
                 $('#pushbullet_channel_list').html('');
                 if (pushbullet.channels.length > 0) {
+                    let channelMatched = false;
                     for (let i = 0; i < pushbullet.channels.length; i++) {
-                        if (pushbullet.channels[i].active === true) {
-                            $('#pushbullet_channel_list').append('<option value="' + pushbullet.channels[i].tag + '" selected>' + pushbullet.channels[i].name + '</option>');
-                        } else {
-                            $('#pushbullet_channel_list').append('<option value="' + pushbullet.channels[i].tag + '">' + pushbullet.channels[i].name + '</option>');
+                        const channel = pushbullet.channels[i];
+                        const selected = channel.tag === pushbullet.currentChannel;
+                        if (selected) {
+                            channelMatched = true;
                         }
+
+                        $('#pushbullet_channel_list').append('<option value="' + channel.tag + '"' + (selected ? ' selected' : '') + '>' + channel.name + '</option>');
                     }
 
-                    $('#pushbullet_channel_list').prepend('<option value="" ' + (pushbullet.currentChannel ? 'selected' : '') + '>No Channel</option>');
+                    $('#pushbullet_channel_list').prepend('<option value=""' + (channelMatched ? '' : ' selected') + '>No Channel</option>');
                     $('#pushbullet_channel_list').prop('disabled', false);
                 } else {
                     $('#pushbullet_channel_list').prepend('<option value="">No Channels</option>');
@@ -1603,9 +1606,9 @@ window.SICKCHILL.config = {
             } else if (selectedProvider.toLowerCase() === 'nzbget') {
                 $(nzbgetSettings).show();
             } else if (selectedProvider.toLowerCase() === 'download_station') {
-                $('#host_title').text('Synology host:port');
-                $('#username_title').text('Synology Username');
-                $('#password_title').text('Synology Password');
+                $('#nzb_host_title').text('Synology host:port');
+                $('#nzb_username_title').text('Synology Username');
+                $('#nzb_password_title').text('Synology Password');
 
                 $(downloadStationSettings).show();
                 $(testDSM).show();

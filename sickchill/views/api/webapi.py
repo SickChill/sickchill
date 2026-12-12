@@ -10,17 +10,9 @@ import urllib.parse
 from pathlib import Path
 from typing import ClassVar
 
-from tornado.web import RequestHandler
-
 import sickchill
-from sickchill import logger, settings
-from sickchill.helper.common import dateFormat, dateTimeFormat, pretty_file_size, sanitize_filename, timeFormat, try_int
-from sickchill.helper.exceptions import ShowDirectoryNotFoundException
-from sickchill.helper.quality import get_quality_string
-from sickchill.init_helpers import get_current_version
-from sickchill.logging.weblog import WebErrorViewer
-from sickchill.oldbeard import db, helpers, network_timezones, scdatetime, search_queue, ui
-from sickchill.oldbeard.common import (
+from sickchill import db, logger, settings
+from sickchill.common import (
     ARCHIVED,
     DOWNLOADED,
     FAILED,
@@ -35,14 +27,22 @@ from sickchill.oldbeard.common import (
     Quality,
     statusStrings_bare,
 )
-from sickchill.oldbeard.network_timezones import sc_now, sc_timezone
-from sickchill.oldbeard.postProcessor import PROCESS_METHODS
+from sickchill.helper import helpers, network_timezones, scdatetime, ui
+from sickchill.helper.common import dateFormat, dateTimeFormat, pretty_file_size, sanitize_filename, timeFormat, try_int
+from sickchill.helper.exceptions import ShowDirectoryNotFoundException
+from sickchill.helper.network_timezones import sc_now, sc_timezone
+from sickchill.helper.quality import get_quality_string
+from sickchill.init_helpers import get_current_version
+from sickchill.logging.weblog import WebErrorViewer
+from sickchill.process.postProcessor import PROCESS_METHODS
+from sickchill.search import search_queue
 from sickchill.show.ComingEpisodes import ComingEpisodes
 from sickchill.show.History import History
 from sickchill.show.Show import Show
 from sickchill.system.Restart import Restart
 from sickchill.system.Shutdown import Shutdown
 from sickchill.update_manager import UpdateManager
+from sickchill.views.http import BaseHandler
 
 indexer_ids = ["indexerid", "tvdbid"]
 
@@ -65,8 +65,7 @@ result_type_map = {
 # basically everything except RESULT_SUCCESS / success is bad
 
 
-# noinspection PyAbstractClass
-class ApiHandler(RequestHandler):
+class ApiHandler(BaseHandler):
     """api class that returns json results"""
 
     version = 5  # use an int since float-point is unpredictable
@@ -248,13 +247,12 @@ class ApiHandler(RequestHandler):
         return cur_args, cur_kwargs
 
 
-# noinspection PyAbstractClass
 class ApiCall(ApiHandler):
     _help: ClassVar[dict] = {"desc": "This command is not documented. Please report this to the developers."}
 
     # noinspection PyMissingConstructor
     def __init__(self, args, kwargs):
-        # Not a Tornado RequestHandler instance path — do not call RequestHandler.__init__.
+        # Command objects are not HTTP handlers. Do not call BaseHandler.__init__.
         self.rh = None
         self.indexer = 1
         self._missing = []
@@ -270,23 +268,17 @@ class ApiCall(ApiHandler):
             if paramType in self._help:
                 for paramName in paramDict:
                     if paramName not in self._help[paramType]:
-                        # noinspection PyUnresolvedReferences
                         self._help[paramType][paramName] = {}
                     if paramDict[paramName]["allowedValues"]:
-                        # noinspection PyUnresolvedReferences
                         self._help[paramType][paramName]["allowedValues"] = paramDict[paramName]["allowedValues"]
                     else:
-                        # noinspection PyUnresolvedReferences
                         self._help[paramType][paramName]["allowedValues"] = "see desc"
-                    # noinspection PyUnresolvedReferences
                     self._help[paramType][paramName]["defaultValue"] = paramDict[paramName]["defaultValue"]
-                    # noinspection PyUnresolvedReferences
                     self._help[paramType][paramName]["type"] = paramDict[paramName]["type"]
 
             elif paramDict:
                 for paramName in paramDict:
                     self._help[paramType] = {}
-                    # noinspection PyUnresolvedReferences
                     self._help[paramType][paramName] = paramDict[paramName]
             else:
                 self._help[paramType] = {}
@@ -413,7 +405,6 @@ class ApiCall(ApiHandler):
                 raise ApiError(f"param: '{name}' with given value: '{value}' is out of allowed range '{allowed_values}'")
 
 
-# noinspection PyAbstractClass
 class TVDBShorthandWrapper(ApiCall):
     _help: ClassVar[dict] = {"desc": "This is an internal function wrapper. Call the help command directly for more information."}
 
@@ -624,7 +615,6 @@ class ApiError(Exception):
 # -------------------------------------------------------------------------------------#
 
 
-# noinspection PyAbstractClass
 class CMDHelp(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get help about a given command",
@@ -646,7 +636,6 @@ class CMDHelp(ApiCall):
         return out
 
 
-# noinspection PyAbstractClass
 class CMDComingEpisodes(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the coming episodes",
@@ -692,7 +681,6 @@ class CMDComingEpisodes(ApiCall):
         return _responds(RESULT_SUCCESS, data)
 
 
-# noinspection PyAbstractClass
 class CMDEpisode(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get detailed information about an episode",
@@ -761,7 +749,6 @@ class CMDEpisode(ApiCall):
         return _responds(RESULT_SUCCESS, episode)
 
 
-# noinspection PyAbstractClass
 class CMDEpisodeSearch(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Search for an episode. The response might take some time.",
@@ -822,7 +809,7 @@ class AbstractStartScheduler(ApiCall):
 
     def run(self):
         error_str = "Start scheduler failed"
-        if not isinstance(self.scheduler, sickchill.oldbeard.scheduler.Scheduler):
+        if not isinstance(self.scheduler, sickchill.helper.scheduler.Scheduler):
             error_str = "{0}: {1} is not initialized as a static variable".format(error_str, self.scheduler_class_str)
             return _responds(RESULT_FAILURE, msg=error_str)
 
@@ -859,7 +846,7 @@ class CMDFullSubtitleSearch(AbstractStartScheduler):
 
     @property
     def scheduler_class_str(self):
-        return "oldbeard.subtitlesFinderScheduler"
+        return "subtitlesFinderScheduler"
 
 
 class CMDProperSearch(AbstractStartScheduler):
@@ -874,7 +861,7 @@ class CMDProperSearch(AbstractStartScheduler):
 
     @property
     def scheduler_class_str(self):
-        return "oldbeard.properFinderScheduler"
+        return "properFinderScheduler"
 
 
 class CMDDailySearch(AbstractStartScheduler):
@@ -889,10 +876,9 @@ class CMDDailySearch(AbstractStartScheduler):
 
     @property
     def scheduler_class_str(self):
-        return "oldbeard.dailySearchScheduler"
+        return "dailySearchScheduler"
 
 
-# noinspection PyAbstractClass
 class CMDEpisodeSetStatus(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Set the status of an episode or a season (when no episode is provided)",
@@ -1002,7 +988,6 @@ class CMDEpisodeSetStatus(ApiCall):
         return _responds(RESULT_SUCCESS, msg="All status set successfully." + extra_msg)
 
 
-# noinspection PyAbstractClass
 class CMDSubtitleSearch(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Search for an episode subtitles. The response might take some time.",
@@ -1040,7 +1025,7 @@ class CMDSubtitleSearch(ApiCall):
             return _responds(RESULT_FAILURE, msg="Unable to find subtitles")
 
         if new_subtitles:
-            new_languages = [sickchill.oldbeard.subtitles.name_from_code(code) for code in new_subtitles]
+            new_languages = [sickchill.show.subtitles.name_from_code(code) for code in new_subtitles]
             status = "New subtitles downloaded: {0}".format(", ".join(new_languages))
             response = _responds(RESULT_SUCCESS, msg="New subtitles found")
         else:
@@ -1052,7 +1037,6 @@ class CMDSubtitleSearch(ApiCall):
         return response
 
 
-# noinspection PyAbstractClass
 class CMDExceptions(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the scene exceptions for all or a given show",
@@ -1099,7 +1083,6 @@ class HistoryApiCall(ApiCall):
         self.history = History()
 
 
-# noinspection PyAbstractClass
 class CMDHistory(HistoryApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the downloaded and/or snatched history",
@@ -1144,7 +1127,6 @@ class CMDHistory(HistoryApiCall):
         return _responds(RESULT_SUCCESS, results)
 
 
-# noinspection PyAbstractClass
 class CMDHistoryClear(HistoryApiCall):
     _help: ClassVar[dict] = {"desc": "Clear the entire history"}
 
@@ -1155,7 +1137,6 @@ class CMDHistoryClear(HistoryApiCall):
         return _responds(RESULT_SUCCESS, msg="History cleared")
 
 
-# noinspection PyAbstractClass
 class CMDHistoryTrim(HistoryApiCall):
     _help: ClassVar[dict] = {"desc": "Trim history entries older than 30 days"}
 
@@ -1166,7 +1147,6 @@ class CMDHistoryTrim(HistoryApiCall):
         return _responds(RESULT_SUCCESS, msg="Removed history entries older than 30 days")
 
 
-# noinspection PyAbstractClass
 class CMDFailed(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the failed downloads",
@@ -1193,7 +1173,6 @@ class CMDFailed(ApiCall):
         return _responds(RESULT_SUCCESS, sql_results)
 
 
-# noinspection PyAbstractClass
 class CMDBacklog(ApiCall):
     _help: ClassVar[dict] = {"desc": "Get the backlogged episodes"}
 
@@ -1222,7 +1201,6 @@ class CMDBacklog(ApiCall):
         return _responds(RESULT_SUCCESS, shows)
 
 
-# noinspection PyAbstractClass
 class CMDLogs(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the logs",
@@ -1282,7 +1260,6 @@ class CMDLogs(ApiCall):
         return _responds(RESULT_SUCCESS, final_data)
 
 
-# noinspection PyAbstractClass
 class CMDLogsClear(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Clear the logs",
@@ -1301,7 +1278,6 @@ class CMDLogsClear(ApiCall):
         return _responds(RESULT_SUCCESS, msg=message)
 
 
-# noinspection PyAbstractClass
 class CMDPostProcess(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Manually post-process the files in the download folder",
@@ -1383,7 +1359,6 @@ class CMDPostProcess(ApiCall):
         return _responds(RESULT_SUCCESS, data=data, msg="Started post-process for {0}".format(self.release_name or self.path))
 
 
-# noinspection PyAbstractClass
 class CMDSickChill(ApiCall):
     _help: ClassVar[dict] = {"desc": "Get miscellaneous information about SickChill"}
 
@@ -1393,7 +1368,6 @@ class CMDSickChill(ApiCall):
         return _responds(RESULT_SUCCESS, data)
 
 
-# noinspection PyAbstractClass
 class CMDSickChillAddRootDir(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Add a new root (parent) directory to SickChill",
@@ -1435,7 +1409,6 @@ class CMDSickChillAddRootDir(ApiCall):
         return _responds(RESULT_SUCCESS, _get_root_dirs(), msg="Root directories updated")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillCheckVersion(ApiCall):
     _help: ClassVar[dict] = {"desc": "Check if a new version of SickChill is available"}
 
@@ -1457,7 +1430,6 @@ class CMDSickChillCheckVersion(ApiCall):
         return _responds(RESULT_SUCCESS, data)
 
 
-# noinspection PyAbstractClass
 class CMDSickChillBackup(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Make a backup of settings, databases, and cached images",
@@ -1488,7 +1460,6 @@ class CMDSickChillBackup(ApiCall):
         return _responds(RESULT_FAILURE, msg="Backup failed")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillCheckScheduler(ApiCall):
     _help: ClassVar[dict] = {"desc": "Get information about the scheduler"}
 
@@ -1510,7 +1481,6 @@ class CMDSickChillCheckScheduler(ApiCall):
         return _responds(RESULT_SUCCESS, data)
 
 
-# noinspection PyAbstractClass
 class CMDSickChillDeleteRootDir(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Delete a root (parent) directory from SickChill",
@@ -1549,7 +1519,6 @@ class CMDSickChillDeleteRootDir(ApiCall):
         return _responds(RESULT_SUCCESS, _get_root_dirs(), msg="Root directory deleted")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillGetDefaults(ApiCall):
     _help: ClassVar[dict] = {"desc": "Get SickChill's user default configuration value"}
 
@@ -1569,7 +1538,6 @@ class CMDSickChillGetDefaults(ApiCall):
         return _responds(RESULT_SUCCESS, data)
 
 
-# noinspection PyAbstractClass
 class CMDSickChillGetMessages(ApiCall):
     _help: ClassVar[dict] = {"desc": "Get all messages"}
 
@@ -1580,7 +1548,6 @@ class CMDSickChillGetMessages(ApiCall):
         return _responds(RESULT_SUCCESS, messages)
 
 
-# noinspection PyAbstractClass
 class CMDSickChillGetRootDirs(ApiCall):
     _help: ClassVar[dict] = {"desc": "Get all root (parent) directories"}
 
@@ -1590,7 +1557,6 @@ class CMDSickChillGetRootDirs(ApiCall):
         return _responds(RESULT_SUCCESS, _get_root_dirs())
 
 
-# noinspection PyAbstractClass
 class CMDSickChillPauseBacklog(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Pause or un-pause the backlog search",
@@ -1611,7 +1577,6 @@ class CMDSickChillPauseBacklog(ApiCall):
         return _responds(RESULT_SUCCESS, msg="Backlog un-paused")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillPing(ApiCall):
     _help: ClassVar[dict] = {"desc": "Ping SickChill to check if it is running"}
 
@@ -1623,7 +1588,6 @@ class CMDSickChillPing(ApiCall):
         return _responds(RESULT_SUCCESS, msg="Pong")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillRestart(ApiCall):
     _help: ClassVar[dict] = {"desc": "Restart SickChill"}
 
@@ -1635,7 +1599,6 @@ class CMDSickChillRestart(ApiCall):
         return _responds(RESULT_SUCCESS, msg="SickChill is restarting...")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillSearchIndexers(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Search for a show with a given name on all the indexers, in a specific language",
@@ -1701,7 +1664,6 @@ class CMDSickChillSearchIndexers(ApiCall):
             return _responds(RESULT_FAILURE, msg="Either a unique id or name is required!")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillSearchTVDB(CMDSickChillSearchIndexers):
     _help: ClassVar[dict] = {
         "desc": "Search for a show with a given name on The TVDB, in a specific language",
@@ -1717,7 +1679,6 @@ class CMDSickChillSearchTVDB(CMDSickChillSearchIndexers):
         self.indexerid, args = self.check_params(args, kwargs, "tvdbid", None, False, "int", [])
 
 
-# noinspection PyAbstractClass
 class CMDSickChillSearchTVRAGE(CMDSickChillSearchIndexers):
     """
     Deprecated, TVRage is no more.
@@ -1735,7 +1696,6 @@ class CMDSickChillSearchTVRAGE(CMDSickChillSearchIndexers):
         return _responds(RESULT_FAILURE, msg="TVRage is no more, invalid result")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillSetDefaults(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Set SickChill's user default configuration value",
@@ -1765,11 +1725,9 @@ class CMDSickChillSetDefaults(ApiCall):
         a_quality_id = []
 
         if self.initial:
-            # noinspection PyTypeChecker
             for quality in self.initial:
                 i_quality_id.append(QUALITY_MAP[quality])
         if self.archive:
-            # noinspection PyTypeChecker
             for quality in self.archive:
                 a_quality_id.append(QUALITY_MAP[quality])
 
@@ -1794,7 +1752,6 @@ class CMDSickChillSetDefaults(ApiCall):
         return _responds(RESULT_SUCCESS, msg="Saved defaults")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillShutdown(ApiCall):
     _help: ClassVar[dict] = {"desc": "Shutdown SickChill"}
 
@@ -1806,7 +1763,6 @@ class CMDSickChillShutdown(ApiCall):
         return _responds(RESULT_SUCCESS, msg="SickChill is shutting down...")
 
 
-# noinspection PyAbstractClass
 class CMDSickChillUpdate(ApiCall):
     _help: ClassVar[dict] = {"desc": "Update SickChill to the latest version available"}
 
@@ -1821,7 +1777,6 @@ class CMDSickChillUpdate(ApiCall):
         return _responds(RESULT_FAILURE, msg="SickChill is already up to date")
 
 
-# noinspection PyAbstractClass
 class CMDShow(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get detailed information about a show",
@@ -1911,7 +1866,6 @@ class CMDShow(ApiCall):
         return _responds(RESULT_SUCCESS, show_dict)
 
 
-# noinspection PyAbstractClass
 class CMDShowAddExisting(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Add an existing show in SickChill",
@@ -1969,11 +1923,9 @@ class CMDShowAddExisting(ApiCall):
         a_quality_id = []
 
         if self.initial:
-            # noinspection PyTypeChecker
             for quality in self.initial:
                 i_quality_id.append(QUALITY_MAP[quality])
         if self.archive:
-            # noinspection PyTypeChecker
             for quality in self.archive:
                 a_quality_id.append(QUALITY_MAP[quality])
 
@@ -1994,7 +1946,6 @@ class CMDShowAddExisting(ApiCall):
         return _responds(RESULT_SUCCESS, {"name": indexer_name}, indexer_name + " has been queued to be added")
 
 
-# noinspection PyAbstractClass
 class CMDShowAddNew(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Add a new show to SickChill",
@@ -2058,11 +2009,9 @@ class CMDShowAddNew(ApiCall):
         a_quality_id = []
 
         if self.initial:
-            # noinspection PyTypeChecker
             for quality in self.initial:
                 i_quality_id.append(QUALITY_MAP[quality])
         if self.archive:
-            # noinspection PyTypeChecker
             for quality in self.archive:
                 a_quality_id.append(QUALITY_MAP[quality])
 
@@ -2136,7 +2085,6 @@ class CMDShowAddNew(ApiCall):
         return _responds(RESULT_SUCCESS, {"name": indexer_name}, indexer_name + " has been queued to be added")
 
 
-# noinspection PyAbstractClass
 class CMDShowCache(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Check SickChill's cache to see if the images (poster, banner, fanart) for a show are valid",
@@ -2182,7 +2130,6 @@ class CMDShowCache(ApiCall):
         )
 
 
-# noinspection PyAbstractClass
 class CMDShowDelete(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Delete a show in SickChill",
@@ -2209,7 +2156,6 @@ class CMDShowDelete(ApiCall):
         return _responds(RESULT_SUCCESS, msg="{0} has been queued to be deleted".format(show.name))
 
 
-# noinspection PyAbstractClass
 class CMDShowGetQuality(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the quality setting of a show",
@@ -2236,7 +2182,6 @@ class CMDShowGetQuality(ApiCall):
         return _responds(RESULT_SUCCESS, {"initial": any_qualities, "archive": best_qualities})
 
 
-# noinspection PyAbstractClass
 class CMDShowGetPoster(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the poster of a show",
@@ -2264,7 +2209,6 @@ class CMDShowGetPoster(ApiCall):
         }
 
 
-# noinspection PyAbstractClass
 class CMDShowGetBanner(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the banner of a show",
@@ -2292,7 +2236,6 @@ class CMDShowGetBanner(ApiCall):
         }
 
 
-# noinspection PyAbstractClass
 class CMDShowGetNetworkLogo(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the network logo of a show",
@@ -2319,7 +2262,6 @@ class CMDShowGetNetworkLogo(ApiCall):
         return {"outputType": "image", "image": path.resolve()}
 
 
-# noinspection PyAbstractClass
 class CMDShowGetFanArt(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the fan art of a show",
@@ -2344,7 +2286,6 @@ class CMDShowGetFanArt(ApiCall):
         }
 
 
-# noinspection PyAbstractClass
 class CMDShowPause(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Pause or un-pause a show",
@@ -2371,7 +2312,6 @@ class CMDShowPause(ApiCall):
         return _responds(RESULT_SUCCESS, msg="{0} has been {1}".format(show.name, ("resumed", "paused")[show.paused]))
 
 
-# noinspection PyAbstractClass
 class CMDShowRefresh(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Refresh a show in SickChill",
@@ -2396,7 +2336,6 @@ class CMDShowRefresh(ApiCall):
         return _responds(RESULT_SUCCESS, msg="{0} has queued to be refreshed".format(show.name))
 
 
-# noinspection PyAbstractClass
 class CMDShowSeasonList(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the list of seasons of a show",
@@ -2429,7 +2368,6 @@ class CMDShowSeasonList(ApiCall):
         return _responds(RESULT_SUCCESS, season_list)
 
 
-# noinspection PyAbstractClass
 class CMDShowSeasons(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get the list of episodes for one or all seasons of a show",
@@ -2504,7 +2442,6 @@ class CMDShowSeasons(ApiCall):
         return _responds(RESULT_SUCCESS, seasons)
 
 
-# noinspection PyAbstractClass
 class CMDShowSetQuality(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Set the quality setting of a show. If no quality is provided, the default user setting is used.",
@@ -2536,11 +2473,9 @@ class CMDShowSetQuality(ApiCall):
         a_quality_id = []
 
         if self.initial:
-            # noinspection PyTypeChecker
             for quality in self.initial:
                 i_quality_id.append(QUALITY_MAP[quality])
         if self.archive:
-            # noinspection PyTypeChecker
             for quality in self.archive:
                 a_quality_id.append(QUALITY_MAP[quality])
 
@@ -2551,7 +2486,6 @@ class CMDShowSetQuality(ApiCall):
         return _responds(RESULT_SUCCESS, msg=show_obj.name + " quality has been changed to " + get_quality_string(show_obj.quality))
 
 
-# noinspection PyAbstractClass
 class CMDShowStats(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get episode statistics for a given show",
@@ -2606,11 +2540,9 @@ class CMDShowStats(ApiCall):
 
             if status in Quality.DOWNLOADED + Quality.ARCHIVED:
                 episode_qualities_counts_download["total"] += 1
-                # noinspection PyTypeChecker
                 episode_qualities_counts_download[int(row["status"])] += 1
             elif status in Quality.SNATCHED + Quality.SNATCHED_PROPER:
                 episode_qualities_counts_snatch["total"] += 1
-                # noinspection PyTypeChecker
                 episode_qualities_counts_snatch[int(row["status"])] += 1
             elif status > 0:  # we don't count NONE = 0 = N/A
                 episode_status_counts_total[status] += 1
@@ -2651,7 +2583,6 @@ class CMDShowStats(ApiCall):
         return _responds(RESULT_SUCCESS, episodes_stats)
 
 
-# noinspection PyAbstractClass
 class CMDShowUpdate(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Update a show in SickChill",
@@ -2676,7 +2607,6 @@ class CMDShowUpdate(ApiCall):
         return _responds(RESULT_SUCCESS, msg=str(show.name) + " has queued to be updated")
 
 
-# noinspection PyAbstractClass
 class CMDShows(ApiCall):
     _help: ClassVar[dict] = {
         "desc": "Get all shows in SickChill",
@@ -2733,7 +2663,6 @@ class CMDShows(ApiCall):
         return _responds(RESULT_SUCCESS, shows)
 
 
-# noinspection PyAbstractClass
 class CMDShowsStats(ApiCall):
     _help: ClassVar[dict] = {"desc": "Get the global shows and episodes statistics"}
 

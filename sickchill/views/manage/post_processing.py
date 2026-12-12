@@ -1,18 +1,23 @@
-from tornado.web import addslash
+from markupsafe import Markup, escape
 
 import sickchill.start
 from sickchill import settings
-from sickchill.oldbeard import config
+from sickchill.helper import config
+from sickchill.process.post_processing_queue import SCRIPT_SUCCESS_LINE
 from sickchill.views.common import PageTemplate
 from sickchill.views.home import Home
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
+
+# Older builds appended this HTML so scripts could see "Processing succeeded".
+_HIDDEN_SUCCESS_HTML = "<br\\><span class='hidden'>Processing succeeded</span>"
 
 
 @Route("/home/postprocess(/?.*)", name="home:postprocess")
 class PostProcess(Home):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="home_postprocess.mako")
+        t = PageTemplate(rh=self, filename="home_postprocess.html")
         return t.render(
             title=_("Post Processing"),
             header=_("Post Processing"),
@@ -73,6 +78,17 @@ class PostProcess(Home):
             return result or ""
 
         if result:
-            result = result.replace("\n", "<br>\n")
+            result = self._visible_result(result)
 
         return self._genericMessage("Postprocessing results", result)
+
+    @staticmethod
+    def _visible_result(result: str) -> Markup:
+        """Escape the log for the results page and drop the script-only success marker."""
+        lines = []
+        for line in str(result).split("\n"):
+            line = line.replace(_HIDDEN_SUCCESS_HTML, "")
+            if not line or line == SCRIPT_SUCCESS_LINE:
+                continue
+            lines.append(escape(line))
+        return Markup("<br>\n").join(lines)

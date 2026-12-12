@@ -491,7 +491,7 @@ def _is_password_field(name: str, field_type: str = "") -> bool:
 def decrypt_stored_password(value: Any, encryption_version: int | None = None) -> str:
     """Decrypt a [NOTIFIERS]/[CLIENTS]/[extensions] password for settings.*."""
     from sickchill import settings as sc_settings
-    from sickchill.oldbeard import helpers
+    from sickchill.helper import helpers
 
     if value in (None, ""):
         return ""
@@ -508,7 +508,7 @@ def decrypt_stored_password(value: Any, encryption_version: int | None = None) -
 def encrypt_stored_password(value: Any, encryption_version: int | None = None) -> str:
     """Encrypt a runtime password before writing [NOTIFIERS]/[CLIENTS]/[extensions]."""
     from sickchill import settings as sc_settings
-    from sickchill.oldbeard import helpers
+    from sickchill.helper import helpers
 
     if value in (None, ""):
         return ""
@@ -546,7 +546,7 @@ def _default_for_field_type(field_type: str) -> Any:
 
 
 def sync_legacy_maps_to_settings(cfg: ConfigObj, maps) -> None:
-    """Fill settings.* globals from [NOTIFIERS] / [extensions] using declared maps (for Mako / legacy code).
+    """Fill settings.* globals from [NOTIFIERS] / [extensions] using declared maps.
 
     For notifiers: if an enable-style key is present, load the whole component block
     (enable flag + parameters) so /config/notifications can render safely. Runtime
@@ -574,7 +574,9 @@ def sync_legacy_maps_to_settings(cfg: ConfigObj, maps) -> None:
             for field_def in legacy_map.fields:
                 if not hasattr(sc_settings, field_def.settings_attr):
                     continue
-                setattr(sc_settings, field_def.settings_attr, _settings_value_from_section(field_def, section))
+                value = _settings_value_from_section(field_def, section)
+                setattr(sc_settings, field_def.settings_attr, value)
+                _register_secret_setting(legacy_map, field_def, value)
             continue
 
         if not section:
@@ -582,11 +584,21 @@ def sync_legacy_maps_to_settings(cfg: ConfigObj, maps) -> None:
         for field_def in legacy_map.fields:
             if not hasattr(sc_settings, field_def.settings_attr):
                 continue
-            setattr(sc_settings, field_def.settings_attr, _settings_value_from_section(field_def, section))
+            value = _settings_value_from_section(field_def, section)
+            setattr(sc_settings, field_def.settings_attr, value)
+            _register_secret_setting(legacy_map, field_def, value)
+
+
+def _register_secret_setting(legacy_map, field_def, value) -> None:
+    from sickchill import logger
+
+    if not logger.field_should_censor(field_def.name, field_def.type):
+        return
+    logger.register_censored((legacy_map.kind, f"{legacy_map.plugin_id}.{field_def.name}"), value)
 
 
 def _ensure_settings_defaults(sc_settings, fields) -> None:
-    """Replace None settings attrs with type-safe defaults so Mako never sees None."""
+    """Replace None settings attrs with type-safe defaults so templates never see None."""
     for field_def in fields:
         if not hasattr(sc_settings, field_def.settings_attr):
             continue

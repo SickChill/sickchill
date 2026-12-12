@@ -1,12 +1,12 @@
 import os
 
-from tornado.web import addslash
-
 import sickchill.start
 from sickchill import settings
-from sickchill.oldbeard import config, filters, subtitles as subtitle_module, ui
+from sickchill.helper import config, filters, ui
+from sickchill.show import subtitles as subtitle_module
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -14,7 +14,7 @@ from sickchill.views.routes import Route
 class ConfigSubtitles(Config):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="config_subtitles.mako")
+        t = PageTemplate(rh=self, filename="config_subtitles.html")
 
         return t.render(
             submenu=self.ConfigMenu(),

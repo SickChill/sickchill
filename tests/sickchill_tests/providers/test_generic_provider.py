@@ -346,11 +346,10 @@ class GenericProviderTests(unittest.TestCase):
         verify_download_mock = MagicMock()
         verify_download_mock.return_value = False
         df_mock.return_value = True
-        with patch.object(gp3, "_make_url", make_url_mock):
-            with patch.object(gp3, "_verify_download", verify_download_mock):
-                resp = gp3.download_result("result 3")
-                assert not resp
-                assert remove_file_mock.called
+        with patch.object(gp3, "_make_url", make_url_mock), patch.object(gp3, "_verify_download", verify_download_mock):
+            resp = gp3.download_result("result 3")
+            assert not resp
+            assert remove_file_mock.called
 
 
 if __name__ == "__main__":

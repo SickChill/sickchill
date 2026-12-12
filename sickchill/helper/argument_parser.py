@@ -48,9 +48,6 @@ class SickChillArgumentParser:
         self.parser.add_argument("--no-file-logging", action="store_true", default=False, help=SUPPRESS)
 
         self.parser.add_argument("--no-update", action="store_true", help="disable the built-in updater")
-        self.parser.add_argument("--flask", action="store_true", help="run the flask server")
-        self.parser.add_argument("--flask-host", help="the host for flask listen on", required=False)
-        self.parser.add_argument("--flask-port", type=int, help="the port for flask listen on", required=False)
 
         test_subparser = self.parser.add_subparsers(help="test commands parsers", dest="subparser_name")
         test_name_parser = test_subparser.add_parser("test-name", help="test a release name to see the parse result")

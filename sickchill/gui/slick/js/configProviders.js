@@ -299,7 +299,7 @@ $(document).ready(function () {
         }
 
         // Name change → new id. Confirm it does not collide with customs or built-ins.
-        // exclude_id matches the Tornado/Python query argument name.
+        // exclude_id matches the Python query argument name.
         const request = $.getJSON(scRoot + '/config/providers/canAddNewznabProvider', {
             name,
             exclude_id: id, // eslint-disable-line camelcase

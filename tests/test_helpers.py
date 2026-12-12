@@ -1,5 +1,5 @@
 """
-Test oldbeard.helpers
+Test sickchill.helper.helpers
 
 Public Methods:
     indentXML
@@ -58,14 +58,13 @@ Private Methods:
 """
 
 import os
-import ssl
 import unittest
 from pathlib import Path
 from shutil import rmtree
 from unittest.mock import MagicMock
 
 from sickchill import settings
-from sickchill.oldbeard import helpers
+from sickchill.helper import helpers
 
 TEST_RESULT = "Show.Name.S01E01.HDTV.x264-SICKCHILL"
 TEST_CASES = {
@@ -379,9 +378,9 @@ class HelpersEncryptionTests(unittest.TestCase):
         Test that create_https_certificates successfully generates a certificate and private key.
         """
         try:
-            import cryptography
-            from cryptography import x509
-            from cryptography.hazmat.primitives import serialization
+            import importlib
+
+            importlib.import_module("cryptography")
         except ModuleNotFoundError:
             self.skipTest("cryptography is not installed")
         except ImportError as error:

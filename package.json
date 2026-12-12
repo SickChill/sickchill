@@ -1,6 +1,6 @@
 {
   "name": "sickchill",
-  "version": "2026.11.23",
+  "version": "2026.12.12",
   "private": true,
   "repository": {
     "type": "git",
@@ -12,25 +12,19 @@
   "homepage": "https://github.com/SickChill/SickChill#readme",
   "scripts": {
     "test": "xo --verbose && ava --verbose",
-    "security": "snyk test",
-    "build": "webpack --mode=production --node-env=production",
-    "build:dev": "webpack --mode=development",
-    "build:prod": "webpack --mode=production --node-env=production",
-    "watch": "webpack --watch",
-    "serve": "webpack serve"
+    "security": "snyk test"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.13",
-    "@babel/preset-env": "^7.29.14",
+    "@babel/core": "^7.29.17",
+    "@babel/preset-env": "^7.29.17",
     "@popperjs/core": "^2.11.8",
-    "ava": "^8.4.0",
+    "ava": "^8.6.0",
     "babel-loader": "^10.0.0",
     "bootstrap": "^5.3.9",
     "bower": "^1.8.14",
-    "browser-env": "^3.3.0",
     "css-loader": "^7.1.5",
     "eslint": "^10.14.0",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "grunt": "^1.6.3",
     "grunt-bower-concat": "git+https://github.com/miigotu/grunt-bower-concat.git",
     "grunt-bower-task": "^0.6.2",
@@ -40,8 +34,8 @@
     "grunt-contrib-cssmin": "^5.0.0",
     "grunt-contrib-uglify": "^5.2.2",
     "grunt-exec": "^3.0.0",
-    "grunt-po2json": "git+https://github.com/rockykitamura/grunt-po2json.git",
-    "jquery": "^3.7.1",
+    "jquery": "^4.1.0",
+    "jsdom": "^31.0.1",
     "load-grunt-tasks": "^5.1.0",
     "mini-css-extract-plugin": "^2.8.0",
     "sass": "^1.108.2",
@@ -74,5 +68,9 @@
   },
   "stylelint": {
     "extends": "stylelint-config-idiomatic-order"
+  },
+  "resolutions": {
+    "lodash": "4.18.1",
+    "underscore.string": "3.3.6"
   }
 }

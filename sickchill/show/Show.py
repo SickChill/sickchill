@@ -1,13 +1,17 @@
-from datetime import date
 from typing import TYPE_CHECKING, Union
 
 from sickchill import settings
+from sickchill.common import SKIPPED, WANTED, Quality
+from sickchill.db import DBConnection
 from sickchill.helper.exceptions import MultipleShowObjectsException
-from sickchill.oldbeard.common import SKIPPED, WANTED, Quality
-from sickchill.oldbeard.db import DBConnection
 
 if TYPE_CHECKING:
     from sickchill.tv import TVShow
+
+
+def _status_in(statuses):
+    values = [int(status) for status in statuses]
+    return "(" + ",".join("?" * len(values)) + ")", values
 
 
 class Show(object):
@@ -78,7 +82,7 @@ class Show(object):
 
     @staticmethod
     def overall_stats() -> dict:
-        from sickchill.oldbeard.network_timezones import sc_today
+        from sickchill.helper.network_timezones import sc_today
 
         db = DBConnection()
         shows = settings.show_list
@@ -88,31 +92,51 @@ class Show(object):
         snatched_status = Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST
         total_status = [SKIPPED, WANTED]
 
-        results = db.select("SELECT airdate, status FROM tv_episodes WHERE season > 0 AND episode > 0 AND airdate > 1")
+        downloaded_sql, downloaded_args = _status_in(downloaded_status)
+        snatched_sql, snatched_args = _status_in(snatched_status)
+        backlog_sql, backlog_args = _status_in(total_status)
+        # Downloaded wins over snatched, matching the previous if/elif scan.
+        # Total still excludes FAILED. Home per-show totals include it.
+        sql = f"""
+            SELECT
+                COALESCE(SUM(CASE WHEN status IN {downloaded_sql} THEN 1 ELSE 0 END), 0) AS downloaded,
+                COALESCE(SUM(CASE WHEN status NOT IN {downloaded_sql} AND status IN {snatched_sql} THEN 1 ELSE 0 END), 0) AS snatched,
+                COALESCE(SUM(CASE
+                    WHEN status IN {downloaded_sql} THEN 1
+                    WHEN status IN {snatched_sql} THEN 1
+                    WHEN airdate <= ? AND status IN {backlog_sql} THEN 1
+                    ELSE 0
+                END), 0) AS total
+            FROM tv_episodes
+            WHERE season > 0 AND episode > 0 AND airdate > 1
+        """
+        args = [
+            *downloaded_args,
+            *downloaded_args,
+            *snatched_args,
+            *downloaded_args,
+            *snatched_args,
+            today,
+            *backlog_args,
+        ]
+        row = db.select(sql, args)
+        downloaded = snatched = total = 0
+        if row:
+            downloaded = int(row[0]["downloaded"] or 0)
+            snatched = int(row[0]["snatched"] or 0)
+            total = int(row[0]["total"] or 0)
 
-        stats = {
+        return {
             "episodes": {
-                "downloaded": 0,
-                "snatched": 0,
-                "total": 0,
+                "downloaded": downloaded,
+                "snatched": snatched,
+                "total": total,
             },
             "shows": {
                 "active": len([show for show in shows if show.paused == 0 and show.status == "Continuing"]),
                 "total": len(shows),
             },
         }
-
-        for result in results:
-            if result["status"] in downloaded_status:
-                stats["episodes"]["downloaded"] += 1
-                stats["episodes"]["total"] += 1
-            elif result["status"] in snatched_status:
-                stats["episodes"]["snatched"] += 1
-                stats["episodes"]["total"] += 1
-            elif result["airdate"] <= today and result["status"] in total_status:
-                stats["episodes"]["total"] += 1
-
-        return stats
 
     @staticmethod
     def validate_indexer_id(show_or_id: Union["TVShow", str, int], show_list: list | None = None) -> (Union[str, None], Union["TVShow", None]):

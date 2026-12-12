@@ -1,0 +1,224 @@
+{% extends "layouts/config.html" %}
+
+{% block css %}{{ ensure("movies/search.html") }}
+{% endblock %}
+{% block scripts %}{{ ensure("movies/search.html") }}
+<script xmlns="http://www.w3.org/1999/html">
+        initConfigComponentTabs();
+</script>
+{% endblock %}
+
+{% block tabs %}{{ ensure("movies/search.html") }}
+<li><a href="#movie-search">Search</a></li>
+<li><a href="#tmdb-popular">Popular on TMDB</a></li>
+<li><a href="#imdb-popular">Popular on iMDB</a></li>
+{% endblock %}
+
+{% block saveButton %}{{ ensure("movies/search.html") }}
+{% endblock %}
+
+{% block pages %}{{ ensure("movies/search.html") }}
+<div id="config-components">
+    <!-- /component-group1 //-->
+    <div id="movie-search" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <h3>{{ out("movies/search.html", "_('Search')", [], False) }}</h3>
+                <form method="post">
+                    <div class="form-group">
+                        <label for="query">{{ out("movies/search.html", "_('Query')", [], False) }}</label>
+                        <input
+                            id="query"
+                            type="text"
+                            class="form-control input-sm input350"
+                            aria-describedby="queryHelp"
+                            autocapitalize="off"
+                            name="query"
+                            title="{{ out("movies/search.html", "_('Query')", [], False) }}"
+                            value="{{ out("movies/search.html", "query", [], False) }}"
+                        >
+                        <small id="queryHelp" class="form-text text-muted">{{ out("movies/search.html", "_('This can be a search string or a movie id from tmdb or imdb')", [], False) }}</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="year">{{ out("movies/search.html", "'Year'", [], False) }}</label>
+                        <input
+                            id="year"
+                            type="text"
+                            class="form-control input-sm input75"
+                            aria-describedby="yearHelp"
+                            name="year"
+                            title="{{ out("movies/search.html", "'Year'", [], False) }}"
+                            value="{{ out("movies/search.html", "year", [], False) }}"
+                        >
+                        <small id="yearHelp" class="form-text text-muted">{{ out("movies/search.html", "_('This can be blank or the year for the movie')", [], False) }}</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="language">{{ out("movies/search.html", "'Language'", [], False) }}</label>
+                        <input
+                            id="language"
+                            type="text"
+                            class="form-control input-sm input75"
+                            aria-describedby="languageHelp"
+                            disabled
+                            name="language"
+                            title="{{ out("movies/search.html", "'Language'", [], False) }}"
+                            value="{{ out("movies/search.html", "language", [], False) }}"
+                        >
+                        <small id="languageHelp" class="form-text text-muted">{{ out("movies/search.html", "_('This field is not yet implemented')", [], False) }}</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="language">{{ out("movies/search.html", "'Adult'", [], False) }}</label>
+                        <input
+                            id="adult"
+                            type="checkbox"
+                            aria-describedby="adultHelp"
+                            name="adult"
+                            title="{{ out("movies/search.html", "'Adult'", [], False) }}"
+                            value="{{ out("movies/search.html", "adult", [], False) }}"
+                        >
+                        <small id="adultHelp" class="form-text text-muted">{{ out("movies/search.html", "_('Check if you want to include adult movies in the results')", [], False) }}</small>
+                    </div>
+                    <div class="form-group">
+                        <button type="submit" class="btn btn-primary">Submit</button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                {% for result in py("movies/search.html", "search_results") %}{{ push_frame() }}{{ loop_bind(loop, result=result) }}
+                <div class="poster-container">
+                    <div class="movie-container">
+                        <div class="movie-image">
+                            <img
+                                class="tvshowImg"
+                                alt="{{ out("movies/search.html", "_('Poster for')", [], False) }} {{ out("movies/search.html", "result['title']", [], False) }} - {{ out("movies/search.html", "result['release_date']", [], False) }}"
+                                data-src="{{ out("movies/search.html", "f\"https://image.tmdb.org/t/p/w300_and_h450_bestv2{result['poster_path']}\"", [], False) }}"
+                                onerror="this.src='{{ out("movies/search.html", "static_url('images/poster.png')", [], False) }}'"
+                                src="{{ out("movies/search.html", "static_url('images/poster.png')", [], False) }}"
+                            >
+                        </div>
+                        <div class="movie-information">
+                            <div class="movie-title">
+                                {{ out("movies/search.html", "result['title'][0:34]", [], False) }}
+                            </div>
+
+                            <div class="movie-date">
+                                {{ out("movies/search.html", "result['release_date']", [], False) }}
+                            </div>
+
+                            <div class="movie-details">
+                                <form
+                                    class="form-horizontal pull-right"
+                                    action="{{ out("movies/search.html", "reverse_url('movies-add', 'add')", [], False) }}"
+                                    method="post"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="tmdb"
+                                        value="{{ out("movies/search.html", "result['id']", [], False) }}"
+                                    >
+                                    <button type="submit" class="btn btn-primary">Add</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {{ pop_frame() }}{% endfor %}
+            </div>
+        </div>
+    </div>
+    <div id="tmdb-popular" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <h3>{{ out("movies/search.html", "_('Popular on TMDB')", [], False) }}</h3>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                {% for result in py("movies/search.html", "movies.popular_tmdb()") %}{{ push_frame() }}{{ loop_bind(loop, result=result) }}
+                <div class="poster-container">
+                    <div class="movie-container">
+                        <div class="movie-image">
+                            <img
+                                class="tvshowImg"
+                                alt="{{ out("movies/search.html", "_('Poster for')", [], False) }} {{ out("movies/search.html", "result['title']", [], False) }} - {{ out("movies/search.html", "result['release_date']", [], False) }}"
+                                data-src="{{ out("movies/search.html", "f\"https://image.tmdb.org/t/p/w300_and_h450_bestv2{result['poster_path']}\" if result['poster_path'] else static_url('images/poster.png')", [], False) }}"
+                                onerror="this.src='{{ out("movies/search.html", "static_url('images/poster.png')", [], False) }}'"
+                                src="{{ out("movies/search.html", "static_url('images/poster.png')", [], False) }}"
+                            >
+                        </div>
+                        <div class="movie-information">
+                            <div class="movie-title">
+                                {{ out("movies/search.html", "result['title'][0:34]", [], False) }}
+                            </div>
+
+                            <div class="movie-date">
+                                {{ out("movies/search.html", "result['release_date']", [], False) }}
+                            </div>
+                            <div class="movie-details">
+                                <form
+                                    class="form-horizontal pull-right"
+                                    action="{{ out("movies/search.html", "reverse_url('movies-add', 'add')", [], False) }}"
+                                    method="post"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="tmdb"
+                                        value="{{ out("movies/search.html", "result['id']", [], False) }}"
+                                    >
+                                    <button type="submit" class="btn btn-primary">Add</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {{ pop_frame() }}{% endfor %}
+            </div>
+        </div>
+    </div>
+    <div id="imdb-popular" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <h3>{{ out("movies/search.html", "_('Popular on iMDB')", [], False) }}</h3>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                {% for result in py("movies/search.html", "movies.popular_imdb()") %}{{ push_frame() }}{{ loop_bind(loop, result=result) }}
+                <div class="poster-container">
+                    <div class="movie-container">
+                        <div class="movie-image">
+                            <img
+                                class="tvshowImg"
+                                alt="{{ out("movies/search.html", "_('Poster for')", [], False) }} {{ out("movies/search.html", "result['title']", [], False) }} - {{ out("movies/search.html", "result.get('year', 'TBD')", [], False) }}"
+                                data-src="{{ out("movies/search.html", "result.get_fullsizeURL() or static_url('images/poster.png')", [], False) }}"
+                                onerror="this.src='{{ out("movies/search.html", "static_url('images/poster.png')", [], False) }}'"
+                                src="{{ out("movies/search.html", "static_url('images/poster.png')", [], False) }}"
+                            >
+                        </div>
+                        <div class="movie-information">
+                            <div class="movie-title">
+                                {{ out("movies/search.html", "result['title'][0:34]", [], False) }}
+                            </div>
+
+                            <div class="movie-date">
+                                {{ out("movies/search.html", "result.get('year', 'TBD')", [], False) }}
+                            </div>
+                            <div class="movie-details">
+                                <form
+                                    class="form-horizontal pull-right"
+                                    action="{{ out("movies/search.html", "reverse_url('movies-add', 'add')", [], False) }}"
+                                    method="post"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="imdb"
+                                        value="{{ out("movies/search.html", "result.getID()", [], False) }}"
+                                    >
+                                    <button type="submit" class="btn btn-primary">Add</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {{ pop_frame() }}{% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
