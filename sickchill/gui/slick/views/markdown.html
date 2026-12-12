@@ -1,0 +1,5 @@
+{% extends "layouts/main.html" %}
+
+{% block content %}{{ ensure("markdown.html") }}
+{{ out("markdown.html", "data", ["n"], False) }}
+{% endblock %}

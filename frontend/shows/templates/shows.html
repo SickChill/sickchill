@@ -1,21 +1,15 @@
-{% block head %}
-    <link rel="stylesheet" href="/static/shows.css">
-    <title>{% block title %}{% endblock title %}</title>
-{% endblock head %}
+{% extends "base.html" %}
+{% block title %}Shows{% endblock %}
 {% block content %}
-    <div class="row">
-        <div class="col-md-12 container-fluid">
-            <h1 class="header">Listing Shows</h1>
-            {% for show in shows %}
-                <div class="col-3">
-                    <p>{{ show.name }} ({{ show.startyear }})</p>
-                    <p>tvdb: {{ show.indexerid }}</p>
-                    <p>imdb: {{ show.imdb_id }}</p>
-                </div>
-            {% endfor %}
+    <h1 class="header">Listing Shows</h1>
+    {% for show in shows %}
+        <div class="show">
+            <p>{% if show.indexer_id %}<a href="{{ web_root }}/shows/{{ show.indexer_id }}/">{{ show.name }}</a>{% else %}{{ show.name }}{% endif %}{% if show.start_year %} ({{ show.start_year }}){% endif %}</p>
+            <p>tvdb: {{ show.indexer_id or "" }}</p>
+            <p>imdb: {{ show.imdb_id }}</p>
+            <p>{{ show.network }}</p>
+            <p>{{ show.status }}</p>
+            <p>{{ "paused" if show.paused else "active" }}</p>
         </div>
-    </div>
-{% endblock content %}
-{% block footer %}
-    <script src="/static/shows.js"></script>
-{% endblock footer %}
+    {% endfor %}
+{% endblock %}

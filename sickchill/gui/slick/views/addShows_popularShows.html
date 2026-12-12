@@ -1,0 +1,90 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbC5oZWxwZXIuaGVscGVycyBpbXBvcnQgYW5vbl91cmxcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5nc1xuIiwgImRlZnMiOiBbXX0=
+%%#}
+{% extends "layouts/main.html" %}
+
+{% block metas %}{{ ensure("addShows_popularShows.html") }}
+<meta data-content="{{ out("addShows_popularShows.html", "settings.SORT_ARTICLE", [], False) }}" data-var="settings.SORT_ARTICLE">
+<meta data-content="{{ out("addShows_popularShows.html", "settings.GRAMMAR_ARTICLES", [], False) }}" data-var="settings.GRAMMAR_ARTICLES">
+{% endblock %}
+
+{% block content %}{{ ensure("addShows_popularShows.html") }}
+<div class="col-md-12">
+    <div class="discovery-toolbar">
+        <h1 class="header">{{ out("addShows_popularShows.html", "header", [], False) }}</h1>
+        <div class="discovery-filters">
+            <label for="showsort">
+                <span>{{ out("addShows_popularShows.html", "_('Sort By')", [], False) }}:</span>
+            </label>
+            <select
+                id="showsort"
+                class="form-control form-control-inline input-sm"
+                title="{{ out("addShows_popularShows.html", "_('Show Sort')", [], False) }}"
+            >
+                <option value="name">{{ out("addShows_popularShows.html", "_('Name')", [], False) }}</option>
+                <option selected value="rank">{{ out("addShows_popularShows.html", "_('Rank')", [], False) }}</option>
+                <option value="year">{{ out("addShows_popularShows.html", "_('Year')", [], False) }}</option>
+            </select>
+            <label for="showsortdirection">
+                <span>{{ out("addShows_popularShows.html", "_('Sort Order')", [], False) }}:</span>
+            </label>
+            <select
+                id="showsortdirection"
+                class="form-control form-control-inline input-sm"
+                title="{{ out("addShows_popularShows.html", "_('Show Sort Direction')", [], False) }}"
+            >
+                <option selected value="asc">{{ out("addShows_popularShows.html", "_('Asc')", [], False) }}</option>
+                <option value="desc">{{ out("addShows_popularShows.html", "_('Desc')", [], False) }}</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="row">
+        <div id="popularShows">
+            <div id="container">
+                {% if py("addShows_popularShows.html", "not popular_shows") %}
+                <div class="col-md-12">
+                    <p class="red-text">{{ out("addShows_popularShows.html", "_('Fetching of IMDB Data failed. Are you online?')", [], False) }}</p>
+                </div>
+                {% else %}{% for current_result in py("addShows_popularShows.html", "popular_shows") %}{{ push_frame() }}{{ loop_bind(loop, current_result=current_result) }}
+                <div
+                    class="trakt_show"
+                    data-name="{{ out("addShows_popularShows.html", "current_result.get('name', '')", ["h"], False) }}"
+                    data-rank="{{ out("addShows_popularShows.html", "current_result.get('currentRank') or loop.index", [], False) }}"
+                    data-year="{{ out("addShows_popularShows.html", "current_result.get('year') or 0", [], False) }}"
+                >
+                    <div class="traktContainer">
+                        <div class="trakt-image">
+                            <a href="{{ out("addShows_popularShows.html", "anon_url(imdb_url(current_result))", [], False) }}" target="_blank">
+                                <img
+                                    class="trakt-image"
+                                    alt="{{ out("addShows_popularShows.html", "current_result.get('name', '')", [], False) }}"
+                                    onerror="this.src='{{ out("addShows_popularShows.html", "static_url('images/poster.png')", [], False) }}'"
+                                    src="{{ out("addShows_popularShows.html", "current_result.get('image') or static_url('images/poster.png')", [], False) }}"
+                                >
+                            </a>
+                        </div>
+
+                        <div class="show-title">
+                            {{ out("addShows_popularShows.html", "current_result.get('name', 'Unknown')", [], False) }}
+                            {% if py("addShows_popularShows.html", "current_result.get('year')") %} <br><small>({{ out("addShows_popularShows.html", "current_result['year']", [], False) }})</small>
+                            {% endif %} </div>
+
+                        <div class="clearfix">
+                            <span class="rank">#{{ out("addShows_popularShows.html", "current_result.get('currentRank') or 'N/A'", [], False) }}</span>
+                            <div class="traktShowTitleIcons">
+                                {% if py("addShows_popularShows.html", "current_result.get('current_imdb_id')") %} <span class="btn btn-xs disabled">{{ out("addShows_popularShows.html", "_('In Library')", [], False) }}</span>
+                                {% else %} <a class="btn btn-xs"
+                                    href="{{ out("addShows_popularShows.html", "scRoot", [], False) }}/addShows/addShowByID?indexer_id={{ out("addShows_popularShows.html", "current_result['imdb_id']", [], False) }}&amp;show_name={{ out("addShows_popularShows.html", "current_result.get('name')", [], False) }}&amp;indexer=IMDB">
+                                    {{ out("addShows_popularShows.html", "_('Add Show')", [], False) }}
+                                </a>
+                                {% endif %} </div>
+                        </div>
+                    </div>
+                </div>
+                {{ pop_frame() }}{% endfor %}{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

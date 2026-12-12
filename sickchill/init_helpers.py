@@ -99,13 +99,10 @@ def maybe_daemonize():
     sys.stderr.flush()
 
     devnull = getattr(os, "devnull", "/dev/null")
-    stdin = open(devnull)
-    stdout = open(devnull, "a+")
-    stderr = open(devnull, "a+")
-
-    os.dup2(stdin.fileno(), getattr(sys.stdin, "device", sys.stdin).fileno())
-    os.dup2(stdout.fileno(), getattr(sys.stdout, "device", sys.stdout).fileno())
-    os.dup2(stderr.fileno(), getattr(sys.stderr, "device", sys.stderr).fileno())
+    with open(devnull) as stdin, open(devnull, "a+") as stdout, open(devnull, "a+") as stderr:
+        os.dup2(stdin.fileno(), getattr(sys.stdin, "device", sys.stdin).fileno())
+        os.dup2(stdout.fileno(), getattr(sys.stdout, "device", sys.stdout).fileno())
+        os.dup2(stderr.fileno(), getattr(sys.stderr, "device", sys.stderr).fileno())
 
 
 def remove_pid_file():

@@ -3,7 +3,7 @@
 
 def build_list_status(code, settings_url: str = "", source: str = "tmdb") -> dict:
     """
-    Return a thin status dict for trendingShows.mako.
+    Return a thin status dict for trendingShows.html.
 
     code: None | "ok" | "empty" | "fetch_failed" | "missing_key"
     source: "tmdb" | "trakt"

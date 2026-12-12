@@ -1,0 +1,265 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxsLmNvbW1vbiBpbXBvcnQgc3RhdHVzU3RyaW5nc1xuIiwgImRlZnMiOiBbXX0=
+%%#}
+{% extends "layouts/main.html" %}
+
+{% block content %}{{ ensure("manage.html") }}
+{{ import_defs("inc_defs.html", ["renderQualityPill"]) }}
+
+<form
+    action="massUpdate"
+    method="post"
+    name="massUpdateForm"
+>
+
+    <div class="row">
+        <div class="col-lg-8 col-md-8 col-sm-8 col-xs-12 pull-right">
+            <input
+                type="button"
+                class="btn submitMassUpdate pull-right"
+                value="{{ out("manage.html", "_('Submit')", [], False) }}"
+            >
+            <span class="show-option">
+                <button
+                    id="popover"
+                    type="button"
+                    class="btn pull-right"
+                >{{ out("manage.html", "_('Select Columns')", [], False) }} <b class="caret"></b></button>
+            </span>
+            <span class="show-option">
+                <button type="button" class="resetsorting btn pull-right">{{ out("manage.html", "_('Clear Filter(s)')", [], False) }}</button>
+            </span>
+        </div>
+        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-12">
+            {% if py("manage.html", "not header is UNDEFINED") %}
+            <h1 class="header">{{ out("manage.html", "header", [], False) }}</h1>
+            {% else %}
+            <h1 class="title">{{ out("manage.html", "title", [], False) }}</h1>
+            {% endif %}
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <div class="horizontal-scroll">
+                <table id="massUpdateTable" class="tablesorter">
+                    <thead>
+                        <tr>
+                            <th class="col-checkbox">
+                                {{ out("manage.html", "_('Edit')", [], False) }}<br>
+                                <label class="sr-only" for="editCheck">{{ out("manage.html", "_('Edit All')", [], False) }}</label>
+                                <input
+                                    id="editCheck"
+                                    type="checkbox"
+                                    class="bulkCheck"
+                                >
+                            </th>
+                            <th class="col-legend nowrap">{{ out("manage.html", "_('Show Name')", [], False) }}</th>
+                            <th class="col-network filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Network')", [], False) }}</th>
+                            <th class="col-quality filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Quality')", [], False) }}</th>
+                            <th class="col-legend filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Sports')", [], False) }}</th>
+                            <th class="col-legend filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Scene')", [], False) }}</th>
+                            <th class="col-legend filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Anime')", [], False) }}</th>
+                            <th class="col-legend col-shrink filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('S. folders')", [], False) }}</th>
+                            <th class="col-legend filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Paused')", [], False) }}</th>
+                            <th class="col-legend filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Subtitle')", [], False) }}</th>
+                            <th class="col-legend col-shrink filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Default Status')", [], False) }}</th>
+                            <th class="col-legend filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Status')", [], False) }}</th>
+                            <th class="col-legend filter-select filter-onlyAvail text-nowrap" data-placeholder="{{ out("manage.html", "_('All')", [], False) }}">{{ out("manage.html", "_('Root dir')", [], False) }}</th>
+
+                            <th class="col-checkbox text-nowrap">
+                                {{ out("manage.html", "_('Update')", [], False) }}<br>
+                                <label class="sr-only" for="updateCheck">{{ out("manage.html", "_('Update All')", [], False) }}</label>
+                                <input
+                                    id="updateCheck"
+                                    type="checkbox"
+                                    class="bulkCheck"
+                                >
+                            </th>
+                            <th class="col-checkbox text-nowrap">
+                                {{ out("manage.html", "_('Rescan')", [], False) }}<br>
+                                <label class="sr-only" for="refreshCheck">{{ out("manage.html", "_('Rescan All')", [], False) }}</label>
+                                <input
+                                    id="refreshCheck"
+                                    type="checkbox"
+                                    class="bulkCheck"
+                                >
+                            </th>
+                            <th class="col-checkbox text-nowrap">
+                                {{ out("manage.html", "_('Rename')", [], False) }}<br>
+                                <label class="sr-only" for="renameCheck">{{ out("manage.html", "_('Rename All')", [], False) }}</label>
+                                <input
+                                    id="renameCheck"
+                                    type="checkbox"
+                                    class="bulkCheck"
+                                >
+                            </th>
+                            {% if py("manage.html", "settings.USE_SUBTITLES") %}
+                            <th class="col-checkbox text-nowrap">
+                                {{ out("manage.html", "_('Search Subtitle')", [], False) }}<br>
+                                <label class="sr-only" for="subtitleCheck">{{ out("manage.html", "_('Subtitle All')", [], False) }}</label>
+                                <input
+                                    id="subtitleCheck"
+                                    type="checkbox"
+                                    class="bulkCheck"
+                                >
+                            </th>
+                            {% endif %}
+                            <th class="col-checkbox text-nowrap">
+                                {{ out("manage.html", "_('Delete')", [], False) }}<br>
+                                <label class="sr-only" for="deleteCheck">{{ out("manage.html", "_('Delete All')", [], False) }}</label>
+                                <input
+                                    id="deleteCheck"
+                                    type="checkbox"
+                                    class="bulkCheck"
+                                >
+                            </th>
+                            <th class="col-checkbox text-nowrap">
+                                {{ out("manage.html", "_('Remove')", [], False) }}<br>
+                                <label class="sr-only" for="removeCheck">{{ out("manage.html", "_('Remove All')", [], False) }}</label>
+                                <input
+                                    id="removeCheck"
+                                    type="checkbox"
+                                    class="bulkCheck"
+                                >
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for curShow in py("manage.html", "settings.show_list") %}{{ push_frame() }}{{ loop_bind(loop, curShow=curShow) }} {{ exec_py("manage.html", "\nif settings.showQueueScheduler.action.is_in_remove_queue(curShow) or settings.showQueueScheduler.action.is_being_removed(curShow):\n    continue\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
+                        <tr>
+                            <td class="text-center">
+                                <label class="sr-only" for="edit-{{ out("manage.html", "curShow.indexerid", [], False) }}">{{ out("manage.html", "_('Edit')", [], False) }} {{ out("manage.html", "curShow.name", [], False) }}</label>
+                                <input
+                                    id="edit-{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    type="checkbox"
+                                    class="editCheck"
+                                    name="edit"
+                                    value="{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                >
+                            </td>
+                            <td class="tvShow text-nowrap"><a href="{{ out("manage.html", "scRoot", [], False) }}/home/displayShow?show={{ out("manage.html", "curShow.indexerid", [], False) }}">{{ out("manage.html", "curShow.name", [], False) }}</a></td>
+                            <td class="text-center">
+                                {% if py("manage.html", "curShow.network") %} <span title="{{ out("manage.html", "curShow.network", [], False) }}">
+                                    <img
+                                        class="show-network-image"
+                                        alt="{{ out("manage.html", "curShow.network", [], False) }}"
+                                        data-src="{{ out("manage.html", "static_url(curShow.network_image_url)", [], False) }}"
+                                        src="{{ out("manage.html", "static_url('images/network/nonetwork.png')", [], False) }}"
+                                        title="{{ out("manage.html", "curShow.network", [], False) }}"
+                                    >
+                                </span>
+                                {% endif %} </td>
+                            <td class="text-center">{{ out("manage.html", "renderQualityPill(curShow.quality, showTitle=True)", [], False) }}</td>
+                            <td class="text-center"><span class="displayshow-icon-{{ out("manage.html", "('disable', 'enable')[bool(curShow.is_sports)]", [], False) }}" title={{ out("manage.html", "(\"N\", \"Y\")[bool(curShow.is_sports)]", [], False) }}></span></td>
+                            <td class="text-center"><span class="displayshow-icon-{{ out("manage.html", "('disable', 'enable')[bool(curShow.is_scene)]", [], False) }}" title={{ out("manage.html", "(\"N\", \"Y\")[bool(curShow.is_scene)]", [], False) }}></span></td>
+                            <td class="text-center"><span class="displayshow-icon-{{ out("manage.html", "('disable', 'enable')[bool(curShow.is_anime)]", [], False) }}" title={{ out("manage.html", "(\"N\", \"Y\")[bool(curShow.is_anime)]", [], False) }}></span></td>
+                            <td class="text-center"><span class="displayshow-icon-{{ out("manage.html", "('disable', 'enable')[bool(curShow.season_folders)]", [], False) }}" title={{ out("manage.html", "(\"N\", \"Y\")[bool(curShow.season_folders)]", [], False) }}></span></td>
+                            <td class="text-center"><span class="displayshow-icon-{{ out("manage.html", "('disable', 'enable')[bool(curShow.paused)]", [], False) }}" title={{ out("manage.html", "(\"N\", \"Y\")[bool(curShow.paused)]", [], False) }}></span></td>
+                            <td class="text-center"><span class="displayshow-icon-{{ out("manage.html", "('disable', 'enable')[bool(curShow.subtitles)]", [], False) }}" title={{ out("manage.html", "(\"N\", \"Y\")[bool(curShow.subtitles)]", [], False) }}></span></td>
+                            <td class="text-center">{{ out("manage.html", "statusStrings[curShow.default_ep_status]", [], False) }}</td>
+                            <td class="text-center">{{ out("manage.html", "_(curShow.status)", [], False) }}</td>
+
+                            <td class="text-center">{{ out("manage.html", "curShow.get_location.rsplit('\\\\', 1)[0]", [], False) }}</td>
+                            <td class="text-center">
+                                {{ exec_py("manage.html", "disabled = settings.showQueueScheduler.action.is_being_updated(curShow) or settings.showQueueScheduler.action.is_in_update_queue(curShow) ") }}
+                                <label class="sr-only" for="update-{{ out("manage.html", "curShow.indexerid", [], False) }}">{{ out("manage.html", "_('Update')", [], False) }} {{ out("manage.html", "curShow.name", [], False) }}</label>
+                                <input
+                                    id="update-{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    type="checkbox"
+                                    class="updateCheck"
+                                    name="update"
+                                    value="{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    {{ out("manage.html", "(\"\", \"disabled\")[disabled]", [], False) }}
+                                >
+                            </td>
+
+                            <td class="text-center">
+                                {{ exec_py("manage.html", "disabled = settings.showQueueScheduler.action.is_being_refreshed(curShow) or settings.showQueueScheduler.action.is_in_refresh_queue(curShow) ") }}
+                                <label class="sr-only" for="refresh-{{ out("manage.html", "curShow.indexerid", [], False) }}">{{ out("manage.html", "_('Refresh')", [], False) }} {{ out("manage.html", "curShow.name", [], False) }}</label>
+                                <input
+                                    id="refresh-{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    type="checkbox"
+                                    class="refreshCheck"
+                                    name="refresh"
+                                    value="{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    {{ out("manage.html", "(\"\", \"disabled\")[disabled]", [], False) }}
+                                >
+                            </td>
+
+                            <td class="text-center">
+                                {{ exec_py("manage.html", "disabled = settings.showQueueScheduler.action.is_being_renamed(curShow) or settings.showQueueScheduler.action.is_in_rename_queue(curShow) ") }}
+                                <label class="sr-only" for="rename-{{ out("manage.html", "curShow.indexerid", [], False) }}">{{ out("manage.html", "_('Rename')", [], False) }} {{ out("manage.html", "curShow.name", [], False) }}</label>
+                                <input
+                                    id="rename-{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    type="checkbox"
+                                    class="renameCheck"
+                                    name="rename"
+                                    value="{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    {{ out("manage.html", "(\"\", \"disabled\")[disabled]", [], False) }}
+                                >
+                            </td>
+
+                            {% if py("manage.html", "settings.USE_SUBTITLES") %}
+                            <td class="text-center">
+                                {{ exec_py("manage.html", "disabled = not curShow.subtitles or settings.showQueueScheduler.action.is_being_subtitled(curShow) or settings.showQueueScheduler.action.is_in_subtitle_queue(curShow) ") }}
+                                <label class="sr-only" for="subtitle-{{ out("manage.html", "curShow.indexerid", [], False) }}">{{ out("manage.html", "_('Subtitle')", [], False) }} {{ out("manage.html", "curShow.name", [], False) }}</label>
+                                <input
+                                    id="subtitle-{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    type="checkbox"
+                                    class="subtitleCheck"
+                                    name="subtitle"
+                                    value="{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    {{ out("manage.html", "(\"\", \"disabled\")[disabled]", [], False) }}
+                                >
+                            </td>
+                            {% endif %}
+                            <td class="text-center">
+                                {{ exec_py("manage.html", "\ndisabled = any([\n    settings.showQueueScheduler.action.is_being_renamed(curShow),\n    settings.showQueueScheduler.action.is_in_rename_queue(curShow),\n    settings.showQueueScheduler.action.is_in_refresh_queue(curShow)\n])\n") }}
+                                <label class="sr-only" for="delete-{{ out("manage.html", "curShow.indexerid", [], False) }}">{{ out("manage.html", "_('Delete')", [], False) }} {{ out("manage.html", "curShow.name", [], False) }}</label>
+                                <input
+                                    id="delete-{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    type="checkbox"
+                                    class="confirm deleteCheck"
+                                    name="delete"
+                                    value="{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    {{ out("manage.html", "(\"\", \"disabled\")[disabled]", [], False) }}
+                                >
+                            </td>
+
+                            <td class="text-center">
+                                {{ exec_py("manage.html", "\ndisabled = any([\n    settings.showQueueScheduler.action.is_being_renamed(curShow),\n    settings.showQueueScheduler.action.is_in_rename_queue(curShow),\n    settings.showQueueScheduler.action.is_in_refresh_queue(curShow)\n])\n") }}
+                                <label class="sr-only" for="remove-{{ out("manage.html", "curShow.indexerid", [], False) }}">{{ out("manage.html", "_('Remove')", [], False) }} {{ out("manage.html", "curShow.name", [], False) }}</label>
+                                <input
+                                    id="remove-{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    type="checkbox"
+                                    class="removeCheck"
+                                    name="remove"
+                                    value="{{ out("manage.html", "curShow.indexerid", [], False) }}"
+                                    {{ out("manage.html", "(\"\", \"disabled\")[disabled]", [], False) }}
+                                >
+                            </td>
+                        </tr>
+                        {{ pop_frame() }}{% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td
+                                class="align-right alt"
+                                colspan="{{ out("manage.html", "(18, 19)[bool(settings.USE_SUBTITLES)]", [], False) }}"
+                                rowspan="1"
+                            >
+                                <input
+                                    type="button"
+                                    class="btn pull-right submitMassUpdate"
+                                    value="{{ out("manage.html", "_('Submit')", [], False) }}"
+                                >
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</form>
+{% endblock %}

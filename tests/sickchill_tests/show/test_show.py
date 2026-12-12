@@ -5,8 +5,8 @@ Test shows
 import unittest
 
 from sickchill import settings
+from sickchill.common import Quality
 from sickchill.helper.exceptions import MultipleShowObjectsException
-from sickchill.oldbeard.common import Quality
 from sickchill.show.Show import Show
 from sickchill.tv import TVShow
 
@@ -59,7 +59,6 @@ class ShowTests(unittest.TestCase):
                 if use_shows:
                     assert Show.find(shows, indexer_id) == result, (indexer_id, result, shows)
                 else:
-                    # noinspection PyTypeChecker
                     assert Show.find(None, indexer_id) == result, (indexer_id, result, shows)
 
         with self.assertRaises(MultipleShowObjectsException):

@@ -1,12 +1,11 @@
 import os
 
-from tornado.web import addslash
-
 import sickchill.start
 from sickchill import settings
-from sickchill.oldbeard import config, filters, ui
+from sickchill.helper import config, filters, ui
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -14,7 +13,7 @@ from sickchill.views.routes import Route
 class ConfigAnime(Config):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="config_anime.mako")
+        t = PageTemplate(rh=self, filename="config_anime.html")
 
         return t.render(
             submenu=self.ConfigMenu(),

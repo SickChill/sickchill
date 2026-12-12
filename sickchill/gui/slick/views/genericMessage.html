@@ -1,0 +1,6 @@
+{% extends "layouts/main.html" %}
+
+{% block content %}{{ ensure("genericMessage.html") }}
+<h2>{{ out("genericMessage.html", "subject", [], False) }}</h2>
+{{ out("genericMessage.html", "message", [], False) }}
+{% endblock %}

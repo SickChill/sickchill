@@ -1,7 +1,6 @@
 import sickchill.start
 from sickchill import settings
-from sickchill.helper import try_int
-from sickchill.oldbeard import ui
+from sickchill.helper import try_int, ui
 from sickchill.show.History import History as HistoryTool
 from sickchill.views.common import PageTemplate
 from sickchill.views.index import WebRoot
@@ -46,19 +45,19 @@ class History(WebRoot):
 
                 compact.append(history)
             else:
-                index = [
+                index = next(
                     i
                     for i, item in enumerate(compact)
                     if item["show_id"] == row["show_id"]
                     and item["season"] == row["season"]
                     and item["episode"] == row["episode"]
                     and item["quality"] == row["quality"]
-                ][0]
+                )
                 history = compact[index]
                 history["actions"].append(action)
                 history["actions"].sort(key=lambda x: x["time"], reverse=True)
 
-        t = PageTemplate(rh=self, filename="history.mako")
+        t = PageTemplate(rh=self, filename="history.html")
         submenu = [
             {"title": _("Remove Selected"), "path": "history/removeHistory", "icon": "fa fa-eraser", "class": "removehistory", "confirm": False},
             {"title": _("Clear History"), "path": "history/clearHistory", "icon": "fa fa-trash", "class": "clearhistory", "confirm": True},

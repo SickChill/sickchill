@@ -49,7 +49,6 @@ class ShowIndexer(object):
                     # Loop and find the right index
                     if indexer not in self.indexers:
                         for i in self.indexers:
-                            # noinspection PyUnresolvedReferences
                             if indexer in (self.name(i), self.slug(i)):
                                 indexer = i
 
@@ -103,7 +102,6 @@ class ShowIndexer(object):
             name_query = re.sub("[. -]", " ", name_query)
             for indexer_num in indexer:
                 search = (name_query, indexerid)[bool(indexerid)]
-                # noinspection PyUnresolvedReferences
                 logger.debug("Trying to find {} on {}".format(search, self.name(indexer_num)))
                 if indexerid:
                     result = self.indexers[indexer_num].get_series_by_id(indexerid, language)
@@ -114,7 +112,6 @@ class ShowIndexer(object):
                     # noinspection PyUnusedLocal
                     garbage = result.seriesName, result.id  # noqa: F841
                 except AttributeError:
-                    # noinspection PyUnresolvedReferences
                     logger.debug("Failed to find {} on {}".format(search, self.name(indexer_num)))
                     continue
 

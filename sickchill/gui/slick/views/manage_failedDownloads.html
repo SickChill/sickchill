@@ -1,0 +1,155 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgcHJvdmlkZXJzXG5mcm9tIHNpY2tjaGlsbC5wcm92aWRlcnMuR2VuZXJpY1Byb3ZpZGVyIGltcG9ydCBHZW5lcmljUHJvdmlkZXJcbiIsICJkZWZzIjogW119
+%%#}
+{% extends "layouts/main.html" %}
+
+{% block content %}{{ ensure("manage_failedDownloads.html") }}
+<div class="row">
+    <div class="col-lg-4 col-md-4 col-sm-4 col-xs-12 pull-right">
+        <div class="pull-right">
+            <label>
+                <span>{{ out("manage_failedDownloads.html", "_('Limit')", [], False) }}:</span>
+                <select
+                    id="limit"
+                    class="form-control form-control-inline input-sm"
+                    name="limit"
+                    title="limit"
+                >
+                    <option value="100" {{ out("manage_failedDownloads.html", "selected(limit == '100')", [], False) }}>{{ out("manage_failedDownloads.html", "_('100')", [], False) }}</option>
+                    <option value="250" {{ out("manage_failedDownloads.html", "selected(limit == '250')", [], False) }}>{{ out("manage_failedDownloads.html", "_('250')", [], False) }}</option>
+                    <option value="500" {{ out("manage_failedDownloads.html", "selected(limit == '500')", [], False) }}>{{ out("manage_failedDownloads.html", "_('500')", [], False) }}</option>
+                    <option value="0" {{ out("manage_failedDownloads.html", "selected(limit == '0')", [], False) }}>{{ out("manage_failedDownloads.html", "_('All')", [], False) }}</option>
+                </select>
+            </label>
+        </div>
+    </div>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        {% if py("manage_failedDownloads.html", "not header is UNDEFINED") %}
+        <h1 class="header">{{ out("manage_failedDownloads.html", "header", [], False) }}</h1>
+        {% else %}
+        <h1 class="title">{{ out("manage_failedDownloads.html", "title", [], False) }}</h1>
+        {% endif %}
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="horizontal-scroll">
+            <table id="failedTable" class="sickchillTable">
+                <thead>
+                    <tr>
+                        <th data-sorter="false" width="1%"></th>
+                        <th>
+                            <label>{{ out("manage_failedDownloads.html", "_('Release')", [], False) }}</label>
+                        </th>
+                        <th width="8%">
+                            <label>{{ out("manage_failedDownloads.html", "_('Size')", [], False) }}</label>
+                        </th>
+                        <th data-sorter="false" width="1%">
+                            <label for="removeCheck">{{ out("manage_failedDownloads.html", "_('Remove')", [], False) }}</label>
+                            <br>
+                            <input
+                                id="removeCheck"
+                                type="checkbox"
+                                class="bulkCheck"
+                            >
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for hItem in py("manage_failedDownloads.html", "failedResults") %}{{ push_frame() }}{{ loop_bind(loop, hItem=hItem) }}
+                    <tr>
+                        <td>
+                            {{ exec_py("manage_failedDownloads.html", "provider = providers.getProviderClass(GenericProvider.make_id(hItem[\"provider\"])) ") }}
+                            {% if py("manage_failedDownloads.html", "provider is not None") %}
+                            <img
+                                alt="{{ out("manage_failedDownloads.html", "provider.name", [], False) }}"
+                                height="16"
+                                src="{{ out("manage_failedDownloads.html", "static_url('images/providers/' + provider.image_name())", [], False) }}"
+                                title="{{ out("manage_failedDownloads.html", "provider.name", [], False) }}"
+                                width="16"
+                            >
+                            {% else %}
+                            <img
+                                alt="Missing provider"
+                                height="16"
+                                src="{{ out("manage_failedDownloads.html", "static_url('images/providers/missing.png')", [], False) }}"
+                                title="Missing provider"
+                                width="16"
+                            >
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span>&nbsp;{{ out("manage_failedDownloads.html", "hItem['release']", [], False) }}</span>
+                        </td>
+                        <td class="text-center">
+                            {% if py("manage_failedDownloads.html", "hItem[\"size\"] != -1") %} {{ out("manage_failedDownloads.html", "round(hItem[\"size\"] / 10e+5, 2)", [], False) }} MB
+                            {% else %} <i>{{ out("manage_failedDownloads.html", "_(\"Unknown\")", [], False) }}</i>
+                            {% endif %} </td>
+                        <td class="text-center">
+                            <input
+                                id="remove-{{ out("manage_failedDownloads.html", "hItem[\"release\"]", ["u"], False) }}"
+                                type="checkbox"
+                                class="removeCheck"
+                                aria-label="{{ out("manage_failedDownloads.html", "_('Remove {release}').format(release=hItem['release'])", [], False) }}"
+                            >
+                        </td>
+                    </tr>
+                    {{ pop_frame() }}{% endfor %}{% for hItem in py("manage_failedDownloads.html", "deadUrls") %}{{ push_frame() }}{{ loop_bind(loop, hItem=hItem) }}
+                    <tr>
+                        <td>
+                            {{ exec_py("manage_failedDownloads.html", "provider = providers.getProviderClass(GenericProvider.make_id(hItem[\"provider\"])) ") }}
+                            {% if py("manage_failedDownloads.html", "provider is not None") %}
+                            <img
+                                alt="{{ out("manage_failedDownloads.html", "provider.name", [], False) }}"
+                                height="16"
+                                src="{{ out("manage_failedDownloads.html", "static_url('images/providers/' + provider.image_name())", [], False) }}"
+                                title="{{ out("manage_failedDownloads.html", "provider.name", [], False) }}"
+                                width="16"
+                            >
+                            {% else %}
+                            <img
+                                alt="Missing provider"
+                                height="16"
+                                src="{{ out("manage_failedDownloads.html", "static_url('images/providers/missing.png')", [], False) }}"
+                                title="Missing provider"
+                                width="16"
+                            >
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span>&nbsp;{{ out("manage_failedDownloads.html", "(hItem['name'] or hItem['url'])", ["h"], False) }}</span>
+                            {% if py("manage_failedDownloads.html", "hItem['name'] and hItem['name'] != hItem['url']") %} <br>
+                            <span class="text-muted">{{ out("manage_failedDownloads.html", "hItem['url']", ["h"], False) }}</span>
+                            {% endif %} </td>
+                        <td class="text-center">
+                            <i>{{ out("manage_failedDownloads.html", "_(\"Dead link\")", [], False) }}</i>
+                        </td>
+                        <td class="text-center">
+                            <input
+                                id="dead-{{ out("manage_failedDownloads.html", "loop.index", [], False) }}"
+                                type="checkbox"
+                                class="removeCheck"
+                                aria-label="{{ out("manage_failedDownloads.html", "_('Remove')", [], False) }}"
+                                data-dead-url="{{ out("manage_failedDownloads.html", "hItem['url']", ["h"], False) }}"
+                            >
+                        </td>
+                    </tr>
+                    {{ pop_frame() }}{% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="4" rowspan="1">
+                            <input
+                                id="submitMassRemove"
+                                type="button"
+                                class="btn pull-right"
+                                value="{{ out("manage_failedDownloads.html", "_('Submit')", [], False) }}"
+                            >
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,15 +1,14 @@
 import os
 
-from tornado.web import addslash
-
 import sickchill.start
 from sickchill import logger, settings
-from sickchill.helper import try_int
+from sickchill.common import Quality
+from sickchill.helper import config, filters, helpers, try_int, ui
 from sickchill.init_helpers import setup_gettext
-from sickchill.oldbeard import config, filters, helpers, ui
-from sickchill.oldbeard.common import Quality
+from sickchill.providers.metadata.fanart_api import register_posted_fanart_client_key, update_fanart_client_key
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -17,7 +16,7 @@ from sickchill.views.routes import Route
 class ConfigGeneral(Config):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="config_general.mako")
+        t = PageTemplate(rh=self, filename="config_general.html")
 
         return t.render(
             title=_("Config - General"), header=_("General Configuration"), topmenu="config", submenu=self.ConfigMenu(), controller="config", action="index"
@@ -53,6 +52,9 @@ class ConfigGeneral(Config):
         ui.notifications.message(_("Saved Defaults"), _('Your "add show" defaults have been set to your current selections.'))
 
     def saveGeneral(self):
+        # Before log_size and the other fields. A parse error logs the raw POST body.
+        register_posted_fanart_client_key(self.get_body_argument("fanart_client_key", default="") or "")
+
         gui_language = self.get_body_argument("gui_language", default=None)
         encryption_version = self.get_body_argument("encryption_version", default=None)
         indexer_default = self.get_body_argument("indexer_default", default=None)
@@ -146,11 +148,8 @@ class ConfigGeneral(Config):
         tvdb_changed = new_tvdb_key != (settings.TVDB_V4_APIKEY or "") or (new_tvdb_pin or "") != (settings.TVDB_V4_PIN or "")
         settings.TVDB_V4_APIKEY = new_tvdb_key
         settings.TVDB_V4_PIN = new_tvdb_pin
-        logger.censored_items[("General", "tvdb_v4_apikey")] = settings.TVDB_V4_APIKEY
-        if settings.TVDB_V4_PIN:
-            logger.censored_items[("General", "tvdb_v4_pin")] = settings.TVDB_V4_PIN
-        elif ("General", "tvdb_v4_pin") in logger.censored_items:
-            del logger.censored_items[("General", "tvdb_v4_pin")]
+        logger.register_censored(("General", "tvdb_v4_apikey"), settings.TVDB_V4_APIKEY)
+        logger.register_censored(("General", "tvdb_v4_pin"), settings.TVDB_V4_PIN)
         if tvdb_changed:
             # Force next TVDB call to rebuild client/token with new credentials
             try:
@@ -161,6 +160,8 @@ class ConfigGeneral(Config):
                         indexer.clear_episode_cache()
             except Exception as error:
                 logger.debug(f"Could not reset TVDB client after credential change: {error}")
+
+        update_fanart_client_key(self.get_body_argument("fanart_client_key", default="") or "")
 
         # Trakt account credentials (Indexer / Data) — notify toggles stay on Notifications
         # Trakt VIP API app required; known-revoked stock Client IDs are rejected.
@@ -187,7 +188,7 @@ class ConfigGeneral(Config):
         if key_changed:
             settings.TRAKT_ACCESS_TOKEN = None
             settings.TRAKT_REFRESH_TOKEN = None
-        from sickchill.oldbeard.trakt_api.trakt import refresh_trakt_pin_url
+        from sickchill.clients.trakt_api.trakt import refresh_trakt_pin_url
 
         refresh_trakt_pin_url()
 

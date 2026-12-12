@@ -6,7 +6,7 @@ import unittest
 from configobj import ConfigObj
 
 from sickchill import settings
-from sickchill.oldbeard.config import peek_setting_str
+from sickchill.helper.config import peek_setting_str
 from sickchill.plugins.api import PluginKind, clear_registry
 from sickchill.plugins.manager import PluginManager
 from sickchill.plugins.metadata import FIRST_PARTY_METADATA_MODULES, load_first_party_metadata
@@ -67,9 +67,9 @@ class MetadataPluginTests(unittest.TestCase):
         self.assertTrue(any("General.metadata_kodi -> METADATA[[kodi]]" in line for line in logs.output))
         kodi = read_metadata_section(cfg, "kodi")
         self.assertEqual(pack_flags(kodi), packed)
-        self.assertTrue(kodi.get("episode_metadata") in (True, "True", "true", 1, "1"))
-        self.assertTrue(kodi.get("poster") in (True, "True", "true", 1, "1"))
-        self.assertTrue(kodi.get("episode_thumbnails") in (True, "True", "true", 1, "1"))
+        self.assertIn(kodi.get("episode_metadata"), (True, "True", "true", 1, "1"))
+        self.assertIn(kodi.get("poster"), (True, "True", "true", 1, "1"))
+        self.assertIn(kodi.get("episode_thumbnails"), (True, "True", "true", 1, "1"))
 
         self.assertIn("General", cfg)
         self.assertEqual(cfg["General"].get("other_setting"), "keep-me")

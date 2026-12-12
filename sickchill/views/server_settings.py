@@ -1,38 +1,163 @@
-import asyncio
+"""Flask listener on ``WEB_PORT``.
+
+The socket is bound here. Werkzeug's ``make_server`` is given that file
+descriptor so an address already in use is reported by this thread and
+does not call ``sys.exit``. ``shutdown`` stops the accept loop and
+closes the socket before a restarting process binds the same port.
+"""
+
+from __future__ import annotations
+
 import errno
+import gzip
 import os
+import socket
+import ssl
 import threading
 from socket import error as socket_error
-from typing import Any, Dict
 
-from tornado.ioloop import IOLoop
-from tornado.platform.asyncio import AnyThreadEventLoopPolicy
-from tornado.web import Application, RedirectHandler, StaticFileHandler, url
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import sickchill.start
 from sickchill import logger, settings
-from sickchill.oldbeard.helpers import create_https_certificates, generateApiKey
-from sickchill.views import CalendarHandler, LoginHandler, LogoutHandler, MoviesHandler
-from sickchill.views.api import ApiHandler, KeyHandler
-from sickchill.views.routes import Route
+from sickchill.helper.helpers import create_https_certificates, generateApiKey
+
+_GZIP_MARKERS = ("text/", "json", "javascript", "xml")
+_HANDSHAKE_TIMEOUT = 0.5
+# An idle connection used to stay open for up to one hour.
+# This bounds each socket operation. An active response is not given a shorter deadline.
+_REQUEST_TIMEOUT = 3600
 
 
-class SickChillStaticFileHandler(StaticFileHandler):
-    @classmethod
-    def make_static_url(cls, settings: Dict[str, Any], path: str, include_version: bool = True) -> str:
-        url = settings.get("static_url_prefix", "/static/") + path
-        if not include_version:
-            return url
+def _coding_quality(parameters: list[str]) -> float:
+    for parameter in parameters:
+        name, separator, raw = parameter.partition("=")
+        if separator and name.strip().lower() == "q":
+            try:
+                return float(raw.strip())
+            except ValueError:
+                return 0.0
+    return 1.0
 
-        custom_settings = settings.copy()
-        if "cache/" in path:
-            custom_settings["static_path"] = os.path.dirname(sickchill.settings.CACHE_DIR)
 
-        version_hash = cls.get_version(custom_settings, path)
-        if not version_hash:
-            return url
+def _accepts_gzip(header: str) -> bool:
+    """True when gzip is acceptable. An explicit ``q=0`` rejects it."""
+    gzip_quality = None
+    star_quality = 0.0
+    saw_star = False
+    for part in header.split(","):
+        pieces = [piece.strip() for piece in part.split(";") if piece.strip()]
+        if not pieces:
+            continue
+        coding = pieces[0].lower()
+        quality = _coding_quality(pieces[1:])
+        if coding == "gzip":
+            gzip_quality = quality
+        elif coding == "*":
+            saw_star = True
+            star_quality = quality
+    if gzip_quality is not None:
+        return gzip_quality > 0
+    return saw_star and star_quality > 0
 
-        return "%s?v=%s" % (url, version_hash)
+
+def _eligible(headers) -> bool:
+    content_type = ""
+    encoding = ""
+    for key, value in headers:
+        lowered = key.lower()
+        if lowered == "content-type":
+            content_type = value.lower()
+        elif lowered == "content-encoding":
+            encoding = value.lower()
+    if encoding or content_type.startswith("image/"):
+        return False
+    return any(marker in content_type for marker in _GZIP_MARKERS)
+
+
+def _ensure_vary(headers: list) -> None:
+    indexes = [index for index, (key, _value) in enumerate(headers) if key.lower() == "vary"]
+    if not indexes:
+        headers.append(("Vary", "Accept-Encoding"))
+        return
+    present = set()
+    for index in indexes:
+        present.update(part.strip().lower() for part in headers[index][1].split(",") if part.strip())
+    if "*" in present or "accept-encoding" in present:
+        return
+    key, value = headers[indexes[0]]
+    headers[indexes[0]] = (key, f"{value}, Accept-Encoding")
+
+
+def _limit_request_wait(server) -> None:
+    """Stop a client that connects and sends nothing from holding a worker."""
+    original = server.process_request_thread
+
+    def process_request_thread(request, client_address):
+        try:
+            request.settimeout(_REQUEST_TIMEOUT)
+        except OSError:
+            logger.debug("Could not set the request timeout", exc_info=True)
+            try:
+                request.close()
+            except Exception:
+                pass
+            return
+        return original(request, client_address)
+
+    server.process_request_thread = process_request_thread
+
+
+class GzipMiddleware:
+    """Compress text responses when the browser accepts gzip."""
+
+    def __init__(self, app):
+        self.app = app
+
+    def __call__(self, environ, start_response):
+        if not _accepts_gzip(environ.get("HTTP_ACCEPT_ENCODING", "")):
+
+            def start(status, headers, exc_info=None):
+                copied = list(headers)
+                if _eligible(copied):
+                    _ensure_vary(copied)
+                return start_response(status, copied, exc_info)
+
+            return self.app(environ, start)
+
+        captured = {}
+
+        def capture(status, headers, exc_info=None):
+            copied = list(headers)
+            captured["status"] = status
+            captured["headers"] = copied
+            if not _eligible(copied):
+                return start_response(status, copied, exc_info)
+            return lambda data: None
+
+        iterable = self.app(environ, capture)
+        headers = captured.get("headers")
+        if not headers or not _eligible(headers):
+            # The server owns close() on a response we did not read.
+            return iterable
+
+        try:
+            body = b"".join(iterable)
+        finally:
+            close = getattr(iterable, "close", None)
+            if close is not None:
+                close()
+
+        _ensure_vary(headers)
+        if body:
+            payload = gzip.compress(body)
+            rewritten = [(key, value) for key, value in headers if key.lower() not in {"content-length", "content-encoding"}]
+            rewritten.append(("Content-Encoding", "gzip"))
+            rewritten.append(("Content-Length", str(len(payload))))
+            start_response(captured.get("status", "200 OK"), rewritten)
+            return [payload]
+        start_response(captured.get("status", "200 OK"), headers)
+        return [body]
 
 
 class SCWebServer(threading.Thread):
@@ -41,10 +166,14 @@ class SCWebServer(threading.Thread):
         self.daemon = True
         self.alive = True
         self.name = "WEBSERVER"
+        self._serving = False
+        self._lock = threading.Lock()
 
-        self.options = options
+        self.options = dict(options or {})
 
-        if settings.WEB_HOST and settings.WEB_HOST != "0.0.0.0":
+        if "host" in self.options:
+            web_host = self.options["host"]
+        elif settings.WEB_HOST and settings.WEB_HOST != "0.0.0.0":
             web_host = settings.WEB_HOST
         else:
             web_host = ("0.0.0.0", "")[settings.WEB_IPV6]
@@ -54,182 +183,181 @@ class SCWebServer(threading.Thread):
                 "data_root": os.path.join(settings.PROG_DIR, "gui", settings.GUI_NAME),
                 "web_root": settings.WEB_ROOT,
                 "host": web_host,
-                "enable_https": settings.ENABLE_HTTPS,
+                "enable_https": self.options.get("enable_https", settings.ENABLE_HTTPS),
                 "handle_reverse_proxy": settings.HANDLE_REVERSE_PROXY,
                 "log_dir": (None, settings.LOG_DIR)[settings.WEB_LOG],
-                # 'username': oldbeard.WEB_USERNAME or '',
-                # 'password': oldbeard.WEB_PASSWORD or '',
             }
         )
-
         self.options.setdefault("port", settings.WEB_PORT or 8081)
 
         self.server = None
-        self.ioloop = None
 
-        # web root
         if self.options["web_root"]:
             settings.WEB_ROOT = self.options["web_root"] = "/" + self.options["web_root"].strip("/")
 
-        # api root
         if not settings.API_KEY:
             settings.API_KEY = generateApiKey()
         self.options["api_root"] = f"{settings.WEB_ROOT}/api/{settings.API_KEY}"
 
-        # tornado setup
         self.enable_https = self.options["enable_https"]
-
-        self.https_cert = None
-        if settings.HTTPS_CERT:
-            self.https_cert = os.path.realpath(settings.HTTPS_CERT)
-            if not os.path.exists(self.https_cert) and not os.path.isabs(self.https_cert):
-                self.https_cert = os.path.realpath(os.path.join(settings.DATA_DIR, settings.HTTPS_CERT))
-
-        self.https_key = None
-        if settings.HTTPS_KEY:
-            self.https_key = os.path.realpath(settings.HTTPS_KEY)
-            if not os.path.exists(self.https_key) and not os.path.isabs(self.https_key):
-                self.https_key = os.path.realpath(os.path.join(settings.DATA_DIR, settings.HTTPS_KEY))
+        self.https_cert = self._resolve_path(settings.HTTPS_CERT)
+        self.https_key = self._resolve_path(settings.HTTPS_KEY)
 
         if self.enable_https:
-            # If either the HTTPS certificate or key do not exist, make some self-signed ones.
-            if not (
-                self.https_cert and os.path.exists(self.https_cert) and self.https_key and os.path.exists(self.https_key)
-            ) and not create_https_certificates(self.https_cert, self.https_key):
+            cert_ready = self.https_cert and os.path.exists(self.https_cert) and self.https_key and os.path.exists(self.https_key)
+            if not cert_ready and not create_https_certificates(self.https_cert, self.https_key):
                 logger.info("Unable to create CERT/KEY files, disabling HTTPS")
                 settings.ENABLE_HTTPS = self.enable_https = False
-
-            if not (os.path.exists(self.https_cert) and os.path.exists(self.https_key)):
+            if not (self.https_cert and self.https_key and os.path.exists(self.https_cert) and os.path.exists(self.https_key)):
                 logger.warning("Disabled HTTPS because of missing CERT and KEY files")
                 settings.ENABLE_HTTPS = self.enable_https = False
 
-        asyncio.set_event_loop_policy(AnyThreadEventLoopPolicy())
+    @staticmethod
+    def _resolve_path(configured):
+        if not configured:
+            return None
+        path = os.path.realpath(configured)
+        if not os.path.exists(path) and not os.path.isabs(configured):
+            path = os.path.realpath(os.path.join(settings.DATA_DIR, configured))
+        return path
 
-        # Load the app
-        self.app = Application(
-            [],
-            debug=self.options.get("debug"),
-            autoreload=bool(self.options.get("debug")),
-            gzip=settings.WEB_USE_GZIP,
-            cookie_secret=settings.WEB_COOKIE_SECRET,
-            login_url=f"{self.options['web_root']}/login/",
-            static_path=self.options["data_root"],
-            static_url_prefix=f"{self.options['web_root']}/",
-            static_handler_class=SickChillStaticFileHandler,
-        )
+    def _listen_host(self) -> str:
+        host = self.options["host"]
+        if host == "":
+            return "::"
+        return host
 
-        # Static File Handlers
-        self.app.add_handlers(
-            ".*$",
-            [
-                url(
-                    rf"{self.options['web_root']}/(favicon\.ico)",
-                    SickChillStaticFileHandler,
-                    {"path": os.path.join(self.options["data_root"], "images/ico")},
-                    name="favicon",
-                ),
-                url(
-                    rf"{self.options['web_root']}/images/(.*)",
-                    SickChillStaticFileHandler,
-                    {"path": os.path.join(self.options["data_root"], "images")},
-                    name="images",
-                ),
-                url(
-                    rf"{self.options['web_root']}/cache/images/(.*)",
-                    SickChillStaticFileHandler,
-                    {"path": os.path.join(settings.CACHE_DIR, "images")},
-                    name="image_cache",
-                ),
-                url(rf"{self.options['web_root']}/css/(.*)", SickChillStaticFileHandler, {"path": os.path.join(self.options["data_root"], "css")}, name="css"),
-                url(rf"{self.options['web_root']}/js/(.*)", SickChillStaticFileHandler, {"path": os.path.join(self.options["data_root"], "js")}, name="js"),
-                url(
-                    rf"{self.options['web_root']}/fonts/(.*)",
-                    SickChillStaticFileHandler,
-                    {"path": os.path.join(self.options["data_root"], "fonts")},
-                    name="fonts",
-                ),
-            ],
-        )
+    def _bind(self) -> socket.socket:
+        host = self.options["host"]
+        port = int(self.options["port"])
+        if host == "" or ":" in host:
+            family = socket.AF_INET6
+            address = (host.strip("[]") or "::", port)
+        else:
+            family = socket.AF_INET
+            address = (host, port)
+        sock = socket.socket(family, socket.SOCK_STREAM)
+        try:
+            if host == "":
+                sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(address)
+            sock.listen(128)
+            sock.set_inheritable(True)
+        except Exception:
+            sock.close()
+            raise
+        self.options["port"] = sock.getsockname()[1]
+        return sock
 
-        # Main Handlers
-        self.app.add_handlers(
-            ".*$",
-            [
-                url(rf"{self.options['api_root']}(/?.*)", ApiHandler, name="api"),
-                url(rf"{self.options['web_root']}/getkey(/?.*)", KeyHandler, name="get_api_key"),
-                url(rf"{self.options['web_root']}/api/builder", RedirectHandler, {"url": self.options["web_root"] + "/apibuilder/"}, name="apibuilder"),
-                url(rf"{self.options['web_root']}/login(/?)", LoginHandler, name="login"),
-                url(rf"{self.options['web_root']}/logout(/?)", LogoutHandler, name="logout"),
-                url(rf"{self.options['web_root']}/calendar/?", CalendarHandler, name="calendar"),
-                url(rf"{self.options['web_root']}/movies/(?P<route>details)/(?P<slug>.*)/", MoviesHandler, name="movies-details"),
-                url(rf"{self.options['web_root']}/movies/(?P<route>remove)/(?P<pk>.*)/", MoviesHandler, name="movies-remove"),
-                url(rf"{self.options['web_root']}/movies/(?P<route>add)/", MoviesHandler, name="movies-add"),
-                url(rf"{self.options['web_root']}/movies/(?P<route>search)/", MoviesHandler, name="movies-search"),
-                url(rf"{self.options['web_root']}/movies/(?P<route>list)/", MoviesHandler, name="movies-list"),
-                url(rf"{self.options['web_root']}/movies/(.*)", MoviesHandler, name="movies"),
-                # routes added by @route decorator
-                # Plus naked index with missing web_root prefix
-            ]
-            + Route.get_routes(self.options["web_root"]),
-        )
+    def _build_app(self):
+        from frontend.app import create_app
+
+        app = create_app()
+        if settings.WEB_USE_GZIP:
+            app.wsgi_app = GzipMiddleware(app.wsgi_app)
+        if settings.HANDLE_REVERSE_PROXY:
+            app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+        return app
+
+    def _defer_tls_handshake(self, server, context) -> None:
+        """Werkzeug 3.1 wraps the listening socket, so handshake on the worker."""
+        server.ssl_context = context
+        original = server.process_request_thread
+
+        def process_request_thread(request, client_address):
+            wrapped = None
+            try:
+                request.settimeout(_HANDSHAKE_TIMEOUT)
+                wrapped = context.wrap_socket(request, server_side=True)
+                wrapped.settimeout(_REQUEST_TIMEOUT)
+            except Exception:
+                logger.debug("TLS handshake failed", exc_info=True)
+                try:
+                    (wrapped or request).close()
+                except Exception:
+                    pass
+                return
+            return original(wrapped, client_address)
+
+        server.process_request_thread = process_request_thread
+
+    def _fail_start(self, ex: BaseException) -> None:
+        err_msg = ""
+        if isinstance(ex, socket_error) and ex.errno == errno.EADDRINUSE:
+            if settings.LAUNCH_BROWSER and not self.daemon:
+                sickchill.start.launchBrowser("https" if settings.ENABLE_HTTPS else "http", self.options["port"], settings.WEB_ROOT)
+                logger.info("Launching browser and exiting")
+            err_msg = "already in use!"
+        logger.info(f"Could not start webserver on port {self.options['port']}: {err_msg or ex}")
+        # noinspection PyProtectedMember
+        os._exit(1)
 
     def run(self):
-        if self.enable_https:
-            protocol = "https"
-            ssl_options = {"certfile": self.https_cert, "keyfile": self.https_key}
-        else:
-            protocol = "http"
-            ssl_options = None
+        if not self.alive:
+            return
 
+        protocol = "https" if self.enable_https else "http"
         logger.info(f"Starting SickChill on {protocol}://{self.options['host']}:{self.options['port']}/")
-
         try:
-            self.server = self.app.listen(
-                self.options["port"], self.options["host"], ssl_options=ssl_options, xheaders=settings.HANDLE_REVERSE_PROXY, protocol=protocol
-            )
+            sock = self._bind()
         except socket_error as ex:
-            err_msg = ""
-            if ex.errno == errno.EADDRINUSE:  # Address/port combination already in use
-                if settings.LAUNCH_BROWSER and not self.daemon:
-                    sickchill.start.launchBrowser("https" if settings.ENABLE_HTTPS else "http", self.options["port"], settings.WEB_ROOT)
-                    logger.info("Launching browser and exiting")
-                err_msg = "already in use!"
-
-            logger.info(f"Could not start webserver on port {self.options['port']}: {err_msg or ex}")
-            # noinspection PyProtectedMember
-            os._exit(1)
+            self._fail_start(ex)
+            return
         except Exception as ex:
-            logger.info(f"Could not start webserver on port {self.options['port']}: {ex}")
+            self._fail_start(ex)
+            return
 
-            # noinspection PyProtectedMember
-            os._exit(1)
+        with self._lock:
+            if not self.alive:
+                sock.close()
+                return
 
         try:
-            self.ioloop = IOLoop.current()
-            if not self.alive:
-                # shutdown() ran before the loop was assigned; stop the listener now.
-                self._stop_serving()
+            from werkzeug.serving import make_server
+
+            app = self._build_app()
+            server = make_server(
+                self._listen_host(),
+                int(self.options["port"]),
+                app,
+                threaded=True,
+                fd=sock.fileno(),
+            )
+            server.timeout = _HANDSHAKE_TIMEOUT
+            if self.enable_https:
+                context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                context.load_cert_chain(self.https_cert, self.https_key)
+                self._defer_tls_handshake(server, context)
             else:
-                self.ioloop.start()
-            if self.ioloop is not None:
-                self.ioloop.close(True)
-        except (IOError, ValueError):
-            # Ignore errors like "ValueError: I/O operation on closed kqueue fd". These might be thrown during a reload.
-            pass
+                _limit_request_wait(server)
+            sock.close()
+        except Exception as ex:
+            sock.close()
+            self._fail_start(ex)
+            return
+
+        with self._lock:
+            if not self.alive:
+                server.server_close()
+                return
+            self.server = server
+            self._serving = True
+        try:
+            while self.alive:
+                try:
+                    server.handle_request()
+                except OSError:
+                    if not self.alive:
+                        break
+                    raise
+        finally:
+            with self._lock:
+                self._serving = False
+            server.server_close()
+            if self.server is server:
+                self.server = None
 
     def shutdown(self):
+        """Stop accepting. The serve loop closes the socket when it exits."""
         self.alive = False
-        ioloop = self.ioloop
-        if ioloop is None:
-            # run() will see alive=False after listen and stop the bound socket.
-            return
-        # IOLoop.stop() is not safe from the EVENT-QUEUE thread; AnyThreadEventLoopPolicy
-        # would stop a different loop and leave the listening socket bound.
-        ioloop.add_callback(self._stop_serving)
-
-    def _stop_serving(self):
-        if self.server is not None:
-            self.server.stop()
-            self.server = None
-        if self.ioloop is not None:
-            self.ioloop.stop()

@@ -1,4 +1,3 @@
-import datetime
 import json
 import os
 import re
@@ -6,22 +5,22 @@ import traceback
 from urllib.parse import quote_plus
 
 import dateutil.parser
-from tornado.web import HTTPError
 
 import sickchill
-from sickchill import logger, settings
-from sickchill.helper import sanitize_filename, try_int
+from sickchill import db, logger, settings
+from sickchill.clients.trakt_api import TraktAPI, trakt_credentials_configured
+from sickchill.clients.trakt_api.traktTrending import trakt_trending
+from sickchill.common import Quality, parse_anime_form
+from sickchill.helper import config, helpers, sanitize_filename, try_int, ui
 from sickchill.helper.list_status import build_list_status
-from sickchill.oldbeard import config, db, helpers, tmdbLists, tvmazePremieres, ui
-from sickchill.oldbeard.blackandwhitelist import short_group_names
-from sickchill.oldbeard.common import Quality, parse_anime_form
-from sickchill.oldbeard.trakt_api import TraktAPI, trakt_credentials_configured
-from sickchill.oldbeard.traktTrending import trakt_trending
+from sickchill.show import tmdbLists, tvmazePremieres
+from sickchill.show.blackandwhitelist import short_group_names
 from sickchill.show.recommendations.imdb import imdb_popular
 from sickchill.show.Show import Show
 from sickchill.tv import TVShow
 from sickchill.views.common import PageTemplate
 from sickchill.views.home import Home
+from sickchill.views.http import HTTPError
 from sickchill.views.routes import Route
 
 # TMDB + TVMaze discovery. Legacy traktList= values still alias here when source=tmdb.
@@ -101,7 +100,7 @@ def _trakt_list_options():
 @Route("/addShows(/?.*)", name="addShows")
 class AddShows(Home):
     def index(self):
-        t = PageTemplate(rh=self, filename="addShows.mako")
+        t = PageTemplate(rh=self, filename="addShows.html")
         return t.render(
             title=_("Add Shows"),
             header=_("Add Shows"),
@@ -222,7 +221,7 @@ class AddShows(Home):
         return json.dumps({"results": final_results, "langid": lang_id, "success": len(final_results) > 0})
 
     def massAddTable(self):
-        t = PageTemplate(rh=self, filename="home_massAddTable.mako")
+        t = PageTemplate(rh=self, filename="home_massAddTable.html")
         root_dirs = self.get_arguments("rootDir")
         if not root_dirs:
             return _("No folders selected.")
@@ -253,7 +252,8 @@ class AddShows(Home):
                 cur_dir = {
                     "dir": cur_path,
                     "existing_info": (None, None, None),
-                    "display_dir": "<b>" + os.path.dirname(cur_path) + os.sep + "</b>" + os.path.basename(cur_path),
+                    "display_parent": os.path.dirname(cur_path) + os.sep,
+                    "display_name": os.path.basename(cur_path),
                 }
 
                 dir_results = main_db_con.select("SELECT indexer_id FROM tv_shows WHERE location = ? LIMIT 1", [cur_path])
@@ -300,7 +300,7 @@ class AddShows(Home):
         if not discovery_indexer_id:
             discovery_indexer_id = try_int(self.get_query_argument("indexer_id", default="0"), 0)
 
-        t = PageTemplate(rh=self, filename="addShows_newShow.mako")
+        t = PageTemplate(rh=self, filename="addShows_newShow.html")
 
         indexer, show_dir, pipe_indexer_id, show_name = self.split_extra_show(show_to_add)
 
@@ -432,7 +432,7 @@ class AddShows(Home):
             list_options = _tmdb_list_options()
             title = _("The Lists")
 
-        t = PageTemplate(rh=self, filename="addShows_trendingShows.mako")
+        t = PageTemplate(rh=self, filename="addShows_trendingShows.html")
         return t.render(
             title=title,
             header=title,
@@ -449,7 +449,7 @@ class AddShows(Home):
 
     def getTrendingShows(self):
         """AJAX fragment: TMDB/TVMaze or Trakt discovery cards."""
-        t = PageTemplate(rh=self, filename="trendingShows.mako")
+        t = PageTemplate(rh=self, filename="trendingShows.html")
 
         source, raw = self._discovery_source_from_query(self)
         trending_shows = []
@@ -543,7 +543,7 @@ class AddShows(Home):
         """
         Fetches data from IMDB to show a list of popular shows.
         """
-        t = PageTemplate(rh=self, filename="addShows_popularShows.mako")
+        t = PageTemplate(rh=self, filename="addShows_popularShows.html")
         try:
             popular = imdb_popular.fetch_popular_shows()
             popular_shows = []
@@ -634,7 +634,7 @@ class AddShows(Home):
         """
         Prints out the page to add existing shows from a root dir
         """
-        t = PageTemplate(rh=self, filename="addShows_addExistingShow.mako")
+        t = PageTemplate(rh=self, filename="addShows_addExistingShow.html")
         return t.render(
             enable_anime_options=False, title=_("Existing Show"), header=_("Existing Show"), topmenu="home", controller="addShows", action="addExistingShow"
         )

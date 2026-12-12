@@ -1,14 +1,13 @@
 import os
 
-from tornado.web import addslash
-
 import sickchill.start
 from sickchill import logger, settings
-from sickchill.helper import try_int
-from sickchill.oldbeard import config, naming, ui
-from sickchill.oldbeard.common import NAMING_LIMITED_EXTEND_E_PREFIXED
+from sickchill.common import NAMING_LIMITED_EXTEND_E_PREFIXED
+from sickchill.helper import config, try_int, ui
+from sickchill.show import naming
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
+from sickchill.views.http import addslash
 from sickchill.views.routes import Route
 
 
@@ -16,7 +15,7 @@ from sickchill.views.routes import Route
 class ConfigPostProcessing(Config):
     @addslash
     def index(self):
-        t = PageTemplate(rh=self, filename="config_postProcessing.mako")
+        t = PageTemplate(rh=self, filename="config_postProcessing.html")
 
         return t.render(
             submenu=self.ConfigMenu(),

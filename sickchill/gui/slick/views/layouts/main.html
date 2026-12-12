@@ -1,0 +1,533 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmltcG9ydCByZVxuZnJvbSB0aW1lIGltcG9ydCB0aW1lXG5mcm9tIHVybGxpYi5wYXJzZSBpbXBvcnQgdXJsam9pblxuXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgbG9nZ2VyLCBzZXR0aW5nc1xuZnJvbSBzaWNrY2hpbGwuaGVscGVyLmNvbW1vbiBpbXBvcnQgcHJldHR5X2ZpbGVfc2l6ZVxuZnJvbSBzaWNrY2hpbGwuaW5pdF9oZWxwZXJzIGltcG9ydCBnZXRfY3VycmVudF92ZXJzaW9uXG5mcm9tIHNpY2tjaGlsbC5sb2dnaW5nLndlYmxvZyBpbXBvcnQgV2ViRXJyb3JWaWV3ZXJcbmZyb20gc2lja2NoaWxsLmhlbHBlci5maWx0ZXJzIGltcG9ydCBoaWRlXG5mcm9tIHNpY2tjaGlsbC5oZWxwZXIuaGVscGVycyBpbXBvcnQgYW5vbl91cmxcbmZyb20gc2lja2NoaWxsLnNob3cuU2hvdyBpbXBvcnQgU2hvd1xuXG4jIHJlc291cmNlIG1vZHVsZSBpcyB1bml4IG9ubHlcbnRyeTpcbiAgICBpbXBvcnQgcmVzb3VyY2VcbmV4Y2VwdCBJbXBvcnRFcnJvcjpcbiAgICByZXNvdXJjZSA9IE5vbmVcbiIsICJkZWZzIjogW119
+%%#}
+{{ ensure("layouts/main.html") }}
+<!doctype html>
+<html lang="{{ out("layouts/main.html", "settings.GUI_LANG", [], False) }}">
+    <head>
+        <meta charset="UTF-8">
+        <meta content="text/html; charset=utf-8" http-equiv="Content-Type">
+        <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" name="viewport">
+        <title>SickChill - {{ out("layouts/main.html", "title", [], False) }}</title>
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/vendor.min.css')", [], False) }}"
+            rel="stylesheet"
+        >
+
+        {{ exec_py("layouts/main.html", "themeColors = { \"dark\": \"#15528F\", \"light\": \"#333333\" } ") }}
+        <!-- Android -->
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/browser.css')", [], False) }}"
+            rel="stylesheet"
+        >
+
+        <!-- Windows Phone -->
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/font-awesome.min.css')", [], False) }}"
+            rel="stylesheet"
+        >
+        <!-- iOS -->
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/fork-awesome.min.css')", [], False) }}"
+            rel="stylesheet"
+        >
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/lib/jquery-ui-1.10.4.custom.min.css')", [], False) }}"
+            rel="stylesheet"
+        >
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/lib/jquery.qtip-2.2.1.min.css')", [], False) }}"
+            rel="stylesheet"
+        >
+
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/style.css')", [], False) }}"
+            rel="stylesheet"
+        >
+
+        <!--[if lt IE 9]>
+            <script src="{{ out("layouts/main.html", "static_url('js/html5shiv.min.js')", [], False) }}"></script>
+            <script src="{{ out("layouts/main.html", "static_url('js/respond.min.js')", [], False) }}"></script>
+            <![endif]-->
+
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/print.css')", [], False) }}"
+            rel="stylesheet"
+        >
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/country-flags.css')", [], False) }}"
+            rel="stylesheet"
+        >
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('css/jquery-ui-custom.css')", [], False) }}"
+            rel="stylesheet"
+        >
+
+        {% if py("layouts/main.html", "settings.THEME_NAME != \"light\"") %}
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url(urljoin('css/', '.'.join((settings.THEME_NAME, 'css'))))", [], False) }}"
+            rel="stylesheet"
+        >
+        {% endif %}
+        {% block css %}{{ ensure("layouts/main.html") }}{% endblock %}
+        {% if py("layouts/main.html", "settings.CUSTOM_CSS") %}
+        <link
+            
+            href="{{ out("layouts/main.html", "static_url('ui/custom.css', include_version=False)", [], False) }}"
+            rel="stylesheet"
+        >
+        {% endif %}
+        <meta content="noindex, nofollow" name="robots">
+
+        <meta content="IE=edge" http-equiv="X-UA-Compatible">
+        <meta content="{{ out("layouts/main.html", "themeColors[settings.THEME_NAME]", [], False) }}" name="theme-color">
+        <meta content="{{ out("layouts/main.html", "themeColors[settings.THEME_NAME]", [], False) }}" name="msapplication-navbutton-color">
+        <meta content="{{ out("layouts/main.html", "themeColors[settings.THEME_NAME]", [], False) }}" name="apple-mobile-web-app-status-bar-style">
+        <meta content="yes" name="apple-mobile-web-app-capable">
+        <meta content="yes" name="mobile-web-app-capable">
+        <meta content="#2b5797" name="msapplication-TileColor">
+        <meta content="{{ out("layouts/main.html", "static_url('images/ico/mstile-144x144.png')", [], False) }}" name="msapplication-TileImage">
+        <meta content="{{ out("layouts/main.html", "static_url('images/ico/browserconfig.xml')", [], False) }}" name="msapplication-config">
+        <meta data-content="{{ out("layouts/main.html", "settings.WEB_ROOT", [], False) }}" data-var="scRoot">
+        <meta data-content="{{ out("layouts/main.html", "('', '-dark')[settings.THEME_NAME == 'dark']", [], False) }}" data-var="themeSpinner">
+        <meta data-content="{{ out("layouts/main.html", "settings.ANON_REDIRECT", [], False) }}" data-var="anonURL">
+        <meta data-content="{{ out("layouts/main.html", "settings.ANIME_SPLIT_HOME", [], False) }}" data-var="settings.ANIME_SPLIT_HOME">
+        <meta data-content="{{ out("layouts/main.html", "settings.ANIME_SPLIT_HOME_IN_TABS", [], False) }}" data-var="settings.ANIME_SPLIT_HOME_IN_TABS">
+        <meta data-content="{{ out("layouts/main.html", "settings.COMING_EPS_LAYOUT", [], False) }}" data-var="settings.COMING_EPS_LAYOUT">
+        <meta data-content="{{ out("layouts/main.html", "settings.COMING_EPS_SORT", [], False) }}" data-var="settings.COMING_EPS_SORT">
+        <meta data-content="{{ out("layouts/main.html", "settings.DATE_PRESET", [], False) }}" data-var="settings.DATE_PRESET">
+        <meta data-content="{{ out("layouts/main.html", "settings.FUZZY_DATING", [], False) }}" data-var="settings.FUZZY_DATING">
+        <meta data-content="{{ out("layouts/main.html", "settings.HISTORY_LAYOUT", [], False) }}" data-var="settings.HISTORY_LAYOUT">
+        <meta data-content="{{ out("layouts/main.html", "settings.USE_SUBTITLES", [], False) }}" data-var="settings.USE_SUBTITLES">
+        {% block metas %}{{ ensure("layouts/main.html") }}{% endblock %}
+
+        <meta data-content="{{ out("layouts/main.html", "settings.HOME_LAYOUT", [], False) }}" data-var="settings.HOME_LAYOUT">
+
+        <meta data-content="{{ out("layouts/main.html", "settings.POSTER_SORTBY", [], False) }}" data-var="settings.POSTER_SORTBY">
+
+        <meta data-content="{{ out("layouts/main.html", "settings.POSTER_SORTDIR", [], False) }}" data-var="settings.POSTER_SORTDIR">
+        <meta data-content="{{ out("layouts/main.html", "settings.ROOT_DIRS", [], False) }}" data-var="settings.ROOT_DIRS">
+        <meta data-content="{{ out("layouts/main.html", "settings.SORT_ARTICLE", [], False) }}" data-var="settings.SORT_ARTICLE">
+        <meta data-content="{{ out("layouts/main.html", "settings.GRAMMAR_ARTICLES", [], False) }}" data-var="settings.GRAMMAR_ARTICLES">
+        <meta data-content="{{ out("layouts/main.html", "settings.TIME_PRESET", [], False) }}" data-var="settings.TIME_PRESET">
+        <meta data-content="{{ out("layouts/main.html", "settings.TRIM_ZERO", [], False) }}" data-var="settings.TRIM_ZERO">
+        <meta data-content="{{ out("layouts/main.html", "settings.SICKCHILL_BACKGROUND", [], False) }}" data-var="settings.SICKCHILL_BACKGROUND">
+        <meta data-content="{{ out("layouts/main.html", "settings.FANART_BACKGROUND", [], False) }}" data-var="settings.FANART_BACKGROUND">
+
+        <meta data-content="{{ out("layouts/main.html", "settings.FANART_BACKGROUND_OPACITY", [], False) }}" data-var="settings.FANART_BACKGROUND_OPACITY">
+        <meta data-content="{{ out("layouts/main.html", "settings.GUI_LANG", [], False) }}" data-var="settings.GUI_LANG">
+        <link href="{{ out("layouts/main.html", "static_url('images/ico/favicon.ico')", [], False) }}" rel="shortcut icon">
+        <link
+            color="#5bbad5"
+            href="{{ out("layouts/main.html", "static_url('images/ico/safari-pinned-tab.svg')", [], False) }}"
+            rel="mask-icon"
+        >
+
+        <link href="{{ out("layouts/main.html", "static_url('images/ico/apple-touch-icon-57x57.png')", [], False) }}" rel="apple-touch-icon">
+
+        <link
+            href="{{ out("layouts/main.html", "static_url('images/ico/apple-touch-icon.png')", [], False) }}"
+            rel="apple-touch-icon"
+            sizes="180x180"
+        >
+        <link
+            href="{{ out("layouts/main.html", "static_url('images/ico/apple-touch-icon-152x152.png')", [], False) }}"
+            rel="apple-touch-icon"
+            sizes="152x152"
+        >
+        <link
+            href="{{ out("layouts/main.html", "static_url('images/ico/apple-touch-icon-144x144.png')", [], False) }}"
+            rel="apple-touch-icon"
+            sizes="144x144"
+        >
+        <link
+            href="{{ out("layouts/main.html", "static_url('images/ico/apple-touch-icon-120x120.png')", [], False) }}"
+            rel="apple-touch-icon"
+            sizes="120x120"
+        >
+        <link
+            href="{{ out("layouts/main.html", "static_url('images/ico/apple-touch-icon-114x114.png')", [], False) }}"
+            rel="apple-touch-icon"
+            sizes="114x114"
+        >
+        <link
+            href="{{ out("layouts/main.html", "static_url('images/ico/apple-touch-icon-76x76.png')", [], False) }}"
+            rel="apple-touch-icon"
+            sizes="76x76"
+        >
+        <link
+            href="{{ out("layouts/main.html", "static_url('images/ico/apple-touch-icon-72x72.png')", [], False) }}"
+            rel="apple-touch-icon"
+            sizes="72x72"
+        >
+        <link
+            type="image/png"
+            href="{{ out("layouts/main.html", "static_url('images/ico/favicon-16x16.png')", [], False) }}"
+            rel="icon"
+            sizes="16x16"
+        >
+        <link
+            type="image/png"
+            href="{{ out("layouts/main.html", "static_url('images/ico/favicon-32x32.png')", [], False) }}"
+            rel="icon"
+            sizes="32x32"
+        >
+        <link
+            type="image/png"
+            href="{{ out("layouts/main.html", "static_url('images/ico/favicon-32x32.png')", [], False) }}"
+            rel="icon"
+            sizes="32x32"
+        >
+
+        {% if py("layouts/main.html", "settings.THEME_NAME != \"light\"") %}
+        <link
+            type="image/png"
+            href="{{ out("layouts/main.html", "static_url('images/ico/android-chrome-192x192.png')", [], False) }}"
+            rel="icon"
+            sizes="192x192"
+        >
+        {% endif %}
+        <link href="{{ out("layouts/main.html", "static_url('images/ico/site.webmanifest')", [], False) }}" rel="manifest">
+    </head>
+    <body data-action="{{ out("layouts/main.html", "action", [], False) }}" data-controller="{{ out("layouts/main.html", "controller", [], False) }}">
+        <nav class="navbar navbar-default navbar-fixed-top hidden-print">
+            <div class="container-fluid">
+                {{ exec_py("layouts/main.html", "\nerror_count = WebErrorViewer.num_errors()\nwarning_count = WebErrorViewer.num_warnings()\n\ntotal_warning_error_count = error_count + warning_count + settings.NEWS_UNREAD\nif total_warning_error_count:\n    if error_count:\n        toolsBadgeClass = ' btn-danger'\n    elif warning_count:\n        toolsBadgeClass = ' btn-warning'\n    else:\n        toolsBadgeClass = ''\n") }}
+                <div class="navbar-header">
+                    <button
+                        type="button"
+                        class="navbar-toggle collapsed"
+                        data-target="#collapsible-navbar"
+                        data-toggle="collapse"
+                    >
+                        {% if py("layouts/main.html", "total_warning_error_count") %} <span class="floating-badge{{ out("layouts/main.html", "toolsBadgeClass", [], False) }}">{{ out("layouts/main.html", "str(total_warning_error_count)", [], False) }}</span>
+                        {% endif %} <span class="sr-only">Toggle navigation</span>
+                        <span class="icon-bar"></span>
+                        <span class="icon-bar"></span>
+                        <span class="icon-bar"></span>
+                    </button>
+                    <a
+                        class="navbar-brand"
+                        href="{{ out("layouts/main.html", "static_url('home/', include_version=False)", [], False) }}"
+                        title="SickChill"
+                    >
+                        <img
+                            class="img-responsive pull-left"
+                            alt="SickChill"
+                            src="{{ out("layouts/main.html", "static_url('images/sickchill.png')", [], False) }}"
+                        ></a>
+                </div>
+                {% if py("layouts/main.html", "current_user") %}
+                <div id="collapsible-navbar" class="collapse navbar-collapse">
+                    <ul class="nav navbar-nav navbar-right">
+                        {% block navbar %}{{ ensure("layouts/main.html") }}{% endblock %}
+                        <li id="NAVhome" class="navbar-split dropdown{{ out("layouts/main.html", "('', ' active')[topmenu == 'home']", [], False) }}">
+                            <a
+                                class="dropdown-toggle"
+                                aria-haspopup="true"
+                                data-hover="dropdown"
+                                data-toggle="dropdown"
+                                href="{{ out("layouts/main.html", "static_url('home/', include_version=False)", [], False) }}"
+                            ><span>{{ out("layouts/main.html", "_('Shows')", [], False) }}</span>
+                                <b class="caret"></b>
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a href="{{ out("layouts/main.html", "static_url('home/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-home"></i>&nbsp;{{ out("layouts/main.html", "_('Show List')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('addShows/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-television"></i>&nbsp;{{ out("layouts/main.html", "_('Add Shows')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('home/postprocess/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-refresh"></i>&nbsp;{{ out("layouts/main.html", "_('Manual Post-Processing')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('manage/manageSearches/forceAutoPostProcess', include_version=False)", [], False) }}"><i class="fa fa-fw fa-play"></i>&nbsp;{{ out("layouts/main.html", "_('Force Auto Post-Processing')", [], False) }}</a></li>
+                                {% if py("layouts/main.html", "settings.SHOWS_RECENT") %}
+                                <li class="divider" role="separator"></li>
+                                {% for recentShow in py("layouts/main.html", "settings.SHOWS_RECENT") %}{{ push_frame() }}{{ loop_bind(loop, recentShow=recentShow) }}
+                                <li><a href="{{ out("layouts/main.html", "static_url('home/displayShow?show={}'.format(recentShow['indexerid']), include_version=False)", [], False) }}"><i class="fa fa-fw fa-television"></i>&nbsp;{{ out("layouts/main.html", "recentShow['name']", ["trim", "h"], False) }}</a></li>
+                                {{ pop_frame() }}{% endfor %}{% endif %}
+                            </ul>
+                            <i class="clearfix"></i>
+                        </li>
+                        {% if py("layouts/main.html", "settings.DEVELOPER") %}
+                        <li id="NAVmovies" class="navbar-split dropdown{{ out("layouts/main.html", "('', ' active')[topmenu == 'movies']", [], False) }}">
+                            <a
+                                class="dropdown-toggle"
+                                aria-haspopup="true"
+                                data-hover="dropdown"
+                                data-toggle="dropdown"
+                                href="{{ out("layouts/main.html", "reverse_url('movies', '')", [], False) }}"
+                            ><span>{{ out("layouts/main.html", "_('Movies')", [], False) }}</span>
+                                <b class="caret"></b>
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a href="{{ out("layouts/main.html", "reverse_url('movies', '')", [], False) }}"><i class="fa fa-fw fa-home"></i>&nbsp;{{ out("layouts/main.html", "_('Movie List')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "reverse_url('movies-search', 'search')", [], False) }}"><i class="fa fa-fw fa-television"></i>&nbsp;{{ out("layouts/main.html", "_('Add Movies')", [], False) }}</a></li>
+                            </ul>
+                            <i class="clearfix"></i>
+                        </li>
+                        {% endif %}
+                        <li id="NAVschedule" class="{{ out("layouts/main.html", "('', 'active')[topmenu == 'schedule']", [], False) }}">
+                            <a href="{{ out("layouts/main.html", "static_url('schedule/', include_version=False)", [], False) }}">{{ out("layouts/main.html", "_('Schedule')", [], False) }}</a>
+                        </li>
+
+                        <li id="NAVhistory" class="{{ out("layouts/main.html", "('', 'active')[topmenu == 'history']", [], False) }}">
+                            <a href="{{ out("layouts/main.html", "static_url('history/', include_version=False)", [], False) }}">{{ out("layouts/main.html", "_('History')", [], False) }}</a>
+                        </li>
+
+                        <li id="NAVmanage" class="navbar-split dropdown{{ out("layouts/main.html", "('', ' active')[topmenu == 'manage']", [], False) }}">
+                            <a
+                                class="dropdown-toggle"
+                                aria-haspopup="true"
+                                data-hover="dropdown"
+                                data-toggle="dropdown"
+                                href="{{ out("layouts/main.html", "static_url('manage/episodeStatuses/', include_version=False)", [], False) }}"
+                            ><span>{{ out("layouts/main.html", "_('Manage')", [], False) }}</span>
+                                <b class="caret"></b>
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a href="{{ out("layouts/main.html", "static_url('manage/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-pencil"></i>&nbsp;{{ out("layouts/main.html", "_('Mass Update')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('manage/backlogOverview/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-binoculars"></i>&nbsp;{{ out("layouts/main.html", "_('Backlog Overview')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('manage/manageSearches/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-search"></i>&nbsp;{{ out("layouts/main.html", "_('Manage Searches')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('manage/episodeStatuses/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-gavel"></i>&nbsp;{{ out("layouts/main.html", "_('Episode Status Management')", [], False) }}</a></li>
+                                {% if py("layouts/main.html", "settings.USE_PLEX_SERVER and settings.PLEX_SERVER_HOST != \"\"") %}
+                                <li><a href="{{ out("layouts/main.html", "static_url('home/updatePLEX/', include_version=False)", [], False) }}"><i class="menu-icon-plex"></i>&nbsp;{{ out("layouts/main.html", "_('Update PLEX')", [], False) }}</a></li>
+                                {% endif %}{% if py("layouts/main.html", "settings.USE_KODI and settings.KODI_HOST != \"\"") %}
+                                <li><a href="{{ out("layouts/main.html", "static_url('home/updateKODI/', include_version=False)", [], False) }}"><i class="menu-icon-kodi"></i>&nbsp;{{ out("layouts/main.html", "_('Update KODI')", [], False) }}</a></li>
+                                {% endif %}{% if py("layouts/main.html", "settings.USE_EMBY and settings.EMBY_HOST != \"\" and settings.EMBY_APIKEY != \"\"") %}
+                                <li><a href="{{ out("layouts/main.html", "static_url('home/updateEMBY/', include_version=False)", [], False) }}"><i class="menu-icon-emby"></i>&nbsp;{{ out("layouts/main.html", "_('Update Emby')", [], False) }}</a></li>
+                                {% endif %}{% if py("layouts/main.html", "settings.USE_JELLYFIN and settings.JELLYFIN_HOST != \"\" and settings.JELLYFIN_APIKEY != \"\"") %}
+                                <li><a href="{{ out("layouts/main.html", "static_url('home/updateJELLYFIN/', include_version=False)", [], False) }}"><i class="menu-icon-jellyfin"></i>&nbsp;{{ out("layouts/main.html", "_('Update Jellyfin')", [], False) }}</a></li>
+                                {% endif %}{% if py("layouts/main.html", "manage_torrents_url") %}
+                                <li><a href="{{ out("layouts/main.html", "manage_torrents_url", [], False) }}" target="_blank"><i class="fa fa-fw fa-download"></i>&nbsp;{{ out("layouts/main.html", "_('Manage Torrents')", [], False) }}</a></li>
+                                {% endif %}{% if py("layouts/main.html", "settings.USE_FAILED_DOWNLOADS") %}
+                                <li><a href="{{ out("layouts/main.html", "static_url('manage/failedDownloads/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-thumbs-o-down"></i>&nbsp;{{ out("layouts/main.html", "_('Failed Downloads')", [], False) }}</a></li>
+                                {% endif %}{% if py("layouts/main.html", "settings.USE_SUBTITLES") %}
+                                <li><a href="{{ out("layouts/main.html", "static_url('manage/subtitleMissed/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-language"></i>&nbsp;{{ out("layouts/main.html", "_('Missed Subtitle Management')", [], False) }}</a></li>
+                                {% endif %}
+                            </ul>
+                            <i class="clearfix"></i>
+                        </li>
+
+                        <li id="NAVconfig" class="navbar-split dropdown{{ out("layouts/main.html", "('', ' active')[topmenu == 'config']", [], False) }}">
+                            <a
+                                class="dropdown-toggle"
+                                aria-haspopup="true"
+                                data-hover="dropdown"
+                                data-toggle="dropdown"
+                                href="{{ out("layouts/main.html", "static_url('config/', include_version=False)", [], False) }}"
+                            >
+                                <span class="visible-xs-inline">Config</span>
+                                <img
+                                    class="navbaricon hidden-xs"
+                                    alt="Config"
+                                    src="{{ out("layouts/main.html", "static_url('images/menu/system18.png')", [], False) }}"
+                                >
+                                <b class="caret"></b>
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a href="{{ out("layouts/main.html", "static_url('config/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-question"></i>&nbsp;{{ out("layouts/main.html", "_('Help &amp; Info')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('config/general/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-cog"></i>&nbsp;{{ out("layouts/main.html", "_('General')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('config/backuprestore/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-floppy-o"></i>&nbsp;{{ out("layouts/main.html", "_('Backup &amp; Restore')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('config/search/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-search"></i>&nbsp;{{ out("layouts/main.html", "_('Search Settings')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('config/providers/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-plug"></i>&nbsp;{{ out("layouts/main.html", "_('Search Providers')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('config/subtitles/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-language"></i>&nbsp;{{ out("layouts/main.html", "_('Subtitles Settings')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('config/postProcessing/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-refresh"></i>&nbsp;{{ out("layouts/main.html", "_('Post Processing')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('config/notifications/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-bell-o"></i>&nbsp;{{ out("layouts/main.html", "_('Notifications')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('config/anime/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-eye"></i>&nbsp;{{ out("layouts/main.html", "_('Anime')", [], False) }}</a></li>
+                                <li class="divider" role="separator"></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('apibuilder', include_version=False)", [], False) }}"><i class="fa fa-fw fa-info-circle"></i>&nbsp;{{ out("layouts/main.html", "_('API Builder')", [], False) }}</a></li>
+                            </ul>
+                            <i class="clearfix"></i>
+                        </li>
+
+                        {{ exec_py("layouts/main.html", "\nif settings.NEWS_UNREAD:\n    newsBadge = ' <span class=\"badge\">'+str(settings.NEWS_UNREAD)+'</span>'\nelse:\n    newsBadge = ''\n\nif total_warning_error_count:\n    toolsBadge = ' <span class=\"badge'+toolsBadgeClass+'\">'+str(total_warning_error_count)+'</span>'\nelse:\n    toolsBadge = ''\n") }}
+                        <li id="NAVsystem" class="navbar-split dropdown{{ out("layouts/main.html", "('', ' active')[topmenu == 'system']", [], False) }}">
+                            <a
+                                class="dropdown-toggle"
+                                aria-haspopup="true"
+                                data-hover="dropdown"
+                                data-toggle="dropdown"
+                                href="{{ out("layouts/main.html", "static_url('home/status/', include_version=False)", [], False) }}"
+                            >
+                                <span class="visible-xs-inline">{{ out("layouts/main.html", "_('Tools')", [], False) }}</span>
+                                <img
+                                    class="navbaricon hidden-xs"
+                                    alt="Tools"
+                                    src="{{ out("layouts/main.html", "static_url('images/menu/system18-2.png')", [], False) }}"
+                                >
+                                {{ out("layouts/main.html", "toolsBadge", [], False) }}
+                                <b class="caret"></b>
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a href="{{ out("layouts/main.html", "static_url('news/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-newspaper-o"></i>&nbsp;{{ out("layouts/main.html", "_('News')", [], False) }}{{ out("layouts/main.html", "newsBadge", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "anon_url('https://discord.gg/U8WPBdf')", [], False) }}"><i class="fa fa-fw fa-discord-alt"></i>&nbsp;{{ out("layouts/main.html", "_('Discord')", [], False) }}</a></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('changes/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-globe"></i>&nbsp;{{ out("layouts/main.html", "_('Changelog')", [], False) }}</a></li>
+                                <li><a
+                                        href="{{ out("layouts/main.html", "anon_url('https://github.com/SickChill/SickChill/wiki/Donations')", [], False) }}"
+                                        rel="noreferrer"
+                                        target="_blank"
+                                    ><i class="fa fa-fw fa-life-ring"></i>&nbsp;{{ out("layouts/main.html", "_('Support SickChill')", [], False) }}</a></li>
+                                <li class="divider" role="separator"></li>
+                                {% if py("layouts/main.html", "error_count") %}
+                                <li><a href="{{ out("layouts/main.html", "static_url('errorlogs/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-exclamation-circle"></i>&nbsp;{{ out("layouts/main.html", "_('View Errors')", [], False) }} <span class="badge btn-danger">{{ out("layouts/main.html", "error_count", [], False) }}</span></a></li>
+                                {% endif %}{% if py("layouts/main.html", "warning_count") %}
+                                <li>
+                                    <a href="{{ out("layouts/main.html", "static_url('errorlogs/?level={}'.format(logger.WARNING), include_version=False)", [], False) }}">
+                                        <i class="fa fa-fw fa-exclamation-triangle"></i>&nbsp;{{ out("layouts/main.html", "_('View Warnings')", [], False) }} <span class="badge btn-warning">{{ out("layouts/main.html", "warning_count", [], False) }}</span>
+                                    </a>
+                                </li>
+                                {% endif %}
+                                <li><a href="{{ out("layouts/main.html", "static_url('errorlogs/viewlog/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-file-text-o"></i>&nbsp;{{ out("layouts/main.html", "_('View Log')", [], False) }}</a></li>
+                                <li class="divider" role="separator"></li>
+                                {% if py("layouts/main.html", "hasattr(settings, \"DISABLE_UPDATER\") and not settings.DISABLE_UPDATER") %}
+                                <li><a href="{{ out("layouts/main.html", "static_url('home/updateCheck?pid={}'.format(process_id), include_version=False)", [], False) }}"><i class="fa fa-fw fa-wrench"></i>&nbsp;{{ out("layouts/main.html", "_('Check For Updates')", [], False) }}</a></li>
+                                {% endif %}
+                                <li><a class="confirm restart" href="{{ out("layouts/main.html", "static_url('home/restart/?pid={}'.format(process_id), include_version=False)", [], False) }}"><i
+                                            class="fa fa-fw fa-repeat"></i>&nbsp;{{ out("layouts/main.html", "_('Restart')", [], False) }}</a></li>
+                                <li><a class="confirm shutdown" href="{{ out("layouts/main.html", "static_url('home/shutdown/?pid={}'.format(process_id), include_version=False)", [], False) }}"><i
+                                            class="fa fa-fw fa-power-off"></i>&nbsp;{{ out("layouts/main.html", "_('Shutdown')", [], False) }}</a></li>
+                                {% if py("layouts/main.html", "current_user") %}
+                                <li><a class="confirm logout" href="{{ out("layouts/main.html", "static_url('logout', include_version=False)", [], False) }}"><i class="fa fa-fw fa-sign-out"></i>&nbsp;{{ out("layouts/main.html", "_('Logout')", [], False) }}</a></li>
+                                {% endif %}
+                                <li class="divider" role="separator"></li>
+                                <li><a href="{{ out("layouts/main.html", "static_url('home/status/', include_version=False)", [], False) }}"><i class="fa fa-fw fa-info-circle"></i>&nbsp;{{ out("layouts/main.html", "_('Server Status')", [], False) }}</a></li>
+                            </ul>
+                            <i class="clearfix"></i>
+                        </li>
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </nav>
+        <div class="container-fluid">
+            <div id="sub-menu-container" class="row">
+                {% if py("layouts/main.html", "submenu") %}
+                <div id="sub-menu" class="hidden-print">
+                    {{ exec_py("layouts/main.html", "first = True ") }}
+                    {% for menuItem in py("layouts/main.html", "reversed(submenu)") %}{{ push_frame() }}{{ loop_bind(loop, menuItem=menuItem) }}{% if py("layouts/main.html", "menuItem.get('requires', 1)") %}{% if py("layouts/main.html", "isinstance(menuItem['path'], dict)") %} {{ out("layouts/main.html", "(\"</span><span>\", \"\")[bool(first)]", [], True) }}<b>{{ out("layouts/main.html", "menuItem['title']", [], False) }}</b>
+                    {{ exec_py("layouts/main.html", "\nfirst = False\ninner_first = True\n") }}
+                    {% for cur_link in py("layouts/main.html", "menuItem['path']") %}{{ push_frame() }}{{ loop_bind(loop, cur_link=cur_link) }} {{ out("layouts/main.html", "(\"&middot;\", \"\")[bool(inner_first)]", [], False) }}<a class="inner {{ out("layouts/main.html", "menuItem.get('class', '')", [], False) }}" href="{{ out("layouts/main.html", "static_url(menuItem['path'][cur_link], include_version=False)", [], False) }}">{{ out("layouts/main.html", "cur_link", [], False) }}</a>
+                    {{ exec_py("layouts/main.html", "inner_first = False ") }}
+                    {{ pop_frame() }}{% endfor %}{% else %} <a class="btn {{ out("layouts/main.html", "('', ' confirm ')['confirm' in menuItem] + menuItem.get('class', '')", [], False) }}" href="{{ out("layouts/main.html", "static_url(menuItem['path'], include_version=False)", [], False) }}">
+                        <i class="{{ out("layouts/main.html", "menuItem.get('icon', '')", [], False) }}"></i> {{ out("layouts/main.html", "menuItem['title']", [], False) }}
+                    </a>
+                    {{ exec_py("layouts/main.html", "first = False ") }}
+                    {% endif %}{% endif %}{{ pop_frame() }}{% endfor %} </div>
+                {% endif %}
+                <div class="clearfix"></div>
+                {% if py("layouts/main.html", "current_user") %}
+                <div id="site-messages"></div>
+                {% endif %}
+            </div>
+            <div class="row">
+                {% if py("layouts/main.html", "settings.NO_LGMARGIN") %}
+                <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                    {% else %}
+                    <div class="col-lg-10 col-lg-offset-1 col-md-10 col-md-offset-1 col-sm-12 col-xs-12">
+                        {% endif %} {% block content %}{{ ensure("layouts/main.html") }}{% endblock %}
+                    </div>
+                </div>
+
+                <div id="site-notification-modal" class="modal fade">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <button
+                                    type="button"
+                                    class="close"
+                                    aria-hidden="true"
+                                    data-dismiss="modal"
+                                >x</button>
+                                <h4 class="modal-title">Notice</h4>
+                            </div>
+                            <div class="modal-body"></div>
+                            <div class="modal-footer">
+                                <button
+                                    type="button"
+                                    class="btn btn-primary"
+                                    data-dismiss="modal"
+                                >Ok</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if py("layouts/main.html", "current_user") %}
+                <div class="row">
+                    <div class="footer clearfix col-lg-10 col-lg-offset-1 col-md-10 col-md-offset-1 col-sm-12 col-xs-12">
+                        {{ exec_py("layouts/main.html", "\nstats = Show.overall_stats()\nep_downloaded = stats['episodes']['downloaded']\nep_snatched = stats['episodes']['snatched']\nep_total = stats['episodes']['total']\nep_percentage = '' if ep_total == 0 else '(<span class=\"footerhighlight\">%s%%</span>)' % re.sub(r'(\\d+)(\\.\\d)\\d+', r'\\1\\2', str((float(ep_downloaded)/float(ep_total))*100))\n") }}
+                        <div>
+                            <span class="footer-item">
+                                <span class="footerhighlight">{{ out("layouts/main.html", "stats['shows']['total']", [], False) }}</span> {{ out("layouts/main.html", "_('Shows')", [], False) }} (<span class="footerhighlight">{{ out("layouts/main.html", "stats['shows']['active']", [], False) }}</span> {{ out("layouts/main.html", "_('Active')", [], False) }})
+                            </span>&nbsp;|
+                            <span class="footer-item">
+                                <span class="footerhighlight">{{ out("layouts/main.html", "ep_downloaded", [], False) }}</span>
+                                {% if py("layouts/main.html", "ep_snatched") %} <span class="footerhighlight">
+                                    <a href="{{ out("layouts/main.html", "static_url('manage/episodeStatuses?whichStatus=2', include_version=False)", [], False) }}" title="{{ out("layouts/main.html", "_('View overview of snatched episodes')", [], False) }}">
+                                        +{{ out("layouts/main.html", "ep_snatched", [], False) }}
+                                    </a>
+                                </span>&nbsp;{{ out("layouts/main.html", "_('Snatched')", [], False) }}
+                                {% endif %} /&nbsp;<span class="footerhighlight">{{ out("layouts/main.html", "ep_total", [], False) }}</span>&nbsp;{{ out("layouts/main.html", "_('Episodes Downloaded')", [], False) }}&nbsp;{{ out("layouts/main.html", "ep_percentage", [], False) }}
+                            </span>&nbsp;|
+                            <span class="footer-item">{{ out("layouts/main.html", "_('Daily Search')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "str(settings.dailySearchScheduler.timeLeft()).split('.')[0]", [], False) }}</span></span>&nbsp;|
+                            <span class="footer-item">{{ out("layouts/main.html", "_('Backlog Search')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "str(settings.backlogSearchScheduler.timeLeft()).split('.')[0]", [], False) }}</span></span>
+                        </div>
+
+                        <div>
+                            {% if py("layouts/main.html", "resource") %} <span class="footer-item">{{ out("layouts/main.html", "_('Memory used')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "pretty_file_size(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024)", [], False) }}</span></span> |
+                            {% endif %} <span class="footer-item">{{ out("layouts/main.html", "_('Load time')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "\"{:.4f}\".format(time() - page_load_start_time)", [], False) }}s</span></span> |
+                            <span class="footer-item">{{ out("layouts/main.html", "_('Render')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "\"{:.4f}\".format(time() - render_start_time)", [], False) }}s</span></span> |
+                            <span class="footer-item">{{ out("layouts/main.html", "_('Version')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "get_current_version()", [], False) }}</span></span> |
+                            <span class="footer-item">{{ out("layouts/main.html", "_('Now')", [], False) }}: <span class="footerhighlight">{{ out("layouts/main.html", "datetime.datetime.now().strftime(settings.DATE_PRESET+\" \"+settings.TIME_PRESET)", [], False) }}</span></span>
+                        </div>
+                    </div>
+                </div>
+                <script src="{{ out("layouts/main.html", "static_url('js/vendor-core.min.js')", [], False) }}"></script>
+                {% if py("layouts/main.html", "controller in ('config', 'home', 'manage', 'history', 'schedule', 'addShows', 'movies')") %}
+                <script src="{{ out("layouts/main.html", "static_url('js/vendor-extra.min.js')", [], False) }}"></script>
+                {% endif %}
+                <script src="{{ out("layouts/main.html", "static_url('js/lib/jquery.form.min.js')", [], False) }}"></script>
+                <script src="{{ out("layouts/main.html", "static_url('js/lib/jquery.selectboxes.min.js')", [], False) }}"></script>
+                <script src="{{ out("layouts/main.html", "static_url('js/lib/formwizard.js')", [], False) }}"></script>
+                <!-- Can't be added to bower -->
+                {% if py("layouts/main.html", "controller in ('config', 'home', 'manage', 'history', 'schedule', 'addShows', 'movies')") %}
+                <script src="{{ out("layouts/main.html", "static_url('js/parsers.js')", [], False) }}"></script>
+                {% endif %}
+                <script src="{{ out("layouts/main.html", "static_url('js/rootDirs.js')", [], False) }}"></script>
+                <script src="{{ out("layouts/main.html", "static_url('js/core.js')", [], False) }}"></script>
+                {% if py("layouts/main.html", "controller in ('config', 'home', 'manage', 'history', 'errorlogs', 'schedule', 'addShows', 'movies')") %}
+                <script src="{{ out("layouts/main.html", "static_url('js/page-' + controller + '.js')", [], False) }}"></script>
+                {% endif %}
+                <script src="{{ out("layouts/main.html", "static_url('js/lib/jquery.scrolltopcontrol-1.1.js')", [], False) }}"></script>
+                <script charset="utf-8" src="{{ out("layouts/main.html", "static_url('js/browser.js')", [], False) }}"></script>
+                <script src="{{ out("layouts/main.html", "static_url('js/ajaxNotifications.js')", [], False) }}"></script>
+                {% endif %} {% block scripts %}{{ ensure("layouts/main.html") }}{% endblock %}
+                {% if py("layouts/main.html", "current_user") %}
+                <script>
+                (function () {
+                    const guiLang = getMeta('settings.GUI_LANG');
+                    if (shouldSkipLocaleFetch(guiLang)) {
+                        installGettext();
+                        startSickchillUi();
+                    } else {
+                        $.getJSON(scRoot + '/ui/locale.json', {lang: guiLang}, function (data) {
+                            installGettext(data);
+                            startSickchillUi();
+                        }).fail(function () {
+                            installGettext();
+                            startSickchillUi();
+                        });
+                    }
+                })();
+                </script>
+                {% endif %}
+            </div>
+    </body>
+</html>

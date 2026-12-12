@@ -1,0 +1,92 @@
+{{ exec_py("displayShow.html", "curSeason = -1 ") }}
+{% for epResult in py("displayShow.html", "episode_rows") %}{{ push_frame() }}{{ loop_bind(loop, epResult=epResult) }}
+{% if py("displayShow.html", "int(epResult[\"season\"]) != curSeason") %}{% if py("displayShow.html", "curSeason != -1") %} </tbody>
+                                </table>
+    </div>
+</div>
+                    </div>
+{% endif %}
+<div class="row seasonheader" data-season-id="{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}">
+    <div class="col-md-12">
+        <br>
+        <h3 style="display: inline;"><a id="season-{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}"></a>{{ out("displayShow.html", "(_(\"Specials\"), _(\"Season {num}\").format(num=epResult[\"season\"]))[int(epResult[\"season\"]) > 0]", [], False) }}</h3>
+        {% if py("displayShow.html", "not settings.DISPLAY_ALL_SEASONS") %}{% if py("displayShow.html", "(not episode_append) and curSeason == -1") %}
+        <button
+            id="showseason-{{ out("displayShow.html", "epResult['season']", [], False) }}"
+            type="button"
+            class="btn btn-xs pull-right"
+            aria-expanded="true"
+            data-target="#collapseSeason-{{ out("displayShow.html", "epResult['season']", [], False) }}"
+            data-toggle="collapse"
+        >{{ out("displayShow.html", "_('Hide Episodes')", [], False) }}</button>
+        {% else %}
+        <button
+            id="showseason-{{ out("displayShow.html", "epResult['season']", [], False) }}"
+            type="button"
+            class="btn btn-xs pull-right"
+            data-target="#collapseSeason-{{ out("displayShow.html", "epResult['season']", [], False) }}"
+            data-toggle="collapse"
+        >{{ out("displayShow.html", "_('Show Episodes')", [], False) }}</button>
+        {% endif %}{% endif %}
+    </div>
+</div>
+<div id="{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}-cols" class="row">
+    <div class="col-md-12">
+        <div class="horizontal-scroll">
+            <table
+                id="{{ out("displayShow.html", "(\"showTable\", \"animeTable\")[show.is_anime]", [], False) }}"
+                class="displayShowTable display_show"
+                border="0"
+                cellpadding="0"
+                cellspacing="0"
+            >
+                <thead>
+                    <tr class="seasoncols {{ out("displayShow.html", "epResult[\"season\"]", [], False) }}">
+                        <th
+                            class="col-checkbox"
+                            data-priority="critical"
+                            data-sorter="false"
+                        >
+                            <input
+                                id="{{ out("displayShow.html", "epResult[\"season\"]", [], False) }}"
+                                type="checkbox"
+                                class="seasonCheck"
+                                aria-label="{{ out("displayShow.html", "_('Select all episodes in season {season}').format(season=epResult[\"season\"])", [], False) }}"
+                            >
+                        </th>
+                        <th class="col-metadata" data-sorter="false">{{ out("displayShow.html", "_('NFO')", [], False) }}</th>
+                        <th class="col-metadata" data-sorter="false">{{ out("displayShow.html", "_('TBN')", [], False) }}</th>
+                        <th class="col-ep episode" data-sorter="false">{{ out("displayShow.html", "_('Episode')", [], False) }}</th>
+                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[show.is_anime]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Absolute')", [], False) }}</th>
+                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[scene]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Scene')", [], False) }}</th>
+                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[scene_anime]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Scene Absolute')", [], False) }}</th>
+                        <th class="col-name" data-sorter="false">{{ out("displayShow.html", "_('Name')", [], False) }}</th>
+                        <th class="col-name columnSelector-false location" data-sorter="false">{{ out("displayShow.html", "_('File Name')", [], False) }}</th>
+                        <th class="col-ep columnSelector-false size" data-sorter="false">{{ out("displayShow.html", "_('Size')", [], False) }}</th>
+                        <th class="col-airdate" data-sorter="false">{{ out("displayShow.html", "_('Airdate')", [], False) }}</th>
+                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[bool(settings.DOWNLOAD_URL)]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Download')", [], False) }}</th>
+                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[bool(settings.KODI_HOST and settings.USE_KODI)]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Play')", [], False) }}</th>
+                        <th class="{{ out("displayShow.html", "('col-ep columnSelector-false', 'col-ep')[bool(settings.USE_SUBTITLES)]", [], False) }}" data-sorter="false">{{ out("displayShow.html", "_('Subtitles')", [], False) }}</th>
+                        <th class="col-ep" data-sorter="false">{{ out("displayShow.html", "_('Status')", [], False) }}</th>
+                        <th class="col-search text-nowrap" data-sorter="false">
+                            {{ out("displayShow.html", "_('Search')", [], False) }}
+                            <a class="manual-snatch-show-release" href="manual_search_show_releases?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}">
+                                <span class="displayshow-icon-plus" title="Manual Snatch Season"></span>
+                            </a>
+                        </th>
+                    </tr>
+                </thead>
+
+                {% if py("displayShow.html", "not settings.DISPLAY_ALL_SEASONS") %}
+                <tbody id="collapseSeason-{{ out("displayShow.html", "epResult['season']", [], False) }}" class="toggle collapse{{ out("displayShow.html", "(\"\", \" in\")[(not episode_append) and curSeason == -1]", [], False) }}">
+                    {% else %}
+                    <tbody>
+                        {% endif %} {{ exec_py("displayShow.html", "curSeason = epResult[\"season\"] ") }}
+                        {% endif %}
+                        {% include "inc_display_show_episode_row.html" %}
+                        {{ pop_frame() }}{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>

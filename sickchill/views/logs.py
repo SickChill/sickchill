@@ -1,10 +1,9 @@
-from tornado.web import addslash
-
-import sickchill.oldbeard
+import sickchill
 from sickchill import logger
 from sickchill.helper import try_int
 from sickchill.logging.weblog import WebErrorViewer
 from sickchill.views.common import PageTemplate
+from sickchill.views.http import addslash
 from sickchill.views.index import WebRoot
 from sickchill.views.routes import Route
 
@@ -33,7 +32,7 @@ class ErrorLogs(WebRoot):
     def index(self):
         level = try_int(self.get_query_argument("level", str(logger.ERROR)), logger.ERROR)
 
-        t = PageTemplate(rh=self, filename="errorlogs.mako")
+        t = PageTemplate(rh=self, filename="errorlogs.html")
         return t.render(
             header=_("Logs &amp; Errors"),
             title=_("Logs &amp; Errors"),
@@ -64,7 +63,7 @@ class ErrorLogs(WebRoot):
         max_lines = try_int(self.get_body_argument("max_lines", str(500)), 500)
         data = sickchill.logger.log_data(min_level, log_filter, log_search, max_lines)
 
-        t = PageTemplate(rh=self, filename="viewlogs.mako")
+        t = PageTemplate(rh=self, filename="viewlogs.html")
         return t.render(
             header=_("Log File"),
             title=_("Logs"),

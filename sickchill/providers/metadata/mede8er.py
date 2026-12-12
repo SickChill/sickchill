@@ -4,9 +4,9 @@ from xml.etree import ElementTree
 
 import sickchill
 from sickchill import logger
+from sickchill.helper import helpers
 from sickchill.helper.common import dateFormat, replace_extension
-from sickchill.oldbeard import helpers
-from sickchill.oldbeard.network_timezones import sc_timezone
+from sickchill.helper.network_timezones import sc_timezone
 from sickchill.providers.metadata import mediabrowser
 
 
@@ -322,10 +322,8 @@ class Mede8erMetadata(mediabrowser.MediaBrowserMetadata):
 
             logger.debug("Writing show nfo file to " + nfo_file_path)
 
-            nfo_file = open(nfo_file_path, "wb")
-
-            data.write(nfo_file, encoding="utf-8", xml_declaration=True)
-            nfo_file.close()
+            with open(nfo_file_path, "wb") as nfo_file:
+                data.write(nfo_file, encoding="utf-8", xml_declaration=True)
             helpers.chmodAsParent(nfo_file_path)
         except IOError as error:
             logger.error(f"Unable to write file to {nfo_file_path} - are you sure the folder is writable? {error}")
@@ -366,10 +364,8 @@ class Mede8erMetadata(mediabrowser.MediaBrowserMetadata):
 
             logger.debug("Writing episode nfo file to " + nfo_file_path)
 
-            nfo_file = open(nfo_file_path, "wb")
-
-            data.write(nfo_file, encoding="utf-8", xml_declaration=True)
-            nfo_file.close()
+            with open(nfo_file_path, "wb") as nfo_file:
+                data.write(nfo_file, encoding="utf-8", xml_declaration=True)
             helpers.chmodAsParent(nfo_file_path)
         except IOError as error:
             logger.error(f"Unable to write file to {nfo_file_path} - are you sure the folder is writable? {error}")

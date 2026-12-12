@@ -1,0 +1,1890 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3MucGF0aFxuaW1wb3J0IGRhdGV0aW1lXG5pbXBvcnQgcGxhdGZvcm1cbmZyb20gc2lja2NoaWxsLmNvbW1vbiBpbXBvcnQgTVVMVElfRVBfU1RSSU5HU1xuZnJvbSBzaWNrY2hpbGwuc2V0dGluZ3MgaW1wb3J0IHVucGFja1N0cmluZ3NcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5nc1xuZnJvbSBzaWNrY2hpbGwuc2hvdyBpbXBvcnQgbmFtaW5nXG4iLCAiZGVmcyI6IFtdfQ==
+%%#}
+{% extends "layouts/config.html" %}
+
+{% block tabs %}{{ ensure("config_postProcessing.html") }}
+<li><a href="#post-processing">{{ out("config_postProcessing.html", "_('Post-Processing')", [], False) }}</a></li>
+<li><a href="#episode-naming">{{ out("config_postProcessing.html", "_('Episode Naming')", [], False) }}</a></li>
+<li><a href="#metadata">{{ out("config_postProcessing.html", "_('Metadata')", [], False) }}</a></li>
+{% endblock %}
+
+{% block pages %}{{ ensure("config_postProcessing.html") }}
+<form
+    id="configForm"
+    action="savePostProcessing"
+    method="post"
+>
+
+    <!-- /Post-Processing //-->
+    <div id="post-processing" class="component-group">
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <div class="component-group-desc">
+                    <h3>{{ out("config_postProcessing.html", "_('Post-Processing')", [], False) }}</h3>
+                    <p>{{ out("config_postProcessing.html", "_('Settings that dictate how SickChill should process completed downloads.')", [], False) }}</p>
+                </div>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+                <fieldset class="component-group-list">
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Enable')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="process_automatically"
+                                        type="checkbox"
+                                        name="process_automatically"
+                                        {{ out("config_postProcessing.html", "checked(settings.PROCESS_AUTOMATICALLY)", [], False) }}
+                                    >
+                                    <label for="process_automatically">{{ out("config_postProcessing.html", "_('enable the automatic post processor to scan and process any files in your Post Processing Dir')", [], False) }}?</label>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <span><b>{{ out("config_postProcessing.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_postProcessing.html", "_('do not use if you use an external Post Processing script')", [], False) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Post Processing Dir')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="tv_download_dir"
+                                        type="text"
+                                        class="form-control input-sm input350"
+                                        autocapitalize="off"
+                                        name="tv_download_dir"
+                                        value="{{ out("config_postProcessing.html", "settings.TV_DOWNLOAD_DIR", [], False) }}"
+                                    >
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <span>{{ out("config_postProcessing.html", "_('the folder where your download client puts the completed TV downloads.')", [], False) }}</span>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <span><b>{{ out("config_postProcessing.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_postProcessing.html", "_('please use separate downloading and completed folders in your download client if possible.')", [], False) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Processing Method')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <select
+                                        id="process_method"
+                                        class="form-control input-sm input350"
+                                        name="process_method"
+                                        title="process_method"
+                                    >
+                                        {{ exec_py("config_postProcessing.html", "process_method_text = {'copy': \"Copy\", 'move': \"Move\", 'hardlink': \"Hard Link\", 'symlink' : \"Symbolic Link\", 'symlink_reversed' : \"Symbolic Link Reversed\"} ") }}
+                                        {% for curAction in py("config_postProcessing.html", "('copy', 'move', 'hardlink', 'symlink', 'symlink_reversed')") %}{{ push_frame() }}{{ loop_bind(loop, curAction=curAction) }}
+                                        <option value="{{ out("config_postProcessing.html", "curAction", [], False) }}" {{ out("config_postProcessing.html", "selected(settings.PROCESS_METHOD == curAction)", [], False) }}>{{ out("config_postProcessing.html", "process_method_text[curAction]", [], False) }}</option>
+                                        {{ pop_frame() }}{% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <span>{{ out("config_postProcessing.html", "_('what method should be used to put files into the library?')", [], False) }}</span>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <span><b>{{ out("config_postProcessing.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_postProcessing.html", "_('if you keep seeding torrents after they finish, please avoid the \\'move\\' processing method to prevent errors.')", [], False) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Auto Post-Processing Frequency')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="autopostprocessor_frequency"
+                                        type="number"
+                                        class="form-control input-sm input75"
+                                        min="10"
+                                        name="autopostprocessor_frequency"
+                                        step="1"
+                                        title="autopostprocessor_frequency"
+                                        value="{{ out("config_postProcessing.html", "settings.AUTOPOSTPROCESSOR_FREQUENCY", [], False) }}"
+                                    >
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label class="component-desc" for="autopostprocessor_frequency">{{ out("config_postProcessing.html", "_('time in minutes to check for new files to auto post-process (min 10)')", [], False) }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Postpone post processing')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <input
+                                id="postpone_if_sync_files"
+                                type="checkbox"
+                                name="postpone_if_sync_files"
+                                {{ out("config_postProcessing.html", "checked(settings.POSTPONE_IF_SYNC_FILES)", [], False) }}
+                            >
+                            <label for="postpone_if_sync_files">{{ out("config_postProcessing.html", "_('wait to process a folder if sync files are present.')", [], False) }}</label>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Sync File Extensions')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="sync_files"
+                                        type="text"
+                                        class="form-control input-sm input350"
+                                        autocapitalize="off"
+                                        name="sync_files"
+                                        title="sync_files"
+                                        value="{{ out("config_postProcessing.html", "settings.SYNC_FILES", [], False) }}"
+                                    >
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <span class="component-desc">{{ out("config_postProcessing.html", "_('comma separated list of extensions or filename globs SickChill ignores when Post Processing')", [], False) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Rename Episodes')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <input
+                                id="rename_episodes"
+                                type="checkbox"
+                                name="rename_episodes"
+                                {{ out("config_postProcessing.html", "checked(settings.RENAME_EPISODES)", [], False) }}
+                            >
+                            <label for="rename_episodes">{{ out("config_postProcessing.html", "_('rename episode using the Episode Naming settings?')", [], False) }}</label>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Create missing show directories')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <input
+                                id="create_missing_show_dirs"
+                                type="checkbox"
+                                name="create_missing_show_dirs"
+                                {{ out("config_postProcessing.html", "checked(settings.CREATE_MISSING_SHOW_DIRS)", [], False) }}
+                            >
+                            <label for="create_missing_show_dirs">{{ out("config_postProcessing.html", "_('create missing show directories when they get deleted')", [], False) }}</label>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Add shows without directory')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <input
+                                id="add_shows_wo_dir"
+                                type="checkbox"
+                                name="add_shows_wo_dir"
+                                {{ out("config_postProcessing.html", "checked(settings.ADD_SHOWS_WO_DIR)", [], False) }}
+                            >
+                            <label for="add_shows_wo_dir">{{ out("config_postProcessing.html", "_('add shows without creating a directory (not recommended)')", [], False) }}</label>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Move associated files')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <input
+                                id="move_associated_files"
+                                type="checkbox"
+                                class="enabler"
+                                name="move_associated_files"
+                                {{ out("config_postProcessing.html", "checked(settings.MOVE_ASSOCIATED_FILES)", [], False) }}
+                            >
+                            <label for="move_associated_files">{{ out("config_postProcessing.html", "_('move associated (srt/srr/sfv/etc) files while post processing?')", [], False) }}</label>
+                        </div>
+                    </div>
+
+                    <div
+                        id="content_move_associated_files"
+                        class="field-pair row"
+                        {{ out("config_postProcessing.html", "selected(settings.MOVE_ASSOCIATED_FILES)", [], False) }}
+                    >
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Rename .nfo file')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <input
+                                id="nfo_rename"
+                                type="checkbox"
+                                name="nfo_rename"
+                                {{ out("config_postProcessing.html", "checked(settings.NFO_RENAME)", [], False) }}
+                            >
+                            <label for="nfo_rename">{{ out("config_postProcessing.html", "_('rename the original .nfo file to .nfo-orig to avoid conflicts?')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Associated file extensions')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="allowed_extensions"
+                                        type="text"
+                                        class="form-control input-sm input350"
+                                        autocapitalize="off"
+                                        name="allowed_extensions"
+                                        value="{{ out("config_postProcessing.html", "settings.ALLOWED_EXTENSIONS", [], False) }}"
+                                    >
+                                    <label for="allowed_extensions">{{ out("config_postProcessing.html", "_('comma separated list of associated file extensions SickChill should keep while post processing.')", [], False) }}</label>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label for="allowed_extensions">{{ out("config_postProcessing.html", "_('leaving it empty means no associated files will be post processed')", [], False) }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Delete non associated files')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <input
+                                id="delete_non_associated_files"
+                                type="checkbox"
+                                name="delete_non_associated_files"
+                                {{ out("config_postProcessing.html", "checked(settings.DELETE_NON_ASSOCIATED_FILES)", [], False) }}
+                            >
+                            <label for="delete_non_associated_files">{{ out("config_postProcessing.html", "_('delete non associated files while post processing?')", [], False) }}</label>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Change File Date')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="airdate_episodes"
+                                        type="checkbox"
+                                        name="airdate_episodes"
+                                        {{ out("config_postProcessing.html", "checked(settings.AIRDATE_EPISODES)", [], False) }}
+                                    >
+                                    <label for="airdate_episodes">{{ out("config_postProcessing.html", "_('set last modified file date to the date that the episode aired?')", [], False) }}</label>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label><b>{{ out("config_postProcessing.html", "_('note')", [], False) }}:</b> {{ out("config_postProcessing.html", "_('some systems may ignore this feature.')", [], False) }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Timezone for File Date')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <select
+                                        id="file_timestamp_timezone"
+                                        class="form-control input-sm input350"
+                                        name="file_timestamp_timezone"
+                                    >
+                                        {% for curTimezone in py("config_postProcessing.html", "(('local', _('local')), ('network', _('network')))") %}{{ push_frame() }}{{ loop_bind(loop, curTimezone=curTimezone) }}
+                                        <option value="{{ out("config_postProcessing.html", "curTimezone[0]", [], False) }}" {{ out("config_postProcessing.html", "selected(settings.FILE_TIMESTAMP_TIMEZONE == curTimezone[0])", [], False) }}>{{ out("config_postProcessing.html", "curTimezone[1]", [], False) }}</option>
+                                        {{ pop_frame() }}{% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label for="file_timestamp_timezone">{{ out("config_postProcessing.html", "_('what timezone should be used to change File Date?')", [], False) }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <fieldset class="component-group-list">
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                <label class="component-title">{{ out("config_postProcessing.html", "_('Unpack')", [], False) }}</label>
+                            </div>
+                            <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                <label class="component-desc" for="unpack">
+                                    {{ out("config_postProcessing.html", "_('What to do with archived releases found in your <i>TV Download Dir</i>?')", [], True) }}
+                                </label>
+                            </div>
+
+                            <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <select
+                                            id="unpack"
+                                            class="form-control input-sm input350 enabler"
+                                            name="unpack"
+                                            title="unpack"
+                                        >
+                                            {% for value, description in py("config_postProcessing.html", "unpackStrings.items()") %}{{ push_frame() }}{{ loop_bind(loop, value=value, description=description) }}
+                                            <option value="{{ out("config_postProcessing.html", "value", [], False) }}" {{ out("config_postProcessing.html", "selected(int(settings.UNPACK) == value)", [], False) }}>
+                                                {{ out("config_postProcessing.html", "description", [], False) }}
+                                            </option>
+                                            {{ pop_frame() }}{% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <span><b>{{ out("config_postProcessing.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_postProcessing.html", "_('\\'Unpack\\' only works with RAR archives')", [], False) }}</span>
+                                    </div>
+                                </div>
+                                {% if py("config_postProcessing.html", "platform.system() in ('Windows', 'Microsoft')") %}
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <span><b>{{ out("config_postProcessing.html", "_('Windows')", [], False) }}:</b>&nbsp;{{ out("config_postProcessing.html", "_('WinRar is required on windows')", [], False) }}</span>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div id="content_unpack" {{ out("config_postProcessing.html", "hidden(settings.UNPACK)", [], False) }}>
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Unpack Directory')", [], False) }}</label>
+                                </div>
+                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="unpack_dir"
+                                                type="text"
+                                                class="form-control
+                                                input-sm input350"
+                                                autocapitalize="off"
+                                                name="unpack_dir"
+                                                value="{{ out("config_postProcessing.html", "settings.UNPACK_DIR", [], False) }}"
+                                            >
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="unpack_dir">{{ out("config_postProcessing.html", "_('Choose a path to unpack files, leave blank to unpack in download dir')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Unrar Location')", [], False) }}</label>
+                                </div>
+                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="unrar_tool"
+                                                type="text"
+                                                class="form-control
+                                                input-sm input350"
+                                                autocapitalize="off"
+                                                name="unrar_tool"
+                                                value="{{ out("config_postProcessing.html", "settings.UNRAR_TOOL", [], False) }}"
+                                            >
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="unrar_tool">{{ out("config_postProcessing.html", "_('add the path to unrar if it is not in the system path')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Unar Tool')", [], False) }}</label>
+                                </div>
+                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="unar_tool"
+                                                type="text"
+                                                class="form-control
+                                                input-sm input350"
+                                                autocapitalize="off"
+                                                name="unar_tool"
+                                                value="{{ out("config_postProcessing.html", "settings.UNAR_TOOL", [], False) }}"
+                                            >
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="unar_tool">{{ out("config_postProcessing.html", "_('add the path to an unar tool if it is not in the system path')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Delete RAR contents')", [], False) }}</label>
+                                </div>
+                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="del_rar_contents"
+                                                type="checkbox"
+                                                name="del_rar_contents"
+                                                {{ out("config_postProcessing.html", "checked(settings.DELRARCONTENTS)", [], False) }}
+                                            >
+                                            <label for="del_rar_contents">{{ out("config_postProcessing.html", "_('delete content of RAR files, even if Process Method not set to move?')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label><b>{{ out("config_postProcessing.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_postProcessing.html", "_('only working with RAR archive')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Don\\'t delete empty folders')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="no_delete"
+                                        type="checkbox"
+                                        name="no_delete"
+                                        {{ out("config_postProcessing.html", "checked(settings.NO_DELETE)", [], False) }}
+                                    >
+                                    <label for="no_delete">{{ out("config_postProcessing.html", "_('leave empty folders when Post Processing?')", [], False) }}</label>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label><b>{{ out("config_postProcessing.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_postProcessing.html", "_('can be overridden using manual Post Processing')", [], False) }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Follow symbolic-links')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="processor_follow_symlinks"
+                                        type="checkbox"
+                                        name="processor_follow_symlinks"
+                                        {{ out("config_postProcessing.html", "checked(settings.PROCESSOR_FOLLOW_SYMLINKS)", [], False) }}
+                                    >
+                                    <label for="processor_follow_symlinks">{{ out("config_postProcessing.html", "_('follow down symbolic links in download directory?')", [], False) }}</label>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label><b>{{ out("config_postProcessing.html", "_('warning')", [], False) }}:</b>&nbsp;{{ out("config_postProcessing.html", "_('<b>EXPERTS ONLY.</b><br>'\n                                        'Enable only if you know what <b>circular symbolic links</b> are,<br>'\n                                        'and can <b>verify that you have none</b>.')", [], True) }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Use icacls')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="use_icacls"
+                                        type="checkbox"
+                                        name="use_icacls"
+                                        {{ out("config_postProcessing.html", "checked(settings.USE_ICACLS)", [], False) }}
+                                    >
+                                    <label for="use_icacls">{{ out("config_postProcessing.html", "_('Windows only')", [], False) }}</label>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label>{{ out("config_postProcessing.html", "_('sets video permissions after using the move method in post processing')", [], False) }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title">{{ out("config_postProcessing.html", "_('Extra Scripts')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        type="text"
+                                        class="form-control input-sm input350"
+                                        autocapitalize="off"
+                                        name="extra_scripts"
+                                        title="extra_script"
+                                        value="{{ out("config_postProcessing.html", "'|'.join(settings.EXTRA_SCRIPTS)", [], False) }}"
+                                    >
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label>
+                                        {{ out("config_postProcessing.html", "_('see')", [], False) }}
+                                        <a href="https://github.com/SickChill/SickChill/wiki/Post-Processing#extra-scripts">
+                                            <span style="color:red;">Wiki</span>
+                                        </a>{{ out("config_postProcessing.html", "_('for script arguments description and usage.')", [], False) }}
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+        </div>
+    </div>
+
+    <!-- /Episode-Naming //-->
+    <div id="episode-naming" class="component-group">
+
+        <div class="row">
+            <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                <div class="component-group-desc">
+                    <h3>{{ out("config_postProcessing.html", "_('Episode Naming')", [], False) }}</h3>
+                    <p>{{ out("config_postProcessing.html", "_('How SickChill will name and sort your episodes.')", [], False) }}</p>
+                </div>
+            </div>
+            <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+
+                <fieldset class="component-group-list">
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                            <label class="component-title" for="name_presets">{{ out("config_postProcessing.html", "_('Name Pattern')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                            <select
+                                id="name_presets"
+                                class="form-control input-sm input350"
+                                title="name_presets"
+                            >
+                                {{ exec_py("config_postProcessing.html", "is_custom = True ") }}
+                                {% for cur_preset in py("config_postProcessing.html", "naming.name_presets") %}{{ push_frame() }}{{ loop_bind(loop, cur_preset=cur_preset) }} {{ exec_py("config_postProcessing.html", "tmp = naming.test_name(cur_preset, anime_type=3) ") }}
+                                {% if py("config_postProcessing.html", "cur_preset == settings.NAMING_PATTERN") %} {{ exec_py("config_postProcessing.html", "is_custom = False ") }}
+                                {% endif %}
+                                <option id="{{ out("config_postProcessing.html", "cur_preset", [], False) }}" {{ out("config_postProcessing.html", "selected(settings.NAMING_PATTERN == cur_preset)", [], False) }}>{{ out("config_postProcessing.html", "os.path.join(tmp['dir'], tmp['name'])", [], False) }}</option>
+                                {{ pop_frame() }}{% endfor %}
+                                <option id="{{ out("config_postProcessing.html", "settings.NAMING_PATTERN", [], False) }}" {{ out("config_postProcessing.html", "selected(is_custom)", [], False) }}>Custom...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="content_name_presets">
+
+                        <div class="field-pair row">
+                            <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12"></div>
+                            <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <input
+                                            id="naming_pattern"
+                                            type="text"
+                                            class="form-control input-sm input350"
+                                            autocapitalize="off"
+                                            name="naming_pattern"
+                                            title="naming_pattern"
+                                            value="{{ out("config_postProcessing.html", "settings.NAMING_PATTERN", [], False) }}"
+                                        >
+                                        <button
+                                            id="show_naming_key"
+                                            type="button"
+                                            class="displayshow-icon-legend"
+                                            style="border: 0; padding: 0;"
+                                            aria-label="{{ out("config_postProcessing.html", "_('Toggle Naming Legend')", [], False) }}"
+                                            title="{{ out("config_postProcessing.html", "_('Toggle Naming Legend')", [], False) }}"
+                                        ></button>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label><b>{{ out("config_postProcessing.html", "_('note')", [], False) }}:</b>&nbsp;{{ out("config_postProcessing.html", "_('don\\'t forget to add quality pattern. Otherwise after post-processing the episode will have UNKNOWN quality')", [], False) }}</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="naming_key" style="display: none;">
+                            <div class="horizontal-scroll">
+                                <table class="Key">
+                                    <thead>
+                                        <tr>
+                                            <th class="align-right">{{ out("config_postProcessing.html", "_('Meaning')", [], False) }}</th>
+                                            <th>{{ out("config_postProcessing.html", "_('Pattern')", [], False) }}</th>
+                                            <th>{{ out("config_postProcessing.html", "_('Result')", [], False) }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tfoot>
+                                        <tr>
+                                            <th colspan="3">{{ out("config_postProcessing.html", "_('Use lower case if you want lower case names (eg. %sn, %e.n, %q_n etc)')", [], False) }}</th>
+                                        </tr>
+                                    </tfoot>
+                                    <tbody>
+                                        <tr>
+                                            <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Show Name')", [], False) }}:</b></td>
+                                            <td>%SN</td>
+                                            <td>{{ out("config_postProcessing.html", "_('Show Name')", [], False) }}</td>
+                                        </tr>
+                                        <tr class="even">
+                                            <td>&nbsp;</td>
+                                            <td>%S.N</td>
+                                            <td>{{ out("config_postProcessing.html", "_('Show.Name')", [], False) }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td>&nbsp;</td>
+                                            <td>%S_N</td>
+                                            <td>{{ out("config_postProcessing.html", "_('Show_Name')", [], False) }}</td>
+                                        </tr>
+                                        <tr class="even">
+                                            <td>&nbsp;</td>
+                                            <td>%SNY</td>
+                                            <td>{{ out("config_postProcessing.html", "_('Show Name ShowYear - Overrides Strip Show Year selector')", [], False) }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td>&nbsp;</td>
+                                            <td>%S.N.Y</td>
+                                            <td>{{ out("config_postProcessing.html", "_('Show.Name.ShowYear')", [], False) }}</td>
+                                        </tr>
+                                        <tr class="even">
+                                            <td>&nbsp;</td>
+                                            <td>%S_N_Y</td>
+                                            <td>{{ out("config_postProcessing.html", "_('Show_Name_ShowYear')", [], False) }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Season Number')", [], False) }}:</b></td>
+                                            <td>%S</td>
+                                            <td>2</td>
+                                        </tr>
+                                        <tr class="even">
+                                            <td>&nbsp;</td>
+                                            <td>%0S</td>
+                                            <td>02</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="align-right"><b>{{ out("config_postProcessing.html", "_('XEM Season Number')", [], False) }}:</b></td>
+                                            <td>%XS</td>
+                                            <td>2</td>
+                                        </tr>
+                                        <tr class="even">
+                                            <td>&nbsp;</td>
+                                            <td>%0XS</td>
+                                            <td>02</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Episode Number')", [], False) }}:</b></td>
+                                            <td>%E</td>
+                                            <td>3</td>
+                                        </tr>
+                                        <tr class="even">
+                                            <td>&nbsp;</td>
+                                            <td>%0E</td>
+                                            <td>03</td>
+                                            </tr class="even">
+                                            <tr>
+                                                <td class="align-right"><b>{{ out("config_postProcessing.html", "_('XEM Episode Number')", [], False) }}:</b></td>
+                                                <td>%XE</td>
+                                                <td>3</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td>&nbsp;</td>
+                                                <td>%0XE</td>
+                                                <td>03</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Episode Name')", [], False) }}:</b></td>
+                                                <td>%EN</td>
+                                                <td>{{ out("config_postProcessing.html", "_('Episode Name')", [], False) }}</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td>&nbsp;</td>
+                                                <td>%E.N</td>
+                                                <td>{{ out("config_postProcessing.html", "_('Episode.Name')", [], False) }}</td>
+                                            </tr>
+                                            <tr>
+                                                <td>&nbsp;</td>
+                                                <td>%E_N</td>
+                                                <td>{{ out("config_postProcessing.html", "_('Episode_Name')", [], False) }}</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Air Date')", [], False) }}:</b></td>
+                                                <td>%M</td>
+                                                <td>{{ out("config_postProcessing.html", "datetime.date.today().month", [], False) }}</td>
+                                            </tr>
+                                            <tr>
+                                                <td>&nbsp;</td>
+                                                <td>%D</td>
+                                                <td>{{ out("config_postProcessing.html", "datetime.date.today().day", [], False) }}</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td>&nbsp;</td>
+                                                <td>%Y</td>
+                                                <td>{{ out("config_postProcessing.html", "datetime.date.today().year", [], False) }}</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Post-Processing Date')", [], False) }}:</b></td>
+                                                <td>%CM</td>
+                                                <td>{{ out("config_postProcessing.html", "datetime.date.today().month", [], False) }}</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td>&nbsp;</td>
+                                                <td>%CD</td>
+                                                <td>{{ out("config_postProcessing.html", "datetime.date.today().day", [], False) }}</td>
+                                            </tr>
+                                            <tr>
+                                                <td>&nbsp;</td>
+                                                <td>%CY</td>
+                                                <td>{{ out("config_postProcessing.html", "datetime.date.today().year", [], False) }}</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Quality')", [], False) }}:</b></td>
+                                                <td>%QN</td>
+                                                <td>720p BluRay</td>
+                                            </tr>
+                                            <tr>
+                                                <td>&nbsp;</td>
+                                                <td>%Q.N</td>
+                                                <td>720p.BluRay</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td>&nbsp;</td>
+                                                <td>%Q_N</td>
+                                                <td>720p_BluRay</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Scene Quality')", [], False) }}:</b></td>
+                                                <td>%SQN</td>
+                                                <td>720p HDTV x264</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td>&nbsp;</td>
+                                                <td>%SQ.N</td>
+                                                <td>720p.HDTV.x264</td>
+                                            </tr>
+                                            <tr>
+                                                <td>&nbsp;</td>
+                                                <td>%SQ_N</td>
+                                                <td>720p_HDTV_x264</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="Multi-EP style is ignored"></i> <b>{{ out("config_postProcessing.html", "_('Release Name')", [], False) }}:</b></td>
+                                                <td>%RN</td>
+                                                <td>{{ out("config_postProcessing.html", "_('Show.Name')", [], False) }}.S02E03.HDTV.XviD-RLSGROUP</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="'{{ out("config_postProcessing.html", "_('SickChill\\' is used in place of RLSGROUP if it could not be properly detected')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Group')", [], False) }}:</b></td>
+                                                <td>%RG</td>
+                                                <td>RLSGROUP</td>
+                                            </tr>
+                                            <tr class="even">
+                                                <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="{{ out("config_postProcessing.html", "_('If episode is proper/repack add \\'proper\\' to name.')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Type')", [], False) }}:</b></td>
+                                                <td>%RT</td>
+                                                <td>PROPER</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                                            <div class="field-pair row">
+                                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Multi-Episode Style')", [], False) }}</label>
+                                                </div>
+                                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                    <select
+                                                        id="naming_multi_ep"
+                                                        class="form-control input-sm input350"
+                                                        name="naming_multi_ep"
+                                                        title="naming_multi_ep"
+                                                    >
+                                                        {% for cur_multi_ep in py("config_postProcessing.html", "sorted(MULTI_EP_STRINGS.items(), key=lambda x: x[1])") %}{{ push_frame() }}{{ loop_bind(loop, cur_multi_ep=cur_multi_ep) }}
+                                                        <option value="{{ out("config_postProcessing.html", "cur_multi_ep[0]", [], False) }}" {{ out("config_postProcessing.html", "selected(cur_multi_ep[0] == settings.NAMING_MULTI_EP)", [], False) }}>{{ out("config_postProcessing.html", "cur_multi_ep[1]", [], False) }}</option>
+                                                        {{ pop_frame() }}{% endfor %}
+                                                    </select>
+                                                </div>
+                                            </div>
+
+                                            <div id="naming_example_div">
+                                                <div class="row">
+                                                    <div class="col-md-12">
+                                                        <h3>{{ out("config_postProcessing.html", "_('Single-EP Sample')", [], False) }}:</h3>
+                                                        <div class="example">
+                                                            <span id="naming_example" class="jumbo">&nbsp;</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div id="naming_example_multi_div">
+                                                <div class="row">
+                                                    <div class="col-md-12">
+                                                        <h3>{{ out("config_postProcessing.html", "_('Multi-EP sample')", [], False) }}:</h3>
+                                                        <div class="example">
+                                                            <span id="naming_example_multi" class="jumbo">&nbsp;</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <br>
+                                            </div>
+
+                                            <div class="field-pair row">
+                                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Strip Show Year')", [], False) }}</label>
+                                                </div>
+                                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                    <div class="row">
+                                                        <div class="col-md-12">
+                                                            <input
+                                                                id="naming_strip_year"
+                                                                type="checkbox"
+                                                                name="naming_strip_year"
+                                                                {{ out("config_postProcessing.html", "checked(settings.NAMING_STRIP_YEAR)", [], False) }}
+                                                            >
+                                                            <label for="naming_strip_year">{{ out("config_postProcessing.html", "_('remove the TV show\\'s year when renaming the file?')", [], False) }}</label>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row">
+                                                        <div class="col-md-12">
+                                                            <label>{{ out("config_postProcessing.html", "_('only applies to shows that have year inside parentheses')", [], False) }}</label>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="field-pair row">
+                                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                    <label class="component-title">{{ out("config_postProcessing.html", "_('No Brackets on Show Year')", [], False) }}</label>
+                                                </div>
+                                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                    <div class="row">
+                                                        <div class="col-md-12">
+                                                            <input
+                                                                id="naming_no_brackets"
+                                                                type="checkbox"
+                                                                name="naming_no_brackets"
+                                                                {{ out("config_postProcessing.html", "checked(settings.NAMING_NO_BRACKETS)", [], False) }}
+                                                            >
+                                                            <label for="naming_no_brackets">{{ out("config_postProcessing.html", "_('No brackets on the TV show\\'s year when renaming the file?')", [], False) }}</label>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="field-pair row">
+                                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Custom Air-By-Date')", [], False) }}</label>
+                                                </div>
+                                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                    <input
+                                                        id="naming_custom_abd"
+                                                        type="checkbox"
+                                                        class="enabler"
+                                                        name="naming_custom_abd"
+                                                        {{ out("config_postProcessing.html", "checked(settings.NAMING_CUSTOM_ABD)", [], False) }}
+                                                    >
+                                                    <label for="naming_custom_abd">{{ out("config_postProcessing.html", "_('name air-by-date shows differently than regular shows?')", [], False) }}</label>
+                                                </div>
+                                            </div>
+
+                                            <div id="content_naming_custom_abd" {{ out("config_postProcessing.html", "hidden(settings.NAMING_CUSTOM_ABD)", [], False) }}>
+
+                                                <div class="field-pair row">
+                                                    <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                        <label class="component-title">{{ out("config_postProcessing.html", "_('Name Pattern')", [], False) }}</label>
+                                                    </div>
+                                                    <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                        <select
+                                                            id="name_abd_presets"
+                                                            class="form-control input-sm input350"
+                                                            title="name_adb_presets"
+                                                        >
+                                                            {{ exec_py("config_postProcessing.html", "is_abd_custom = True ") }}
+                                                            {% for cur_preset in py("config_postProcessing.html", "naming.name_abd_presets") %}{{ push_frame() }}{{ loop_bind(loop, cur_preset=cur_preset) }} {{ exec_py("config_postProcessing.html", "tmp = naming.test_name(cur_preset) ") }}
+                                                            {% if py("config_postProcessing.html", "cur_preset == settings.NAMING_ABD_PATTERN") %} {{ exec_py("config_postProcessing.html", "is_abd_custom = False ") }}
+                                                            {% endif %}
+                                                            <option id="{{ out("config_postProcessing.html", "cur_preset", [], False) }}" {{ out("config_postProcessing.html", "selected(settings.NAMING_ABD_PATTERN == cur_preset)", [], False) }}>{{ out("config_postProcessing.html", "os.path.join(tmp['dir'], tmp['name'])", [], False) }}</option>
+                                                            {{ pop_frame() }}{% endfor %}
+                                                            <option id="{{ out("config_postProcessing.html", "settings.NAMING_ABD_PATTERN", [], False) }}" {{ out("config_postProcessing.html", "selected(is_abd_custom)", [], False) }}>Custom...</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                <!-- naming_abd_custom -->
+                                                <div id="naming_abd_custom">
+
+                                                    <div class="field-pair row">
+                                                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12"></div>
+                                                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                            <input
+                                                                id="naming_abd_pattern"
+                                                                type="text"
+                                                                class="form-control input-sm input350"
+                                                                autocapitalize="off"
+                                                                name="naming_abd_pattern"
+                                                                title="naming_abd_pattern"
+                                                                value="{{ out("config_postProcessing.html", "settings.NAMING_ABD_PATTERN", [], False) }}"
+                                                            >
+                                                            <button
+                                                                id="show_naming_abd_key"
+                                                                type="button"
+                                                                class="displayshow-icon-legend"
+                                                                style="border: 0; padding: 0;"
+                                                                aria-label="{{ out("config_postProcessing.html", "_('Toggle ABD Naming Legend')", [], False) }}"
+                                                                title="{{ out("config_postProcessing.html", "_('Toggle ABD Naming Legend')", [], False) }}"
+                                                            ></button>
+                                                        </div>
+                                                    </div>
+
+                                                    <div id="naming_abd_key" style="display: none;">
+                                                        <div class="horizontal-scroll">
+                                                            <table class="Key">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th class="align-right">{{ out("config_postProcessing.html", "_('Meaning')", [], False) }}</th>
+                                                                        <th>{{ out("config_postProcessing.html", "_('Pattern')", [], False) }}</th>
+                                                                        <th>{{ out("config_postProcessing.html", "_('Result')", [], False) }}</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tfoot>
+                                                                    <tr>
+                                                                        <th colspan="3">{{ out("config_postProcessing.html", "_('Use lower case if you want lower case names (eg. %sn, %e.n, %q_n etc)')", [], False) }}</th>
+                                                                    </tr>
+                                                                </tfoot>
+                                                                <tbody>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Show Name')", [], False) }}:</b></td>
+                                                                        <td>%SN</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S.N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show.Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S_N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show_Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%SNY</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show Name ShowYear - Overrides Strip Show Year selector')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S.N.Y</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show.Name.ShowYear')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S_N_Y</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show_Name_ShowYear')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Regular Air Date')", [], False) }}:</b></td>
+                                                                        <td>%AD</td>
+                                                                        <td>2010 03 09</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%A.D</td>
+                                                                        <td>2010.03.09</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%A_D</td>
+                                                                        <td>2010_03_09</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%A-D</td>
+                                                                        <td>2010-03-09</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Episode Name')", [], False) }}:</b></td>
+                                                                        <td>%EN</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Episode Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%E.N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Episode.Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%E_N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Episode_Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Quality')", [], False) }}:</b></td>
+                                                                        <td>%QN</td>
+                                                                        <td>720p BluRay</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%Q.N</td>
+                                                                        <td>720p.BluRay</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%Q_N</td>
+                                                                        <td>720p_BluRay</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Year')", [], False) }}:</b></td>
+                                                                        <td>%Y</td>
+                                                                        <td>2010</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Month')", [], False) }}:</b></td>
+                                                                        <td>%M</td>
+                                                                        <td>3</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right">&nbsp;</td>
+                                                                        <td>%0M</td>
+                                                                        <td>03</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Day')", [], False) }}:</b></td>
+                                                                        <td>%D</td>
+                                                                        <td>9</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right">&nbsp;</td>
+                                                                        <td>%0D</td>
+                                                                        <td>09</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="{{ out("config_postProcessing.html", "_('Multi-EP style is ignored')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Name')", [], False) }}:</b></td>
+                                                                        <td>%RN</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show.Name')", [], False) }}.2010.03.09.HDTV.XviD-RLSGROUP</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="'{{ out("config_postProcessing.html", "_('SickChill\\' is used in place of RLSGROUP if it could not be properly detected')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Group')", [], False) }}:</b></td>
+                                                                        <td>%RG</td>
+                                                                        <td>RLSGROUP</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="{{ out("config_postProcessing.html", "_('If episode is proper/repack add \\'proper\\' to name.')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Type')", [], False) }}:</b></td>
+                                                                        <td>%RT</td>
+                                                                        <td>PROPER</td>
+                                                                    </tr>
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <!-- /naming_abd_custom -->
+
+                                                <div id="naming_abd_example_div">
+                                                    <div class="row">
+                                                        <div class="col-md-12">
+                                                            <h3>Sample:</h3>
+                                                            <div class="example">
+                                                                <span id="naming_abd_example" class="jumbo">&nbsp;</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <br>
+                                                </div>
+
+                                            </div>
+                                            <!-- /naming_abd_different -->
+
+                                            <div class="field-pair row">
+                                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Custom Sports')", [], False) }}</label>
+                                                </div>
+                                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                    <input
+                                                        id="naming_custom_sports"
+                                                        type="checkbox"
+                                                        class="enabler"
+                                                        name="naming_custom_sports"
+                                                        {{ out("config_postProcessing.html", "checked(settings.NAMING_CUSTOM_SPORTS)", [], False) }}
+                                                    >
+                                                    <label class="component-desc" for="naming_custom_sports">{{ out("config_postProcessing.html", "_('name sports shows differently than regular shows?')", [], False) }}</label>
+                                                </div>
+                                            </div>
+
+                                            <div id="content_naming_custom_sports" {{ out("config_postProcessing.html", "hidden(settings.NAMING_CUSTOM_SPORTS)", [], False) }}>
+
+                                                <div class="field-pair row">
+                                                    <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                        <label class="component-title">{{ out("config_postProcessing.html", "_('Name Pattern')", [], False) }}</label>
+                                                    </div>
+                                                    <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                        <select
+                                                            id="name_sports_presets"
+                                                            class="form-control input-sm input350"
+                                                            title="name_sports_presets"
+                                                        >
+                                                            {{ exec_py("config_postProcessing.html", "is_sports_custom = True ") }}
+                                                            {% for cur_preset in py("config_postProcessing.html", "naming.name_sports_presets") %}{{ push_frame() }}{{ loop_bind(loop, cur_preset=cur_preset) }} {{ exec_py("config_postProcessing.html", "tmp = naming.test_name(cur_preset) ") }}
+                                                            {% if py("config_postProcessing.html", "cur_preset == settings.NAMING_SPORTS_PATTERN") %} {{ exec_py("config_postProcessing.html", "is_sports_custom = False ") }}
+                                                            {% endif %}
+                                                            <option id="{{ out("config_postProcessing.html", "cur_preset", [], False) }}" {{ out("config_postProcessing.html", "selected(settings.NAMING_SPORTS_PATTERN == cur_preset)", [], False) }}>{{ out("config_postProcessing.html", "os.path.join(tmp['dir'], tmp['name'])", [], False) }}</option>
+                                                            {{ pop_frame() }}{% endfor %}
+                                                            <option id="{{ out("config_postProcessing.html", "settings.NAMING_SPORTS_PATTERN", [], False) }}" {{ out("config_postProcessing.html", "selected(is_sports_custom)", [], False) }}>Custom...</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                <div id="naming_sports_custom">
+
+                                                    <div class="field-pair row">
+                                                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12"></div>
+                                                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                            <input
+                                                                id="naming_sports_pattern"
+                                                                type="text"
+                                                                class="form-control input-sm input350"
+                                                                autocapitalize="off"
+                                                                name="naming_sports_pattern"
+                                                                title="naming_sports_pattern"
+                                                                value="{{ out("config_postProcessing.html", "settings.NAMING_SPORTS_PATTERN", [], False) }}"
+                                                            >
+                                                            <button
+                                                                id="show_naming_sports_key"
+                                                                type="button"
+                                                                class="displayshow-icon-legend"
+                                                                style="border: 0; padding: 0;"
+                                                                aria-label="{{ out("config_postProcessing.html", "_('Toggle Sports Naming Legend')", [], False) }}"
+                                                                title="{{ out("config_postProcessing.html", "_('Toggle Sports Naming Legend')", [], False) }}"
+                                                            ></button>
+                                                        </div>
+                                                    </div>
+
+                                                    <div id="naming_sports_key" style="display: none;">
+                                                        <div class="horizontal-scroll">
+                                                            <table class="Key">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th class="align-right">{{ out("config_postProcessing.html", "_('Meaning')", [], False) }}</th>
+                                                                        <th>{{ out("config_postProcessing.html", "_('Pattern')", [], False) }}</th>
+                                                                        <th>{{ out("config_postProcessing.html", "_('Result')", [], False) }}</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tfoot>
+                                                                    <tr>
+                                                                        <th colspan="3">{{ out("config_postProcessing.html", "_('Use lower case if you want lower case names (eg. %sn, %e.n, %q_n etc)')", [], False) }}</th>
+                                                                    </tr>
+                                                                </tfoot>
+                                                                <tbody>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Show Name')", [], False) }}:</b></td>
+                                                                        <td>%SN</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S.N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show.Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S_N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show_Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%SNY</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show Name ShowYear - Overrides Strip Show Year selector')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S.N.Y</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show.Name.ShowYear')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S_N_Y</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show_Name_ShowYear')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Sports Air Date')", [], False) }}:</b></td>
+                                                                        <td>%AD</td>
+                                                                        <td>9 Mar 2011</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%A.D</td>
+                                                                        <td>9.Mar.2011</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%A_D</td>
+                                                                        <td>9_Mar_2011</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%A-D</td>
+                                                                        <td>9-Mar-2011</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Episode Name')", [], False) }}:</b></td>
+                                                                        <td>%EN</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Episode Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%E.N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Episode.Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%E_N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Episode_Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Quality')", [], False) }}:</b></td>
+                                                                        <td>%QN</td>
+                                                                        <td>720p BluRay</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%Q.N</td>
+                                                                        <td>720p.BluRay</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%Q_N</td>
+                                                                        <td>720p_BluRay</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Year')", [], False) }}:</b></td>
+                                                                        <td>%Y</td>
+                                                                        <td>2010</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Month')", [], False) }}:</b></td>
+                                                                        <td>%M</td>
+                                                                        <td>3</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right">&nbsp;</td>
+                                                                        <td>%0M</td>
+                                                                        <td>03</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Day')", [], False) }}:</b></td>
+                                                                        <td>%D</td>
+                                                                        <td>9</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right">&nbsp;</td>
+                                                                        <td>%0D</td>
+                                                                        <td>09</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="{{ out("config_postProcessing.html", "_('Multi-EP style is ignored')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Name')", [], False) }}:</b></td>
+                                                                        <td>%RN</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show.Name')", [], False) }}.9th.Mar.2011.HDTV.XviD-RLSGROUP</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="'{{ out("config_postProcessing.html", "_('SickChill\\' is used in place of RLSGROUP if it could not be properly detected')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Group')", [], False) }}:</b></td>
+                                                                        <td>%RG</td>
+                                                                        <td>RLSGROUP</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="{{ out("config_postProcessing.html", "_('If episode is proper/repack add \\'proper\\' to name.')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Type')", [], False) }}:</b></td>
+                                                                        <td>%RT</td>
+                                                                        <td>PROPER</td>
+                                                                    </tr>
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <!-- /naming_sports_custom -->
+
+                                                <div id="naming_sports_example_div">
+                                                    <div class="row">
+                                                        <div class="col-md-12">
+                                                            <h3>Sample:</h3>
+                                                            <div class="example">
+                                                                <span id="naming_sports_example" class="jumbo">&nbsp;</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <br>
+                                                </div>
+
+                                            </div>
+                                            <!-- /naming_sports_different -->
+
+                                            <!-- naming_anime_custom -->
+                                            <div class="field-pair row">
+                                                <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Custom Anime')", [], False) }}</label>
+                                                </div>
+                                                <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                    <input
+                                                        id="naming_custom_anime"
+                                                        type="checkbox"
+                                                        class="enabler"
+                                                        name="naming_custom_anime"
+                                                        {{ out("config_postProcessing.html", "checked(settings.NAMING_CUSTOM_ANIME)", [], False) }}
+                                                    >
+                                                    <label for="naming_custom_anime">{{ out("config_postProcessing.html", "_('name anime shows differently than regular shows?')", [], False) }}</label>
+                                                </div>
+                                            </div>
+
+                                            <div id="content_naming_custom_anime" {{ out("config_postProcessing.html", "hidden(settings.NAMING_CUSTOM_ANIME)", [], False) }}>
+
+                                                <div class="field-pair row">
+                                                    <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                        <label class="component-title">{{ out("config_postProcessing.html", "_('Name Pattern')", [], False) }}</label>
+                                                    </div>
+                                                    <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                        <select id="name_anime_presets" class="form-control input-sm input350">
+                                                            {{ exec_py("config_postProcessing.html", "is_anime_custom = True ") }}
+                                                            {% for cur_preset in py("config_postProcessing.html", "naming.name_anime_presets") %}{{ push_frame() }}{{ loop_bind(loop, cur_preset=cur_preset) }} {{ exec_py("config_postProcessing.html", "tmp = naming.test_name(cur_preset) ") }}
+                                                            {% if py("config_postProcessing.html", "cur_preset == settings.NAMING_ANIME_PATTERN") %} {{ exec_py("config_postProcessing.html", "is_anime_custom = False ") }}
+                                                            {% endif %}
+                                                            <option id="{{ out("config_postProcessing.html", "cur_preset", [], False) }}" {{ out("config_postProcessing.html", "selected(cur_preset == settings.NAMING_ANIME_PATTERN)", [], False) }}>{{ out("config_postProcessing.html", "os.path.join(tmp['dir'], tmp['name'])", [], False) }}</option>
+                                                            {{ pop_frame() }}{% endfor %}
+                                                            <option id="{{ out("config_postProcessing.html", "settings.NAMING_ANIME_PATTERN", [], False) }}" {{ out("config_postProcessing.html", "selected(is_anime_custom)", [], False) }}>Custom...</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                <div id="naming_anime_custom">
+
+                                                    <div class="field-pair row">
+                                                        <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12"></div>
+                                                        <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                            <input
+                                                                id="naming_anime_pattern"
+                                                                type="text"
+                                                                class="form-control input-sm input350"
+                                                                autocapitalize="off"
+                                                                name="naming_anime_pattern"
+                                                                title="naming_anime_pattern"
+                                                                value="{{ out("config_postProcessing.html", "settings.NAMING_ANIME_PATTERN", [], False) }}"
+                                                            >
+                                                            <button
+                                                                id="show_naming_anime_key"
+                                                                type="button"
+                                                                class="displayshow-icon-legend"
+                                                                style="border: 0; padding: 0;"
+                                                                aria-label="{{ out("config_postProcessing.html", "_('Toggle Anime Naming Legend')", [], False) }}"
+                                                                title="{{ out("config_postProcessing.html", "_('Toggle Anime Naming Legend')", [], False) }}"
+                                                            ></button>
+                                                        </div>
+                                                    </div>
+
+                                                    <div id="naming_anime_key" style="display: none;">
+                                                        <div class="horizontal-scroll">
+                                                            <table class="Key">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th class="align-right">{{ out("config_postProcessing.html", "_('Meaning')", [], False) }}</th>
+                                                                        <th>Pattern</th>
+                                                                        <th>{{ out("config_postProcessing.html", "_('Result')", [], False) }}</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tfoot>
+                                                                    <tr>
+                                                                        <th colspan="3">{{ out("config_postProcessing.html", "_('Use lower case if you want lower case names (eg. %sn, %e.n, %q_n etc)')", [], False) }}</th>
+                                                                    </tr>
+                                                                </tfoot>
+                                                                <tbody>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Show Name')", [], False) }}:</b></td>
+                                                                        <td>%SN</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S.N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show.Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S_N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show_Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%SNY</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show Name ShowYear - Overrides Strip Show Year selector')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S.N.Y</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show.Name.ShowYear')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%S_N_Y</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show_Name_ShowYear')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Season Number')", [], False) }}:</b></td>
+                                                                        <td>%S</td>
+                                                                        <td>2</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%0S</td>
+                                                                        <td>02</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('>XEM Season Number')", [], False) }}:</b></td>
+                                                                        <td>%XS</td>
+                                                                        <td>2</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%0XS</td>
+                                                                        <td>02</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Episode Number')", [], False) }}:</b></td>
+                                                                        <td>%E</td>
+                                                                        <td>3</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%0E</td>
+                                                                        <td>03</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('XEM Episode Number')", [], False) }}:</b></td>
+                                                                        <td>%XE</td>
+                                                                        <td>3</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%0XE</td>
+                                                                        <td>03</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Episode Name')", [], False) }}:</b></td>
+                                                                        <td>%EN</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Episode Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%E.N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Episode.Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%E_N</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Episode_Name')", [], False) }}</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><b>{{ out("config_postProcessing.html", "_('Quality')", [], False) }}:</b></td>
+                                                                        <td>%QN</td>
+                                                                        <td>720p BluRay</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%Q.N</td>
+                                                                        <td>720p.BluRay</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td>&nbsp;</td>
+                                                                        <td>%Q_N</td>
+                                                                        <td>720p_BluRay</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="{{ out("config_postProcessing.html", "_('Multi-EP style is ignored')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Name')", [], False) }}:</b></td>
+                                                                        <td>%RN</td>
+                                                                        <td>{{ out("config_postProcessing.html", "_('Show.Name')", [], False) }}.S02E03.HDTV.XviD-RLSGROUP</td>
+                                                                    </tr>
+                                                                    <tr class="even">
+                                                                        <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="'{{ out("config_postProcessing.html", "_('SickChill\\' is used in place of RLSGROUP if it could not be properly detected')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Group')", [], False) }}:</b></td>
+                                                                        <td>%RG</td>
+                                                                        <td>RLSGROUP</td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td class="align-right"><i class="glyphicon glyphicon-info-sign" title="{{ out("config_postProcessing.html", "_('If episode is proper/repack add \\'proper\\' to name.')", [], False) }}"></i> <b>{{ out("config_postProcessing.html", "_('Release Type')", [], False) }}:</b></td>
+                                                                        <td>%RT</td>
+                                                                        <td>PROPER</td>
+                                                                    </tr>
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+
+                                                </div>
+                                                <!-- /naming_anime_custom -->
+
+                                                <div class="field-pair row">
+                                                    <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                        <label class="component-title">{{ out("config_postProcessing.html", "_('Multi-Episode Style')", [], False) }}</label>
+                                                    </div>
+                                                    <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                        <select
+                                                            id="naming_anime_multi_ep"
+                                                            class="form-control input-sm input350"
+                                                            name="naming_anime_multi_ep"
+                                                            title="naming_anime_multi_ep"
+                                                        >
+                                                            {% for cur_multi_ep in py("config_postProcessing.html", "sorted(MULTI_EP_STRINGS.items(), key=lambda x: x[1])") %}{{ push_frame() }}{{ loop_bind(loop, cur_multi_ep=cur_multi_ep) }}
+                                                            <option
+                                                                class="{{ out("config_postProcessing.html", "('', 'selected')[cur_multi_ep[0] == settings.NAMING_ANIME_MULTI_EP]", [], False) }}"
+                                                                value="{{ out("config_postProcessing.html", "cur_multi_ep[0]", [], False) }}"
+                                                                {{ out("config_postProcessing.html", "('', 'selected')[cur_multi_ep[0] == settings.NAMING_ANIME_MULTI_EP]", [], False) }}
+                                                            >{{ out("config_postProcessing.html", "cur_multi_ep[1]", [], False) }}</option>
+                                                            {{ pop_frame() }}{% endfor %}
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                <div id="naming_example_anime_div">
+                                                    <div class="row">
+                                                        <div class="col-md-12">
+                                                            <h3>{{ out("config_postProcessing.html", "_('Single-EP Anime Sample')", [], False) }}:</h3>
+                                                            <div class="example">
+                                                                <span id="naming_example_anime" class="jumbo">&nbsp;</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <br>
+                                                </div>
+
+                                                <div id="naming_example_multi_anime_div">
+                                                    <div class="row">
+                                                        <div class="col-md-12">
+                                                            <h3>{{ out("config_postProcessing.html", "_('Multi-EP Anime sample')", [], False) }}:</h3>
+                                                            <div class="example">
+                                                                <span id="naming_example_multi_anime" class="jumbo">&nbsp;</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <br>
+                                                </div>
+
+                                                <div class="field-pair row">
+                                                    <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                        <label class="component-title">{{ out("config_postProcessing.html", "_('Add Absolute Number')", [], False) }}</label>
+                                                    </div>
+                                                    <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                        <div class="row">
+                                                            <div class="col-md-12">
+                                                                <input
+                                                                    id="naming_anime"
+                                                                    type="radio"
+                                                                    name="naming_anime"
+                                                                    value="1"
+                                                                    {{ out("config_postProcessing.html", "checked(settings.NAMING_ANIME == 1)", [], False) }}
+                                                                >
+                                                                <label for="naming_anime">{{ out("config_postProcessing.html", "_('add the absolute number to the season/episode format?')", [], False) }}</label>
+                                                            </div>
+                                                        </div>
+                                                        <div class="row">
+                                                            <div class="col-md-12">
+                                                                <label>{{ out("config_postProcessing.html", "_('only applies to anime. (eg. S15E45 - 310 vs S15E45)')", [], False) }}</label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="field-pair row">
+                                                    <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                        <label class="component-title">{{ out("config_postProcessing.html", "_('Only Absolute Number')", [], False) }}</label>
+                                                    </div>
+                                                    <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                        <div class="row">
+                                                            <div class="col-md-12">
+                                                                <input
+                                                                    id="naming_anime_only"
+                                                                    type="radio"
+                                                                    name="naming_anime"
+                                                                    value="2"
+                                                                    {{ out("config_postProcessing.html", "checked(settings.NAMING_ANIME == 2)", [], False) }}
+                                                                >
+                                                                <label for="naming_anime_only">{{ out("config_postProcessing.html", "_('replace season/episode format with absolute number')", [], False) }}</label>
+                                                            </div>
+                                                        </div>
+                                                        <div class="row">
+                                                            <div class="col-md-12">
+                                                                <label>{{ out("config_postProcessing.html", "_('only applies to anime.')", [], False) }}</label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="field-pair row">
+                                                    <div class="col-lg-3 col-md-3 col-sm-4 col-xs-12">
+                                                        <label class="component-title">{{ out("config_postProcessing.html", "_('No Absolute Number')", [], False) }}</label>
+                                                    </div>
+                                                    <div class="col-lg-9 col-md-9 col-sm-8 col-xs-12 pull-right component-desc">
+                                                        <div class="row">
+                                                            <div class="col-md-12">
+                                                                <input
+                                                                    id="naming_anime_none"
+                                                                    type="radio"
+                                                                    name="naming_anime"
+                                                                    value="3"
+                                                                    {{ out("config_postProcessing.html", "checked(settings.NAMING_ANIME in (3, None))", [], False) }}
+                                                                >
+                                                                <label for="naming_anime_none">{{ out("config_postProcessing.html", "_('don\\'t include the absolute number')", [], False) }}</label>
+                                                            </div>
+                                                        </div>
+                                                        <div class="row">
+                                                            <div class="col-md-12">
+                                                                <label>{{ out("config_postProcessing.html", "_('only applies to anime.')", [], False) }}</label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+                                            <!-- /naming_anime_different -->
+                    </fieldset>
+
+                </div>
+            </div>
+        </div>
+
+                                            <!-- /Metadata// -->
+                                            <div id="metadata" class="component-group">
+                                                <div class="row">
+                                                    <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+                                                        <div class="component-group-desc">
+                                                            <h3>{{ out("config_postProcessing.html", "_('Metadata')", [], False) }}</h3>
+                                                            <p>{{ out("config_postProcessing.html", "_('The data associated to the data. These are files associated to a TV show in the form of images and text that, when supported, will enhance the viewing experience.')", [], False) }}</p>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-lg-9 col-md-8 col-sm-8 col-xs-12">
+
+                                                        <fieldset class="component-group-list">
+
+                                                            <div class="field-pair row">
+                                                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Metadata Type')", [], False) }}</label>
+                                                                </div>
+                                                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                                                    <div class="row">
+                                                                        <div class="col-md-12">
+                                                                            <select id="metadataType" class="form-control input-sm input350">
+                                                                                {% for cur_name, cur_generator in py("config_postProcessing.html", "sorted(settings.metadata_provider_dict.items())") %}{{ push_frame() }}{{ loop_bind(loop, cur_name=cur_name, cur_generator=cur_generator) }}
+                                                                                <option value="{{ out("config_postProcessing.html", "cur_generator.get_id()", [], False) }}">{{ out("config_postProcessing.html", "cur_name", [], False) }}</option>
+                                                                                {{ pop_frame() }}{% endfor %}
+                                                                            </select>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="row">
+                                                                        <div class="col-md-12">
+                                                                            <label for="metadataType">{{ out("config_postProcessing.html", "_('toggle metadata options that you wish to be created')", [], False) }}</label>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="row">
+                                                                        <div class="col-md-12">
+                                                                            <label><b>{{ out("config_postProcessing.html", "_('multiple targets may be used')", [], False) }}</b></label>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="field-pair row">
+                                                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                                                    <label class="component-title">{{ out("config_postProcessing.html", "_('Select Metadata')", [], False) }}</label>
+                                                                </div>
+                                                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                                                    {% for cur_name, cur_generator in py("config_postProcessing.html", "settings.metadata_provider_dict.items()") %}{{ push_frame() }}{{ loop_bind(loop, cur_name=cur_name, cur_generator=cur_generator) }} {{ exec_py("config_postProcessing.html", "\ncur_metadata_inst = settings.metadata_provider_dict[cur_generator.name]\ncur_id = cur_generator.get_id()\n") }}
+                                                                    <div id="{{ out("config_postProcessing.html", "cur_id", [], False) }}" class="metadataDiv">
+                                                                        <div class="metadata_options_wrapper input350">
+                                                                            <div class="metadata_options">
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_show_metadata">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_show_metadata"
+                                                                                        type="checkbox"
+                                                                                        class="metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.show_metadata)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Show Metadata
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_show_metadata">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_show_metadata", [], False) }}</span>
+                                                                                </label>
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_episode_metadata">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_episode_metadata"
+                                                                                        type="checkbox"
+                                                                                        class="metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.episode_metadata)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Episode Metadata
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_episode_metadata">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_episode_metadata", [], False) }}</span>
+                                                                                </label>
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_fanart">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_fanart"
+                                                                                        type="checkbox"
+                                                                                        class="float-left metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.fanart)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Show Fanart
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_fanart">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_fanart", [], False) }}</span>
+                                                                                </label>
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_poster">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_poster"
+                                                                                        type="checkbox"
+                                                                                        class="float-left metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.poster)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Show Poster
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_poster">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_poster", [], False) }}</span>
+                                                                                </label>
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_banner">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_banner"
+                                                                                        type="checkbox"
+                                                                                        class="float-left metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.banner)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Show Banner
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_banner">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_banner", [], False) }}</span>
+                                                                                </label>
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_episode_thumbnails">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_episode_thumbnails"
+                                                                                        type="checkbox"
+                                                                                        class="float-left metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.episode_thumbnails)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Episode Thumbnails
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_episode_thumbnails">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_episode_thumbnails", [], False) }}</span>
+                                                                                </label>
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_season_posters">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_season_posters"
+                                                                                        type="checkbox"
+                                                                                        class="float-left metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.season_posters)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Season Posters
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_season_posters">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_season_posters", [], False) }}</span>
+                                                                                </label>
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_season_banners">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_season_banners"
+                                                                                        type="checkbox"
+                                                                                        class="float-left metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.season_banners)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Season Banners
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_season_banners">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_season_banners", [], False) }}</span>
+                                                                                </label>
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_season_all_poster">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_season_all_poster"
+                                                                                        type="checkbox"
+                                                                                        class="float-left metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.season_all_poster)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Season All Poster
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_season_all_poster">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_season_all_poster", [], False) }}</span>
+                                                                                </label>
+                                                                                <label for="{{ out("config_postProcessing.html", "cur_id", [], False) }}_season_all_banner">
+                                                                                    <input
+                                                                                        id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_season_all_banner"
+                                                                                        type="checkbox"
+                                                                                        class="float-left metadata_checkbox"
+                                                                                        {{ out("config_postProcessing.html", "checked(cur_metadata_inst.season_all_banner)", [], False) }}
+                                                                                    >
+                                                                                    &nbsp;Season All Banner
+                                                                                    <br>
+                                                                                    &nbsp;<span id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_eg_season_all_banner">{{ out("config_postProcessing.html", "cur_metadata_inst.eg_season_all_banner", [], False) }}</span>
+                                                                                </label>
+                                                                            </div>
+                                                                        </div>
+                                                                        <input
+                                                                            id="{{ out("config_postProcessing.html", "cur_id", [], False) }}_data"
+                                                                            type="hidden"
+                                                                            name="{{ out("config_postProcessing.html", "cur_id", [], False) }}_data"
+                                                                            value="{{ out("config_postProcessing.html", "cur_metadata_inst.get_config()", [], False) }}"
+                                                                        >
+                                                                    </div>
+                                                                    {{ pop_frame() }}{% endfor %}
+                                                                </div>
+                                                            </div>
+
+                                                        </fieldset>
+                                                    </div>
+                                                </div>
+                                            </div>
+    </form>
+                                            {% endblock %}

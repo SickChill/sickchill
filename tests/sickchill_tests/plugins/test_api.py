@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from sickchill.plugins.api import Field, Plugin, PluginContext, PluginKind, clear_registry, register
+from sickchill.plugins.api import Field, PluginContext, PluginKind, clear_registry, register
 from sickchill.plugins.kinds.notifier import NotifierPlugin
 
 

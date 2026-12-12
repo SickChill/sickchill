@@ -6,7 +6,8 @@ let selectedEpisode = '';
 $.fn.manualSearches = [];
 
 function enableLink(link) {
-    link.on('click.disabled', false);
+    // A direct handler that returns false stops the event before the document listener.
+    link.off('click.disabled');
     link.prop('enableClick', '1');
     link.fadeTo('fast', 1);
 }
@@ -263,7 +264,8 @@ document.addEventListener('visibilitychange', () => {
     $.fn.ajaxEpSearch = function (options) {
         stupidOptions = $.extend({}, $.ajaxEpSearch.defaults, options);
 
-        $('.epSearch, .epRetry').on('click', function (event) {
+        // Delegated so rows appended by the displayShow batch loader keep search and retry.
+        $(document).off('click.ajaxEpSearch', '.epSearch, .epRetry').on('click.ajaxEpSearch', '.epSearch, .epRetry', function (event) {
             event.preventDefault();
 
             // Check if we have disabled the click
@@ -282,12 +284,12 @@ document.addEventListener('visibilitychange', () => {
             }
         });
 
-        $('#manualSearchModalFailed .btn').on('click', function () {
+        $('#manualSearchModalFailed .btn').off('click.ajaxEpSearch').on('click.ajaxEpSearch', function () {
             isFailedDownload = ($(this).text().toLowerCase() === 'yes');
             $('#manualSearchModalQuality').modal('show');
         });
 
-        $('#manualSearchModalQuality .btn').on('click', function () {
+        $('#manualSearchModalQuality .btn').off('click.ajaxEpSearch').on('click.ajaxEpSearch', function () {
             isQualityDownload = ($(this).text().toLowerCase() === 'yes');
             manualSearch();
         });

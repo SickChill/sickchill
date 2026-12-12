@@ -1,0 +1,418 @@
+{#%%
+eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgY29tbW9uXG4iLCAiZGVmcyI6IFtdfQ==
+%%#}
+{% extends "layouts/config.html" %}
+
+{% block tabs %}{{ ensure("manage_massEdit.html") }}
+<li><a href="#main">{{ out("manage_massEdit.html", "_('Main')", [], False) }}</a></li>
+{% endblock %}
+
+{% block pages %}{{ ensure("manage_massEdit.html") }}
+<form
+    id="configForm"
+    accept-charset="utf-8"
+    action="massEditSubmit"
+    method="post"
+>
+    {% for current_show in py("manage_massEdit.html", "edit_list") %}{{ push_frame() }}{{ loop_bind(loop, current_show=current_show) }}
+    <input
+        type="hidden"
+        name="edit"
+        value="{{ out("manage_massEdit.html", "current_show", [], False) }}"
+    >
+    {{ pop_frame() }}{% endfor %}
+    <div id="main">
+
+        <div class="row">
+            <div class="col-md-12">
+                <h3>{{ out("manage_massEdit.html", "_('Main Settings')", [], False) }}</h3>
+
+                <label>==>&nbsp;{{ out("manage_massEdit.html", "_('Changing any settings marked with (<span class=\"separator\">*</span>) will force a refresh of the selected shows.')", [], True) }}</label>
+                <br>
+                <br>
+            </div>
+        </div>
+
+        <fieldset class="component-group-list">
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Selected Shows')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <span style="font-size: 16px;">{{ out("manage_massEdit.html", "', '.join(sorted(show_names))", [], False) }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Root Directories')", [], False) }} (<span class="separator">*</span>)</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <table class="sickchillTable">
+                                <thead>
+                                    <tr>
+                                        <th class="nowrap tablesorter-header">{{ out("manage_massEdit.html", "_('Current')", [], False) }}</th>
+                                        <th class="nowrap tablesorter-header">{{ out("manage_massEdit.html", "_('New')", [], False) }}</th>
+                                        <th class="nowrap tablesorter-header" style="width: 140px;">-</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for cur_dir in py("manage_massEdit.html", "root_dir_list") %}{{ push_frame() }}{{ loop_bind(loop, cur_dir=cur_dir) }} {{ exec_py("manage_massEdit.html", "cur_index = root_dir_list.index(cur_dir) ") }}
+                                    <tr class="listing-default">
+                                        <td align="center">{{ out("manage_massEdit.html", "cur_dir", [], False) }}</td>
+                                        <td id="display_new_root_dir_{{ out("manage_massEdit.html", "cur_index", [], False) }}" align="center">{{ out("manage_massEdit.html", "cur_dir", [], False) }}</td>
+                                        <td>
+                                            <a
+                                                id="edit_root_dir_{{ out("manage_massEdit.html", "cur_index", [], False) }}"
+                                                class="btn edit_root_dir"
+                                                class="edit_root_dir"
+                                                href="#"
+                                            >{{ out("manage_massEdit.html", "_('Edit')", [], False) }}</a>
+                                            <a
+                                                id="delete_root_dir_{{ out("manage_massEdit.html", "cur_index", [], False) }}"
+                                                class="btn delete_root_dir"
+                                                class="delete_root_dir"
+                                                href="#"
+                                            >{{ out("manage_massEdit.html", "_('Delete')", [], False) }}</a>
+                                            <input
+                                                type="hidden"
+                                                name="orig_root_dir_{{ out("manage_massEdit.html", "cur_index", [], False) }}"
+                                                value="{{ out("manage_massEdit.html", "cur_dir", [], False) }}"
+                                            >
+                                            <input
+                                                id="new_root_dir_{{ out("manage_massEdit.html", "cur_index", [], False) }}"
+                                                type="text"
+                                                class="new_root_dir"
+                                                style="display: none"
+                                                autocapitalize="off"
+                                                name="new_root_dir_{{ out("manage_massEdit.html", "cur_index", [], False) }}"
+                                                value="{{ out("manage_massEdit.html", "cur_dir", [], False) }}"
+                                            >
+                                        </td>
+                                    </tr>
+                                    {{ pop_frame() }}{% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Preferred Quality')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <div class="row">
+                        <div class="col-md-12">
+                            {{ exec_py("manage_massEdit.html", "\nif quality_value is not None:\n    initial_quality = int(quality_value)\nelse:\n    initial_quality = common.SD\n\nanyQualities, bestQualities = common.Quality.splitQuality(initial_quality)\n") }}
+                            <div class="row">
+                                <div class="col-lg-4 col-md-4 col-sm-4 col-xs-12">
+                                    <select
+                                        id="qualityPreset"
+                                        class="form-control form-control-inline input-sm"
+                                        name="quality_preset"
+                                        title="Quality Preset"
+                                    >
+                                        <option value="keep">&lt; {{ out("manage_massEdit.html", "_('Keep')", [], False) }} &gt;</option>
+                                        {{ exec_py("manage_massEdit.html", "selected = None ") }}
+                                        <option value="0" {{ out("manage_massEdit.html", "('', 'selected')[quality_value is not None and quality_value not in common.qualityPresets]", [], False) }}>{{ out("manage_massEdit.html", "_('Custom')", [], False) }}</option>
+                                        {% for curPreset in py("manage_massEdit.html", "sorted(common.qualityPresets)") %}{{ push_frame() }}{{ loop_bind(loop, curPreset=curPreset) }}
+                                        <option value="{{ out("manage_massEdit.html", "curPreset", [], False) }}" {{ out("manage_massEdit.html", "('', 'selected')[quality_value == curPreset]", [], False) }}>{{ out("manage_massEdit.html", "common.qualityPresetStrings[curPreset]", [], False) }}</option>
+                                        {{ pop_frame() }}{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-lg-8 col-md-8 col-sm-8 col-xs-12">
+                                    <div id="customQuality" style="padding-left: 0;">
+                                        <div style="padding-right: 40px; text-align: left; float: left;">
+                                            <h5>{{ out("manage_massEdit.html", "_('Allowed')", [], False) }}</h5>
+                                            {{ exec_py("manage_massEdit.html", "anyQualityList = [x for x in common.Quality.qualityStrings if x > common.Quality.NONE] ") }}
+                                            <select
+                                                id="anyQualities"
+                                                class="form-control form-control-inline input-sm"
+                                                multiple="multiple"
+                                                name="anyQualities"
+                                                size="{{ out("manage_massEdit.html", "len(anyQualityList)", [], False) }}"
+                                            >
+                                                {% for curQuality in py("manage_massEdit.html", "sorted(anyQualityList)") %}{{ push_frame() }}{{ loop_bind(loop, curQuality=curQuality) }}
+                                                <option value="{{ out("manage_massEdit.html", "curQuality", [], False) }}" {{ out("manage_massEdit.html", "('', 'selected')[curQuality in anyQualities]", [], False) }}>{{ out("manage_massEdit.html", "common.Quality.qualityStrings[curQuality]", [], False) }}</option>
+                                                {{ pop_frame() }}{% endfor %}
+                                            </select>
+                                        </div>
+
+                                        <div style="text-align: left; float: left;">
+                                            <h5>{{ out("manage_massEdit.html", "_('Preferred')", [], False) }}</h5>
+                                            {{ exec_py("manage_massEdit.html", "bestQualityList = [x for x in common.Quality.qualityStrings if x >= common.Quality.SDTV] ") }}
+                                            <select
+                                                id="bestQualities"
+                                                class="form-control form-control-inline input-sm"
+                                                multiple="multiple"
+                                                name="bestQualities"
+                                                size="{{ out("manage_massEdit.html", "len(bestQualityList)", [], False) }}"
+                                            >
+                                                {% for curQuality in py("manage_massEdit.html", "sorted(bestQualityList)") %}{{ push_frame() }}{{ loop_bind(loop, curQuality=curQuality) }}
+                                                <option value="{{ out("manage_massEdit.html", "curQuality", [], False) }}" {{ out("manage_massEdit.html", "('', 'selected')[curQuality in bestQualities]", [], False) }}>{{ out("manage_massEdit.html", "common.Quality.qualityStrings[curQuality]", [], False) }}</option>
+                                                {{ pop_frame() }}{% endfor %}
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">Season folders (<span class="separator">*</span>)</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <select
+                        id="season_folders"
+                        class="form-control form-control-inline input-sm"
+                        name="season_folders"
+                    >
+                        <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[season_folders_value is None]", [], False) }}>&lt; {{ out("manage_massEdit.html", "_('Keep')", [], False) }} &gt;</option>
+                        <option value="enable" {{ out("manage_massEdit.html", "('', 'selected')[season_folders_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('Yes')", [], False) }}</option>
+                        <option value="disable" {{ out("manage_massEdit.html", "('', 'selected')[season_folders_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('No')", [], False) }}</option>
+                    </select>
+                    <label for="season_folders">{{ out("manage_massEdit.html", "_('Group episodes by season folder (set to \"No\" to store in a single folder).')", [], False) }}</label>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Paused')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <select
+                        id="edit_paused"
+                        class="form-control form-control-inline input-sm"
+                        name="paused"
+                    >
+                        <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[paused_value is None]", [], False) }}>&lt; {{ out("manage_massEdit.html", "_('Keep')", [], False) }} &gt;</option>
+                        <option value="enable" {{ out("manage_massEdit.html", "('', 'selected')[paused_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('Yes')", [], False) }}</option>
+                        <option value="disable" {{ out("manage_massEdit.html", "('', 'selected')[paused_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('No')", [], False) }}</option>
+                    </select>
+                    <label for="edit_paused">{{ out("manage_massEdit.html", "_('Pause these shows (SickChill will not download episodes).')", [], False) }}</label>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Default Episode Status')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <select
+                        id="edit_default_ep_status"
+                        class="form-control form-control-inline input-sm"
+                        name="default_ep_status"
+                    >
+                        <option value="keep">&lt; Keep &gt;</option>
+                        {% for curStatus in py("manage_massEdit.html", "[common.WANTED, common.SKIPPED, common.IGNORED]") %}{{ push_frame() }}{{ loop_bind(loop, curStatus=curStatus) }}
+                        <option value="{{ out("manage_massEdit.html", "curStatus", [], False) }}" {{ out("manage_massEdit.html", "('', 'selected')[curStatus == default_ep_status_value]", [], False) }}>{{ out("manage_massEdit.html", "common.statusStrings[curStatus]", [], False) }}</option>
+                        {{ pop_frame() }}{% endfor %}
+                    </select>
+                    <label for="edit_default_ep_status">{{ out("manage_massEdit.html", "_('This will set the status for future episodes.')", [], False) }}</label>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Scene Numbering')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <select
+                        id="edit_scene"
+                        class="form-control form-control-inline input-sm"
+                        name="scene"
+                    >
+                        <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[scene_value is None]", [], False) }}>&lt; {{ out("manage_massEdit.html", "_('Keep')", [], False) }} &gt;</option>
+                        <option value="enable" {{ out("manage_massEdit.html", "('', 'selected')[scene_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('Yes')", [], False) }}</option>
+                        <option value="disable" {{ out("manage_massEdit.html", "('', 'selected')[scene_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('No')", [], False) }}</option>
+                    </select>
+                    <label for="edit_scene">{{ out("manage_massEdit.html", "_('Search by scene numbering (set to \"No\" to search by indexer numbering).')", [], False) }}</label>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Anime')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <select
+                        id="edit_anime"
+                        class="form-control form-control-inline input-sm"
+                        name="anime"
+                    >
+                        <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[anime_value is None]", [], False) }}>&lt; {{ out("manage_massEdit.html", "_('Keep')", [], False) }} &gt;</option>
+                        <option value="enable" {{ out("manage_massEdit.html", "('', 'selected')[anime_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('Yes')", [], False) }}</option>
+                        <option value="disable" {{ out("manage_massEdit.html", "('', 'selected')[anime_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('No')", [], False) }}</option>
+                    </select>
+                    <br>
+                    <label for="edit_anime">{{ out("manage_massEdit.html", "_('Set if these shows are Anime and episodes are released as Show.265 rather than Show.S02E03')", [], False) }}</label>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Sports')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <select
+                                id="edit_sports"
+                                class="form-control form-control-inline input-sm"
+                                name="sports"
+                            >
+                                <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[sports_value is None]", [], False) }}>&lt; {{ out("manage_massEdit.html", "_('Keep')", [], False) }} &gt;</option>
+                                <option value="enable" {{ out("manage_massEdit.html", "('', 'selected')[sports_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('Yes')", [], False) }}</option>
+                                <option value="disable" {{ out("manage_massEdit.html", "('', 'selected')[sports_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('No')", [], False) }}</option>
+                            </select>
+                            <label for="edit_sports">{{ out("manage_massEdit.html", "_('Set if these shows are sporting or MMA events released as Show.03.02.2010 rather than Show.S02E03.')", [], False) }}</label>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <span style="color:red">{{ out("manage_massEdit.html", "_('In case of an air date conflict between regular and special episodes, the later will be ignored.')", [], False) }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Air by date')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <select
+                                id="edit_air_by_date"
+                                class="form-control form-control-inline input-sm"
+                                name="air_by_date"
+                            >
+                                <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[air_by_date_value is None]", [], False) }}>&lt; {{ out("manage_massEdit.html", "_('Keep')", [], False) }} &gt;</option>
+                                <option value="enable" {{ out("manage_massEdit.html", "('', 'selected')[air_by_date_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('Yes')", [], False) }}</option>
+                                <option value="disable" {{ out("manage_massEdit.html", "('', 'selected')[air_by_date_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('No')", [], False) }}</option>
+                            </select>
+                            <label for="edit_air_by_date">{{ out("manage_massEdit.html", "_('Set if these shows are released as Show.03.02.2010 rather than Show.S02E03.')", [], False) }}</label>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <span style="color:red">{{ out("manage_massEdit.html", "_('In case of an air date conflict between regular and special episodes, the later will be ignored.')", [], False) }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Subtitles')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <select
+                        id="edit_subtitles"
+                        class="form-control form-control-inline input-sm"
+                        name="subtitles"
+                    >
+                        <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[subtitles_value is None]", [], False) }}>&lt; {{ out("manage_massEdit.html", "_('Keep')", [], False) }} &gt;</option>
+                        <option value="enable" {{ out("manage_massEdit.html", "('', 'selected')[subtitles_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('Yes')", [], False) }}</option>
+                        <option value="disable" {{ out("manage_massEdit.html", "('', 'selected')[subtitles_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('No')", [], False) }}</option>
+                    </select>
+                    <br>
+                    <label for="edit_subtitles">{{ out("manage_massEdit.html", "_('Search for subtitles.')", [], False) }}</label>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Ignored Words')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <select
+                        id="edit_ignore_words"
+                        class="form-control form-control-inline input-sm"
+                        name="ignore_words"
+                    >
+                        <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[ignore_words_value is None]", [], False) }}>&lt; {{ out("manage_massEdit.html", "_('Keep')", [], False) }} &gt;</option>
+                        <option value="new" {{ out("manage_massEdit.html", "('', 'selected')[ignore_words_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('New')", [], False) }}</option>
+                        <option value="clear" {{ out("manage_massEdit.html", "('', 'selected')[ignore_words_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('Clear')", [], False) }}</option>
+                    </select>
+                    <input
+                        id="edit_mass_ignore_words"
+                        type="text"
+                        class="form-control input-sm input350"
+                        autocapitalize="off"
+                        name="mass_ignore_words"
+                        value=""
+                    >
+                    <label for="edit_mass_ignore_words">{{ out("manage_massEdit.html", "_('Ignore words.')", [], False) }}</label>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Preferred Words')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <select
+                        id="edit_prefer_words"
+                        class="form-control form-control-inline input-sm"
+                        name="prefer_words"
+                    >
+                        <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[prefer_words_value is None]", [], False) }}>< {{ out("manage_massEdit.html", "_('Keep')", [], False) }} ></option>
+                        <option value="new" {{ out("manage_massEdit.html", "('', 'selected')[prefer_words_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('New')", [], False) }}</option>
+                        <option value="clear" {{ out("manage_massEdit.html", "('', 'selected')[prefer_words_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('Clear')", [], False) }}</option>
+                    </select>
+                    <input
+                        id="edit_mass_prefer_words"
+                        type="text"
+                        class="form-control input-sm input350"
+                        autocapitalize="off"
+                        name="mass_prefer_words"
+                        value=""
+                    >
+                    <label for="edit_mass_prefer_words">{{ out("manage_massEdit.html", "_('Prefer words.')", [], False) }}</label>
+                </div>
+            </div>
+
+            <div class="field-pair row">
+                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                    <span class="component-title">{{ out("manage_massEdit.html", "_('Required Words')", [], False) }}</span>
+                </div>
+                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                    <select
+                        id="edit_require_words"
+                        class="form-control form-control-inline input-sm"
+                        name="require_words"
+                    >
+                        <option value="keep" {{ out("manage_massEdit.html", "('', 'selected')[require_words_value is None]", [], False) }}>< {{ out("manage_massEdit.html", "_('Keep')", [], False) }} ></option>
+                        <option value="new" {{ out("manage_massEdit.html", "('', 'selected')[require_words_value == 1]", [], False) }}>{{ out("manage_massEdit.html", "_('New')", [], False) }}</option>
+                        <option value="clear" {{ out("manage_massEdit.html", "('', 'selected')[require_words_value == 0]", [], False) }}>{{ out("manage_massEdit.html", "_('Clear')", [], False) }}</option>
+                    </select>
+                    <input
+                        id="edit_mass_require_words"
+                        type="text"
+                        class="form-control input-sm input350"
+                        autocapitalize="off"
+                        name="mass_require_words"
+                        value=""
+                    >
+                    <label for="edit_mass_require_words">{{ out("manage_massEdit.html", "_('Require words.')", [], False) }}</label>
+                </div>
+            </div>
+        </fieldset>
+    </div>
+</form>
+{% endblock %}

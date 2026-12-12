@@ -248,9 +248,8 @@ class TVDBv4ClientTests(unittest.TestCase):
         mock_response.content = b""
         mock_response.headers = {}
 
-        with patch.object(self.client._session, "request", return_value=mock_response):
-            with self.assertRaises(TVDBv4NotModified):
-                self.client.series_extended(1, if_modified_since="Wed, 01 Jan 2020 00:00:00 GMT")
+        with patch.object(self.client._session, "request", return_value=mock_response), self.assertRaises(TVDBv4NotModified):
+            self.client.series_extended(1, if_modified_since="Wed, 01 Jan 2020 00:00:00 GMT")
 
     def test_401_retries_once(self):
         unauthorized = MagicMock()
@@ -269,22 +268,24 @@ class TVDBv4ClientTests(unittest.TestCase):
         self.client._token = "stale"
         self.client._token_time = 10**12
 
-        with patch.object(self.client._session, "request", side_effect=[unauthorized, ok]) as request:
-            with patch.object(self.client, "_login", wraps=self.client._login) as login:
-                # Prevent real network login; set a fresh token when called
-                def fake_login():
-                    self.client._token = "fresh"
-                    self.client._token_time = 10**12
+        with (
+            patch.object(self.client._session, "request", side_effect=[unauthorized, ok]) as request,
+            patch.object(self.client, "_login", wraps=self.client._login) as login,
+        ):
+            # Prevent real network login; set a fresh token when called
+            def fake_login():
+                self.client._token = "fresh"
+                self.client._token_time = 10**12
 
-                login.side_effect = fake_login
-                result = self.client.series(1)
-                self.assertEqual(result["id"], 1)
-                self.assertEqual(request.call_count, 2)
-                login.assert_called()
-                first_headers = request.call_args_list[0].kwargs.get("headers") or {}
-                second_headers = request.call_args_list[1].kwargs.get("headers") or {}
-                self.assertEqual(first_headers.get("Authorization"), "Bearer stale")
-                self.assertEqual(second_headers.get("Authorization"), "Bearer fresh")
+            login.side_effect = fake_login
+            result = self.client.series(1)
+            self.assertEqual(result["id"], 1)
+            self.assertEqual(request.call_count, 2)
+            login.assert_called()
+            first_headers = request.call_args_list[0].kwargs.get("headers") or {}
+            second_headers = request.call_args_list[1].kwargs.get("headers") or {}
+            self.assertEqual(first_headers.get("Authorization"), "Bearer stale")
+            self.assertEqual(second_headers.get("Authorization"), "Bearer fresh")
 
     def test_login_requires_apikey(self):
         client = TVDBv4Client("")
@@ -341,12 +342,14 @@ class TVDBv4ClientTests(unittest.TestCase):
         ok.headers = {}
         ok.json.return_value = {"status": "success", "data": {"id": 7}}
 
-        with patch.object(self.client._session, "request", side_effect=[rate_limited, ok]) as request:
-            with patch("sickchill.show.indexers.tvdb_v4_client.time.sleep") as sleep:
-                result = self.client.series(7)
-                self.assertEqual(result["id"], 7)
-                self.assertEqual(request.call_count, 2)
-                sleep.assert_called_with(1.0)
+        with (
+            patch.object(self.client._session, "request", side_effect=[rate_limited, ok]) as request,
+            patch("sickchill.show.indexers.tvdb_v4_client.time.sleep") as sleep,
+        ):
+            result = self.client.series(7)
+            self.assertEqual(result["id"], 7)
+            self.assertEqual(request.call_count, 2)
+            sleep.assert_called_with(1.0)
 
     def test_retry_after_http_date(self):
         from datetime import datetime, timedelta, timezone
@@ -620,30 +623,30 @@ class UpdatesFeedOkTests(unittest.TestCase):
     def test_from_time_display_uses_time_preset(self):
         updates = _UpdatesResult(MagicMock(), from_time=1793705221)
         with (
-            patch("sickchill.oldbeard.scdatetime.settings.DATE_PRESET", "%Y-%m-%d"),
-            patch("sickchill.oldbeard.scdatetime.settings.TIME_PRESET_W_SECONDS", "%H:%M:%S"),
-            patch("sickchill.oldbeard.scdatetime.settings.TIME_PRESET", "%H:%M"),
-            patch("sickchill.oldbeard.scdatetime.settings.TIMEZONE_DISPLAY", "local"),
+            patch("sickchill.helper.scdatetime.settings.DATE_PRESET", "%Y-%m-%d"),
+            patch("sickchill.helper.scdatetime.settings.TIME_PRESET_W_SECONDS", "%H:%M:%S"),
+            patch("sickchill.helper.scdatetime.settings.TIME_PRESET", "%H:%M"),
+            patch("sickchill.helper.scdatetime.settings.TIMEZONE_DISPLAY", "local"),
         ):
             displayed = updates._from_time_display()
         self.assertRegex(displayed, r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
         self.assertNotIn("1793705221", displayed)
 
         with (
-            patch("sickchill.oldbeard.scdatetime.settings.DATE_PRESET", "%m/%d/%Y"),
-            patch("sickchill.oldbeard.scdatetime.settings.TIME_PRESET_W_SECONDS", "%I:%M:%S %p"),
-            patch("sickchill.oldbeard.scdatetime.settings.TIME_PRESET", "%I:%M %p"),
-            patch("sickchill.oldbeard.scdatetime.settings.TIMEZONE_DISPLAY", "local"),
+            patch("sickchill.helper.scdatetime.settings.DATE_PRESET", "%m/%d/%Y"),
+            patch("sickchill.helper.scdatetime.settings.TIME_PRESET_W_SECONDS", "%I:%M:%S %p"),
+            patch("sickchill.helper.scdatetime.settings.TIME_PRESET", "%I:%M %p"),
+            patch("sickchill.helper.scdatetime.settings.TIMEZONE_DISPLAY", "local"),
         ):
             displayed = updates._from_time_display()
         self.assertRegex(displayed, r"(?i)^\d{2}/\d{2}/\d{4} \d{1,2}:\d{2}:\d{2} [ap]m$")
         self.assertFalse(displayed.endswith(" UTC"))
 
         with (
-            patch("sickchill.oldbeard.scdatetime.settings.DATE_PRESET", "%Y-%m-%d"),
-            patch("sickchill.oldbeard.scdatetime.settings.TIME_PRESET_W_SECONDS", "%H:%M:%S"),
-            patch("sickchill.oldbeard.scdatetime.settings.TIME_PRESET", "%H:%M"),
-            patch("sickchill.oldbeard.scdatetime.settings.TIMEZONE_DISPLAY", "network"),
+            patch("sickchill.helper.scdatetime.settings.DATE_PRESET", "%Y-%m-%d"),
+            patch("sickchill.helper.scdatetime.settings.TIME_PRESET_W_SECONDS", "%H:%M:%S"),
+            patch("sickchill.helper.scdatetime.settings.TIME_PRESET", "%H:%M"),
+            patch("sickchill.helper.scdatetime.settings.TIMEZONE_DISPLAY", "network"),
             patch("sickchill.show.indexers.tvdb.settings.TIMEZONE_DISPLAY", "network"),
         ):
             displayed = updates._from_time_display()
@@ -743,7 +746,7 @@ class EpisodeSkipApplyTests(unittest.TestCase):
         self.assertEqual(e.name, "Old")  # not applied
 
     def test_load_from_indexer_missing_name_sets_tba(self):
-        from sickchill.oldbeard.common import UNAIRED
+        from sickchill.common import UNAIRED
         from sickchill.tv import TVEpisode
 
         class E:
@@ -771,9 +774,9 @@ class EpisodeSkipApplyTests(unittest.TestCase):
         packet = {"episodeName": "", "lastUpdated": 100, "id": 99, "firstAired": "2026-01-01"}
 
         with (
-            patch("sickchill.oldbeard.scene_numbering.xem_refresh"),
-            patch("sickchill.oldbeard.scene_numbering.get_scene_absolute_numbering", return_value=0),
-            patch("sickchill.oldbeard.scene_numbering.get_scene_numbering", return_value=(1, 1)),
+            patch("sickchill.show.scene_numbering.xem_refresh"),
+            patch("sickchill.show.scene_numbering.get_scene_absolute_numbering", return_value=0),
+            patch("sickchill.show.scene_numbering.get_scene_numbering", return_value=(1, 1)),
             patch("os.path.isdir", return_value=False),
             patch("sickchill.tv.settings.CREATE_MISSING_SHOW_DIRS", False),
             patch("sickchill.tv.settings.ADD_SHOWS_WO_DIR", False),
@@ -827,6 +830,196 @@ class EpisodeSkipApplyTests(unittest.TestCase):
 
         self.assertEqual(TVEpisode.apply_tba_indexer_packet(E(), {"episodeName": "TBA"}), [])
 
+    def _aired_episode(self, status, airdate, default_status, season=1, location=""):
+        from sickchill.tv import TVEpisode
+
+        show = MagicMock()
+        show.default_ep_status = default_status
+        show.get_location = "/tmp/show"
+        show.indexerid = 465102
+        show.name = "Trinity (2026)"
+
+        class E:
+            pass
+
+        episode = E()
+        episode.show = show
+        episode.status = status
+        episode.airdate = airdate
+        episode.season = season
+        episode.episode = 1
+        episode.location = location
+        episode.name = "TBA"
+        episode.description = ""
+        episode.absolute_number = 0
+        episode.indexerid = 1
+        episode.last_update_indexer = 500
+        episode.indexer_name = "theTVDB"
+        return episode, TVEpisode
+
+    def test_promote_aired_unaired_uses_show_default_inside_skip_window(self):
+        from sickchill.common import SKIPPED, UNAIRED, WANTED
+
+        episode, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), WANTED)
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            changed = tv_episode._promote_aired_unaired_status(episode, force_all=False)
+        self.assertTrue(changed)
+        self.assertEqual(episode.status, WANTED)
+
+        episode.status = UNAIRED
+        episode.show.default_ep_status = SKIPPED
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            changed = tv_episode._promote_aired_unaired_status(episode, force_all=False)
+        self.assertTrue(changed)
+        self.assertEqual(episode.status, SKIPPED)
+
+    def test_promote_leaves_future_missing_airdate_and_other_statuses(self):
+        from sickchill.common import SKIPPED, UNAIRED, UNKNOWN, WANTED
+
+        today = datetime.date(2026, 12, 3)
+        cases = (
+            (UNAIRED, datetime.date(2026, 12, 5), UNAIRED),
+            (UNAIRED, datetime.date.min, UNAIRED),
+            (UNKNOWN, today, UNKNOWN),
+            (WANTED, datetime.date(2026, 12, 1), WANTED),
+            (SKIPPED, datetime.date(2026, 12, 1), SKIPPED),
+        )
+        for status, airdate, expected in cases:
+            episode, tv_episode = self._aired_episode(status, airdate, SKIPPED)
+            with (
+                patch("sickchill.tv.sc_today", return_value=today),
+                patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+                patch("os.path.isfile", return_value=False),
+                patch("os.path.isdir", return_value=True),
+            ):
+                changed = tv_episode._promote_aired_unaired_status(episode, force_all=False)
+            self.assertFalse(changed)
+            self.assertEqual(episode.status, expected)
+
+    def test_promote_old_airdate_is_skipped_unless_force(self):
+        from sickchill.common import SKIPPED, UNAIRED, WANTED
+
+        episode, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 10, 1), WANTED)
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            self.assertTrue(tv_episode._promote_aired_unaired_status(episode, force_all=False))
+        self.assertEqual(episode.status, SKIPPED)
+
+        episode.status = UNAIRED
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            self.assertTrue(tv_episode._promote_aired_unaired_status(episode, force_all=True))
+        self.assertEqual(episode.status, WANTED)
+
+    def test_promote_special_is_skipped_and_existing_file_is_left(self):
+        from sickchill.common import SKIPPED, UNAIRED, WANTED
+
+        special, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), WANTED, season=0)
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            self.assertTrue(tv_episode._promote_aired_unaired_status(special, force_all=False))
+        self.assertEqual(special.status, SKIPPED)
+
+        on_disk, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), SKIPPED, location="/tmp/ep.mkv")
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=True),
+            patch("os.path.isdir", return_value=True),
+        ):
+            self.assertFalse(tv_episode._promote_aired_unaired_status(on_disk, force_all=True))
+        self.assertEqual(on_disk.status, UNAIRED)
+
+    def test_load_from_indexer_promotes_aired_unaired_when_last_updated_unchanged(self):
+        from sickchill.common import SKIPPED, UNAIRED
+
+        episode, tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), SKIPPED)
+        packet = {
+            "episodeName": "The Boat Comes First",
+            "lastUpdated": 400,
+            "firstAired": "2026-12-01",
+            "id": 99,
+        }
+        with (
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            result = tv_episode.load_from_indexer(episode, 1, 1, force_all=False, indexer_episode=packet)
+        self.assertTrue(result)
+        self.assertEqual(episode.name, "TBA")
+        self.assertEqual(episode.status, SKIPPED)
+
+    def test_tba_update_promotes_aired_unaired_with_the_new_title(self):
+        import threading
+
+        from sickchill.common import SKIPPED, UNAIRED
+        from sickchill.tv import TVEpisode, TVShow
+
+        episode, _tv_episode = self._aired_episode(UNAIRED, datetime.date(2026, 12, 1), SKIPPED)
+        episode.lock = threading.Lock()
+        episode.get_sql = lambda existing_row=None: ["UPDATE tv_episodes SET name = ?", [episode.name]]
+        episode.apply_tba_indexer_packet = lambda packet: TVEpisode.apply_tba_indexer_packet(episode, packet)
+
+        show = episode.show
+        show.indexerid = 465102
+        show.name = "Trinity (2026)"
+        show.resolved_seasons_order = "default"
+        show.get_episode.return_value = episode
+        show.idxr.episodes.return_value = [
+            {
+                "airedSeason": 1,
+                "airedEpisodeNumber": 1,
+                "episodeName": "The Boat Comes First",
+                "overview": "Plot",
+                "firstAired": "2026-12-01",
+                "id": 99,
+                "lastUpdated": 1795964612,
+            }
+        ]
+
+        database = MagicMock()
+        database.select.return_value = [{"season": 1, "episode": 1}]
+
+        with (
+            patch("sickchill.tv.db.DBConnection", return_value=database),
+            patch("sickchill.tv.sc_today", return_value=datetime.date(2026, 12, 3)),
+            patch("sickchill.tv.settings.SHOW_SKIP_OLDER", 30),
+            patch("os.path.isfile", return_value=False),
+            patch("os.path.isdir", return_value=True),
+        ):
+            updated = TVShow.update_tba_names(show)
+
+        self.assertEqual(updated, 1)
+        self.assertEqual(episode.name, "The Boat Comes First")
+        self.assertEqual(episode.description, "Plot")
+        self.assertEqual(episode.status, SKIPPED)
+        self.assertEqual(episode.airdate, datetime.date(2026, 12, 1))
+        database.mass_action.assert_called_once()
+
 
 class MassActionSqlCollectionTests(unittest.TestCase):
     """Regression: get_sql() shape must be appended, not extended, into mass_action lists."""
@@ -876,12 +1069,10 @@ class MassActionSqlCollectionTests(unittest.TestCase):
         self.assertEqual(broken[0][0], "U")
 
 
-class WebHandlerDisconnectTests(unittest.IsolatedAsyncioTestCase):
-    """Regression: aborted/disconnected clients must not auto-finish via Tornado."""
+class WebHandlerDisconnectTests(unittest.TestCase):
+    """Regression: aborted clients must not be finished after the handler returns."""
 
-    async def test_client_disconnected_disables_auto_finish(self):
-        from unittest.mock import AsyncMock
-
+    def test_client_disconnected_disables_auto_finish(self):
         from sickchill import settings
         from sickchill.views.index import WebHandler
 
@@ -893,22 +1084,18 @@ class WebHandlerDisconnectTests(unittest.IsolatedAsyncioTestCase):
         handler.request.connection.stream = MagicMock()
         handler.request.connection.stream.closed.return_value = True
 
-        # Bypass @authenticated — invoke the wrapped coroutine body via __wrapped__ if present
         get_method = WebHandler.get
         if hasattr(get_method, "__wrapped__"):
             get_method = get_method.__wrapped__
 
         with (
-            patch.object(WebHandler, "async_call", new_callable=AsyncMock) as mock_call,
+            patch.object(WebHandler, "async_call", return_value="<html>page</html>"),
             patch.object(settings, "DEVELOPER", False),
         ):
-            mock_call.return_value = "<html>page</html>"
-            # Provide a dummy route method so getattr(self, route) succeeds
             handler.index = MagicMock()
-            result = await get_method(handler, "index")
+            result = get_method(handler, "index")
 
         self.assertIsNone(result)
-        # Tornado must not auto-call finish() after we return from a disconnected request
         self.assertFalse(handler._auto_finish)
 
 

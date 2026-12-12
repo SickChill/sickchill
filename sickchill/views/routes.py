@@ -1,7 +1,5 @@
 from typing import ClassVar
 
-import tornado.web
-
 
 class Route(object):
     routes: ClassVar[list] = []
@@ -18,10 +16,10 @@ class Route(object):
 
     @classmethod
     def get_routes(cls, web_root=""):
-        cls.routes.reverse()
-        routes = [tornado.web.url(web_root + _uri, handler, name=name) for _uri, handler, name in cls.routes]
-        return routes
+        """Return a reversed copy. Does not reverse ``cls.routes`` in place."""
+        return [(web_root + _uri, handler, name) for _uri, handler, name in reversed(cls.routes)]
 
 
 def route_redirect(src, dst, name=None):
-    Route.routes.append(tornado.web.url(src, tornado.web.RedirectHandler, dict(url=dst), name=name))
+    """Kept for callers that used to append a redirect. Unused."""
+    del src, dst, name
