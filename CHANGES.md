@@ -1,3 +1,26 @@
+### 2026.12.12
+
+[full changelog](https://github.com/SickChill/SickChill/compare/2026.11.23...2026.12.12)
+
+* feat: show pages load the newest episodes first, then the rest in batches, with pause, resume, and retry (#9411)
+* feat: home and movie posters load as they approach the screen (#9411)
+* feat: optional Fanart.tv API key, with poster, banner, fanart, and season artwork lookup (#9381)
+* update: the web server is Flask, and the pages are Jinja HTML templates (#9391, #9394, #9395)
+* update: home statistics are one grouped query, cached briefly, and a passed air date keeps its status when indexer data is missing (#9390)
+* update: a show name that includes its year still matches the release (#9378)
+* update: anime scene seasons follow the numbering mode, and a broken scene map does not invent episode numbers (#9392, #9394)
+* update: backlog search can replace a downloaded or snatched file whose quality is not allowed (#9406)
+* update: the TV cache stores the TVDB season type and upgrades existing databases (#9377)
+* update: versioned static files are cached for a year, and an interrupted episode-cache load is not treated as finished (#9395)
+* fix: static-file checks use the real path, so a symlink cannot leave the data directory (#9410)
+* fix: URL checks keep certificate verification, and the Plex notifier sends the configured host (#9410)
+* fix: provider errors and logs mask API keys (#9381, #9389)
+* fix: a failed page render is reported as a template error (#9411)
+* ci: require Python 3.11.5 or newer (#9380)
+* chore: move the remaining oldbeard modules (#9362)
+* chore: drop source-map comments and vendor CSS that current browsers reject (#9408)
+* chore: dependency updates (#9379, #9380, #9389, #9407)
+
 ### 2026.11.23
 
 [full changelog](https://github.com/SickChill/SickChill/compare/2026.10.8...2026.11.23)
