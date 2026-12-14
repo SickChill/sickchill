@@ -47,7 +47,7 @@
     "typescript": "^7.0.2",
     "webpack": "^5.112.1",
     "webpack-cli": "^7.3.1",
-    "webpack-dev-server": "^6.1.0",
+    "webpack-dev-server": "^6.2.1",
     "workbox-webpack-plugin": "^7.0.0",
     "xo": "^5.0.1"
   },
