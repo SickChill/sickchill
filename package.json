@@ -38,7 +38,7 @@
     "jsdom": "^31.0.1",
     "load-grunt-tasks": "^5.1.0",
     "mini-css-extract-plugin": "^2.8.0",
-    "sass": "^1.108.2",
+    "sass": "^1.109.0",
     "sass-loader": "^17.1.0",
     "snyk": "^1.1308.4",
     "stylelint": "^16.2.1",
