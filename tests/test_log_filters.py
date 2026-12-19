@@ -234,10 +234,10 @@ class MultiLineEntryTests(unittest.TestCase):
             data[1:6],
             [
                 "2026-12-19 10:15:02 DB :: WEBSERVER-ERRORLOGS :: sickchill.db:\n",
-                "SELECT\n",
-                "COUNT(*) AS total\n",
-                "FROM tv_episodes\n",
-                "with args [1, 2]\n",
+                "            SELECT\n",
+                "                COUNT(*) AS total\n",
+                "            FROM tv_episodes\n",
+                "         with args [1, 2]\n",
             ],
         )
         self.assertFalse(any(line.startswith("AA ") for line in data))
@@ -247,6 +247,7 @@ class MultiLineEntryTests(unittest.TestCase):
 
         self.assertEqual(len(data), 4)
         self.assertIn("ERROR :: POSTPROCESSOR", data[0])
+        self.assertEqual(data[2], '  File "x.py", line 1, in <module>\n')  # indentation kept
         self.assertEqual(data[-1], "ValueError: boom\n")
 
     def test_thread_filter_drops_the_whole_entry(self):

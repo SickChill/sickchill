@@ -530,7 +530,8 @@ def log_data(min_level, log_filter, log_search, max_lines):
     for _log_file in log_files:
         if len(data) < max_lines:
             with open(_log_file) as f:
-                data += [line.strip() + "\n" for line in reversed(f.readlines()) if line.strip()]
+                # rstrip, not strip: lines inside an entry keep their indentation for display.
+                data += [line.rstrip() + "\n" for line in reversed(f.readlines()) if line.strip()]
         else:
             break
 
