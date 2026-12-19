@@ -305,7 +305,10 @@ class DispatchFormatter(logging.Formatter, object):
 
         WebErrorViewer.add(record)
 
-        return super().format(record)
+        formatted = super().format(record)
+        # Escape the output, not record.msg: every handler (console, then file) formats the
+        # same record, so changing the record would escape the second handler's copy twice.
+        return soft_lines(formatted) if record.levelno == DB else formatted
 
 
 class Logger(object):
@@ -484,6 +487,21 @@ LOG_FILTERS = {
 }
 
 
+# DB entries are written with "soft" line breaks: a newline becomes the two characters "\n"
+# and a backslash becomes "\\". Each query then stays on one line of the log file, so the
+# level and thread filters (and grep) see the whole query, and the log viewer turns the
+# markers back into line breaks for display.
+_SOFT_ESCAPE = re.compile(r"\\(\\|n)")
+
+
+def soft_lines(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("\n", "\\n")
+
+
+def expand_soft_lines(text: str) -> str:
+    return _SOFT_ESCAPE.sub(lambda m: "\n" if m.group(1) == "n" else "\\", text)
+
+
 def log_data(min_level, log_filter, log_search, max_lines):
     regex = r"^\d{4}\-\d{2}\-\d{2} \d{2}\:\d{2}:\d{2} ([A-Z]+) \:\: (.+?) \:\: (.*)$"
     if log_filter not in LOG_FILTERS:
@@ -545,6 +563,8 @@ def log_data(min_level, log_filter, log_search, max_lines):
             or (not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter)))
         ):
             continue
+        elif level == "DB":
+            entry[0] = expand_soft_lines(x)
 
         final_data.extend(entry)
         found_lines += len(entry)
