@@ -67,6 +67,9 @@ class ErrorLogs(WebRoot):
             # The page's live update and filter changes only replace the log text. Rendering the
             # whole page for them (every 500 ms while live) also re-ran every query the layout
             # makes, such as the footer statistics.
+            # Plain text, not HTML: log lines can hold outside text (release names, titles), and
+            # the page inserts this with .text(), so markup is shown as written, never run.
+            self.set_header("Content-Type", "text/plain; charset=UTF-8")
             return "".join(data)
 
         t = PageTemplate(rh=self, filename="viewlogs.html")

@@ -329,6 +329,7 @@ class ViewLogLiveUpdateTests(unittest.TestCase):
 
         handler = ErrorLogs.__new__(ErrorLogs)
         handler.get_body_argument = lambda name, default=None: body.get(name, default)
+        handler.set_header = mock.Mock()
         return handler
 
     def test_log_only_returns_the_log_text_without_rendering_the_page(self):
@@ -338,6 +339,16 @@ class ViewLogLiveUpdateTests(unittest.TestCase):
             self.assertEqual(handler.viewlog(), "b\na\n")
 
         template.assert_not_called()
+
+    def test_log_only_is_served_as_plain_text(self):
+        # Log lines can hold outside text; the browser must never treat it as HTML.
+        handler = self._handler(log_only="1")
+        line = '2026-12-19 10:15:02 INFO :: SEARCHQUEUE :: Found <img src=x onerror="alert(1)">\n'
+
+        with mock.patch("sickchill.logger.log_data", return_value=[line]):
+            self.assertEqual(handler.viewlog(), line)
+
+        handler.set_header.assert_called_once_with("Content-Type", "text/plain; charset=UTF-8")
 
     def test_full_page_is_rendered_without_log_only(self):
         handler = self._handler()
