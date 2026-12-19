@@ -557,6 +557,10 @@ def log_data(min_level, log_filter, log_search, max_lines):
         if not settings.DBDEBUG and level == "DB":
             continue
 
+        if level == "DB":
+            # Decode before searching, so search sees the same text the page shows.
+            entry[0] = expand_soft_lines(x)
+
         if level not in LOGGING_LEVELS:
             entry[0] = "AA " + x
         elif not (
@@ -564,8 +568,6 @@ def log_data(min_level, log_filter, log_search, max_lines):
             or (not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter)))
         ):
             continue
-        elif level == "DB":
-            entry[0] = expand_soft_lines(x)
 
         final_data.extend(entry)
         found_lines += len(entry)

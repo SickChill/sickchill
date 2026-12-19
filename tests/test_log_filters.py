@@ -307,6 +307,14 @@ class SoftLineTests(unittest.TestCase):
 
         self.assertEqual(_log_data((line,), min_level=logger.DEBUG), [])
 
+    def test_search_matches_the_decoded_db_text(self):
+        # Stored as C:\\new (escaped); the page shows, and the user searches for, C:\new.
+        line = "2026-12-19 10:15:02 DB :: MAIN :: sickchill.db: SELECT path FROM t WHERE path = 'C:\\\\new'\n"
+
+        data = _log_data((line,), log_search="C:\\new")
+
+        self.assertEqual(data, ["2026-12-19 10:15:02 DB :: MAIN :: sickchill.db: SELECT path FROM t WHERE path = 'C:\\new'\n"])
+
     def test_viewer_does_not_expand_other_levels(self):
         line = "2026-12-19 10:15:02 INFO :: MAIN :: C:\\new\n"
 
