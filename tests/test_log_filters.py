@@ -3,8 +3,9 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from sickchill import logger
+from sickchill import logger, settings
 from sickchill.views.index import webserver_thread_name
 
 
@@ -180,3 +181,80 @@ class LogCensorTests(unittest.TestCase):
         formatted = _format_censored("old-secret-value new-secret-value")
         self.assertIn("old-secret-value", formatted)
         self.assertNotIn("new-secret-value", formatted)
+
+
+def _log_data(lines, min_level=logger.INFO, log_filter="<NONE>", log_search="", max_lines=50):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "sickchill.log"
+        path.write_text("".join(lines), encoding="utf-8")
+        previous = logger.Wrapper.instance.log_file
+        logger.Wrapper.instance.log_file = str(path)
+        try:
+            with mock.patch.object(settings, "DEBUG", True), mock.patch.object(settings, "DBDEBUG", True):
+                return logger.log_data(min_level, log_filter, log_search, max_lines)
+        finally:
+            logger.Wrapper.instance.log_file = previous
+
+
+class MultiLineEntryTests(unittest.TestCase):
+    # Pre-fix DB format: the query spans several lines and only the first has a header.
+    OLD_DB_LINES = (
+        "2026-12-19 10:15:01 INFO :: MAIN :: before\n",
+        "2026-12-19 10:15:02 DB :: WEBSERVER-ERRORLOGS :: sickchill.db: \n",
+        "            SELECT\n",
+        "                COUNT(*) AS total\n",
+        "            FROM tv_episodes\n",
+        "         with args [1, 2]\n",
+        "2026-12-19 10:15:03 INFO :: MAIN :: after\n",
+    )
+
+    TRACEBACK_LINES = (
+        "2026-12-19 10:16:00 ERROR :: POSTPROCESSOR :: Failed\n",
+        "Traceback (most recent call last):\n",
+        '  File "x.py", line 1, in <module>\n',
+        "ValueError: boom\n",
+        "2026-12-19 10:16:01 INFO :: MAIN :: next\n",
+    )
+
+    def test_continuation_lines_follow_their_entry_filter(self):
+        data = _log_data(self.OLD_DB_LINES, min_level=logger.DEBUG)
+
+        self.assertEqual(data, ["2026-12-19 10:15:03 INFO :: MAIN :: after\n", "2026-12-19 10:15:01 INFO :: MAIN :: before\n"])
+
+    def test_continuation_lines_are_kept_with_their_entry_in_file_order(self):
+        data = _log_data(self.OLD_DB_LINES, min_level=logger.DB)
+
+        self.assertEqual(
+            data[1:6],
+            [
+                "2026-12-19 10:15:02 DB :: WEBSERVER-ERRORLOGS :: sickchill.db:\n",
+                "SELECT\n",
+                "COUNT(*) AS total\n",
+                "FROM tv_episodes\n",
+                "with args [1, 2]\n",
+            ],
+        )
+        self.assertFalse(any(line.startswith("AA ") for line in data))
+
+    def test_traceback_stays_with_its_error(self):
+        data = _log_data(self.TRACEBACK_LINES, min_level=logger.ERROR)
+
+        self.assertEqual(len(data), 4)
+        self.assertIn("ERROR :: POSTPROCESSOR", data[0])
+        self.assertEqual(data[-1], "ValueError: boom\n")
+
+    def test_thread_filter_drops_the_whole_entry(self):
+        data = _log_data(self.TRACEBACK_LINES, min_level=logger.DEBUG, log_filter="MAIN")
+
+        self.assertEqual(data, ["2026-12-19 10:16:01 INFO :: MAIN :: next\n"])
+
+    def test_search_matches_a_continuation_line_and_returns_the_entry(self):
+        data = _log_data(self.TRACEBACK_LINES, log_search="boom")
+
+        self.assertEqual(len(data), 4)
+        self.assertIn("ERROR :: POSTPROCESSOR", data[0])
+
+    def test_lines_without_any_header_are_still_shown(self):
+        data = _log_data(("stray output\n", "2026-12-19 10:16:01 INFO :: MAIN :: next\n"))
+
+        self.assertEqual(data, ["2026-12-19 10:16:01 INFO :: MAIN :: next\n", "AA stray output\n"])
