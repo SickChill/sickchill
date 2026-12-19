@@ -1,6 +1,7 @@
 import os.path
 import re
 import sqlite3
+import textwrap
 import threading
 import time
 import traceback
@@ -11,6 +12,11 @@ from sickchill import logger, settings
 
 db_cons = {}
 db_locks = {}
+
+
+def _log_sql(query):
+    """Drop the source-code indentation around a query for logging; inner indentation is kept."""
+    return textwrap.dedent(query).strip() if isinstance(query, str) else query
 
 
 def db_full_path(filename="sickchill.db", suffix=None):
@@ -212,10 +218,10 @@ class DBConnection(object):
                     log_level = (logger.DB, logger.DEBUG)[log_transaction]
                     for qu in query_list:
                         if len(qu) == 1:
-                            logger.log(log_level, _("{filename}: {query}").format(filename=self.filename, query=qu[0]))
+                            logger.log(log_level, _("{filename}: {query}").format(filename=self.filename, query=_log_sql(qu[0])))
                             sql_results.append(self._execute(qu[0], fetchall=fetchall))
                         elif len(qu) > 1:
-                            logger.log(log_level, _("{filename}: {query} with args {args}").format(filename=self.filename, query=qu[0], args=qu[1]))
+                            logger.log(log_level, _("{filename}: {query} with args {args}").format(filename=self.filename, query=_log_sql(qu[0]), args=qu[1]))
                             sql_results.append(self._execute(qu[0], qu[1], fetchall=fetchall))
                     self.connection.commit()
                     logger.log(log_level, _("Transaction with {count:d} of queries executed successfully").format(count=len(query_list)))
@@ -265,9 +271,9 @@ class DBConnection(object):
                 try:
                     if settings.DBDEBUG:
                         if args is None:
-                            logger.log(logger.DB, self.filename + ": " + query)
+                            logger.log(logger.DB, self.filename + ": " + _log_sql(query))
                         else:
-                            logger.log(logger.DB, "{filename}: {query} with args {args}".format(filename=self.filename, query=query, args=args))
+                            logger.log(logger.DB, "{filename}: {query} with args {args}".format(filename=self.filename, query=_log_sql(query), args=args))
 
                     sql_results = self._execute(query, args, fetchall=fetchall, fetchone=fetchone)
                     self.connection.commit()
