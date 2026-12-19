@@ -319,3 +319,29 @@ class SoftLineTests(unittest.TestCase):
         """
 
         self.assertEqual(_log_sql(query), "SELECT\n    COUNT(*) AS total\nFROM tv_episodes")
+
+
+class ViewLogLiveUpdateTests(unittest.TestCase):
+    @staticmethod
+    def _handler(**body):
+        from sickchill.views.logs import ErrorLogs
+
+        handler = ErrorLogs.__new__(ErrorLogs)
+        handler.get_body_argument = lambda name, default=None: body.get(name, default)
+        return handler
+
+    def test_log_only_returns_the_log_text_without_rendering_the_page(self):
+        handler = self._handler(log_only="1")
+
+        with mock.patch("sickchill.logger.log_data", return_value=["b\n", "a\n"]), mock.patch("sickchill.views.logs.PageTemplate") as template:
+            self.assertEqual(handler.viewlog(), "b\na\n")
+
+        template.assert_not_called()
+
+    def test_full_page_is_rendered_without_log_only(self):
+        handler = self._handler()
+
+        with mock.patch("sickchill.logger.log_data", return_value=["a\n"]), mock.patch("sickchill.views.logs.PageTemplate") as template:
+            handler.viewlog()
+
+        template.assert_called_once()
