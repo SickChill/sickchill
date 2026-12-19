@@ -63,6 +63,12 @@ class ErrorLogs(WebRoot):
         max_lines = try_int(self.get_body_argument("max_lines", str(500)), 500)
         data = sickchill.logger.log_data(min_level, log_filter, log_search, max_lines)
 
+        if self.get_body_argument("log_only", None):
+            # The page's live update and filter changes only replace the log text. Rendering the
+            # whole page for them (every 500 ms while live) also re-ran every query the layout
+            # makes, such as the footer statistics.
+            return "".join(data)
+
         t = PageTemplate(rh=self, filename="viewlogs.html")
         return t.render(
             header=_("Log File"),

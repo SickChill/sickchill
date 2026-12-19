@@ -13,10 +13,10 @@ window.SICKCHILL.errorlogs = {
             $('#log_filter').prop('disabled', true);
             document.body.style.cursor = 'wait';
             const url = scRoot + '/errorlogs/viewlog/';
-            const postData = 'min_level=' + $('select[name=min_level]').val() + '&log_filter=' + $('select[name=log_filter]').val() + '&log_search=' + $('#log_search').val();
+            const postData = 'min_level=' + $('select[name=min_level]').val() + '&log_filter=' + $('select[name=log_filter]').val() + '&log_search=' + $('#log_search').val() + '&log_only=1';
             $.post(url, postData, data => {
                 history.pushState('data', '', url);
-                $('pre').html($(data).find('pre').html());
+                $('pre').html(data);
                 $('#min_level').prop('disabled', false);
                 $('#log_filter').prop('disabled', false);
                 document.body.style.cursor = 'default';
@@ -25,10 +25,10 @@ window.SICKCHILL.errorlogs = {
 
         function updateLogData() {
             if ($('#log_update_toggle').data('state') === 'active') {
-                const postData = 'min_level=' + $('select[name=min_level]').val() + '&log_filter=' + $('select[name=log_filter]').val() + '&log_search=' + $('#log_search').val();
+                const postData = 'min_level=' + $('select[name=min_level]').val() + '&log_filter=' + $('select[name=log_filter]').val() + '&log_search=' + $('#log_search').val() + '&log_only=1';
                 const url = scRoot + '/errorlogs/viewlog/';
                 $.post(url, postData, data => {
-                    $('pre').html($(data).find('pre').html());
+                    $('pre').html(data);
                 }).always(() => {
                     setTimeout(updateLogData, 500);
                 });
