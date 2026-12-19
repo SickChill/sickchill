@@ -517,33 +517,43 @@ def log_data(min_level, log_filter, log_search, max_lines):
             break
 
     found_lines = 0
+    # A line without a timestamp header (traceback, multi-line message) belongs to the entry
+    # above it. data is newest-first, so those lines arrive before their header: collect them,
+    # then keep or drop the whole entry together and show it in file order.
+    continuation = []
     for x in data:
         match = re.match(regex, x)
+        if not match:
+            continuation.append(x)
+            continue
 
-        if match:
-            level = match.group(1)
-            log_name = match.group(2)
+        entry = [x, *reversed(continuation)]
+        continuation = []
+        level = match.group(1)
+        log_name = match.group(2)
 
-            if not settings.DEBUG and level == "DEBUG":
-                continue
+        if not settings.DEBUG and level == "DEBUG":
+            continue
 
-            if not settings.DBDEBUG and level == "DB":
-                continue
+        if not settings.DBDEBUG and level == "DB":
+            continue
 
-            if level not in LOGGING_LEVELS:
-                final_data.append("AA " + x)
-                found_lines += 1
-            elif (log_search and log_search.lower() in x.lower()) or (
-                not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter))
-            ):
-                final_data.append(x)
-                found_lines += 1
-        else:
-            final_data.append("AA " + x)
-            found_lines += 1
+        if level not in LOGGING_LEVELS:
+            entry[0] = "AA " + x
+        elif not (
+            (log_search and log_search.lower() in "".join(entry).lower())
+            or (not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter)))
+        ):
+            continue
+
+        final_data.extend(entry)
+        found_lines += len(entry)
 
         if found_lines >= max_lines:
             break
+    else:
+        # Lines above the first header of the oldest file read have no entry to belong to.
+        final_data.extend("AA " + x for x in reversed(continuation))
 
     return final_data
 
