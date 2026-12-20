@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import unittest
 from unittest.mock import patch
 
@@ -75,6 +76,27 @@ class AudienceMetadataTests(conftest.SickChillTestDBCase):
         self.assertEqual(show.imdb_info.get("country_codes"), "jp")
         self.assertEqual(show.imdb_info.get("tmdb_id"), 77)
 
+    def test_load_tmdb_rating_timeout_keeps_previous_score(self):
+        show = TVShow(1, 5153, "en")
+        show.name = "Slow Show"
+        show.imdb_info = {"rating": "7.0", "votes": 5, "country_codes": "jp", "tmdb_id": 77}
+
+        def slow_fetch(_tvdb_id):
+            time.sleep(1)
+            return (8.0, 9, 88)
+
+        started = time.monotonic()
+        with (
+            patch("sickchill.tv._TMDB_RATING_TIMEOUT", 0.2),
+            patch("sickchill.show.tmdbLists.fetch_series_votes", side_effect=slow_fetch),
+        ):
+            show.load_tmdb_rating()
+        self.assertLess(time.monotonic() - started, 0.8)
+        self.assertEqual(show.imdb_info.get("rating"), "7.0")
+        self.assertEqual(show.imdb_info.get("votes"), 5)
+        self.assertEqual(show.imdb_info.get("country_codes"), "jp")
+        self.assertEqual(show.imdb_info.get("tmdb_id"), 77)
+
     def test_upgrade_moves_digit_certificates_into_tmdb_id(self):
         con = db.DBConnection()
         con.action("DROP TABLE imdb_info")
@@ -104,3 +126,102 @@ class AudienceMetadataTests(conftest.SickChillTestDBCase):
         self.assertEqual(str(moved["certificates"] or ""), "")
         self.assertEqual(int(kept["tmdb_id"] or 0), 0)
         self.assertEqual(kept["certificates"], "TV-MA")
+
+    def test_upgrade_recovers_interrupted_imdb_info_replacement(self):
+        con = db.DBConnection()
+        con.action("DROP TABLE imdb_info")
+        con.action(
+            "CREATE TABLE imdb_info_new(indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, tmdb_id INTEGER, title TEXT, year NUMERIC, "
+            "akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, "
+            "rating TEXT, votes INTEGER, last_update NUMERIC)"
+        )
+        con.action(
+            "INSERT INTO imdb_info_new (indexer_id, imdb_id, tmdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [6101, "tt6101", 1399, "Recovered Show", "", "8.4", 10],
+        )
+        con.action("UPDATE db_version SET db_minor_version = 8")
+
+        with patch("sickchill.databases.main.backup_database"):
+            AddImdbInfoTmdbId(con).execute()
+
+        self.assertTrue(_tmdb_id_follows_imdb_id(con))
+        self.assertFalse(con.has_table("imdb_info_new"))
+        self.assertEqual(con.version, (44, 9))
+        recovered = con.select("SELECT title, tmdb_id, rating FROM imdb_info WHERE indexer_id = ?", [6101])[0]
+        self.assertEqual(recovered["title"], "Recovered Show")
+        self.assertEqual(int(recovered["tmdb_id"]), 1399)
+        self.assertEqual(recovered["rating"], "8.4")
+
+    def test_upgrade_recovers_when_empty_imdb_info_replaced_interrupted_table(self):
+        con = db.DBConnection()
+        con.action("DROP TABLE imdb_info")
+        con.action(
+            "CREATE TABLE imdb_info(indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, tmdb_id INTEGER, title TEXT, year NUMERIC, "
+            "akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, "
+            "rating TEXT, votes INTEGER, last_update NUMERIC)"
+        )
+        con.action(
+            "CREATE TABLE imdb_info_new(indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, tmdb_id INTEGER, title TEXT, year NUMERIC, "
+            "akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, "
+            "rating TEXT, votes INTEGER, last_update NUMERIC)"
+        )
+        con.action(
+            "INSERT INTO imdb_info_new (indexer_id, imdb_id, tmdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [6102, "tt6102", 1400, "Staged Show", "TV-MA", "7.1", 3],
+        )
+        con.action("UPDATE db_version SET db_minor_version = 8")
+
+        with patch("sickchill.databases.main.backup_database"):
+            AddImdbInfoTmdbId(con).execute()
+
+        self.assertFalse(con.has_table("imdb_info_new"))
+        self.assertEqual(con.version, (44, 9))
+        recovered = con.select("SELECT title, tmdb_id, certificates FROM imdb_info WHERE indexer_id = ?", [6102])[0]
+        self.assertEqual(recovered["title"], "Staged Show")
+        self.assertEqual(int(recovered["tmdb_id"]), 1400)
+        self.assertEqual(recovered["certificates"], "TV-MA")
+
+    def test_digit_certificate_update_preserves_existing_tmdb_id(self):
+        con = db.DBConnection()
+        con.action(
+            "INSERT INTO imdb_info (indexer_id, imdb_id, tmdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [6103, "tt6103", 55, "Linked Show", "1399", "8.0", 2],
+        )
+        con.action(
+            "INSERT INTO imdb_info (indexer_id, imdb_id, tmdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [6104, "tt6104", 0, "Moved Show", "4242", "6.5", 1],
+        )
+        con.action("UPDATE db_version SET db_minor_version = 8")
+
+        with patch("sickchill.databases.main.backup_database"):
+            AddImdbInfoTmdbId(con).execute()
+
+        linked = con.select("SELECT tmdb_id, certificates FROM imdb_info WHERE indexer_id = ?", [6103])[0]
+        moved = con.select("SELECT tmdb_id, certificates FROM imdb_info WHERE indexer_id = ?", [6104])[0]
+        self.assertEqual(int(linked["tmdb_id"]), 55)
+        self.assertEqual(str(linked["certificates"] or ""), "")
+        self.assertEqual(int(moved["tmdb_id"]), 4242)
+        self.assertEqual(str(moved["certificates"] or ""), "")
+        self.assertEqual(con.version, (44, 9))
+
+    def test_skipped_certificate_write_does_not_clear_source_value(self):
+        con = db.DBConnection()
+        con.action(
+            "INSERT INTO imdb_info (indexer_id, imdb_id, tmdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [6105, "tt6105", 0, "Skipped Show", "1399", "8.0", 2],
+        )
+        con.action("UPDATE db_version SET db_minor_version = 8")
+        real_action = con.action
+
+        def skip_certificate_update(query, args=None, fetchall=False, fetchone=False):
+            if str(query).lstrip().upper().startswith("UPDATE IMDB_INFO SET"):
+                return []
+            return real_action(query, args, fetchall=fetchall, fetchone=fetchone)
+
+        with patch("sickchill.databases.main.backup_database"), patch.object(con, "action", side_effect=skip_certificate_update):
+            AddImdbInfoTmdbId(con).execute()
+
+        row = con.select("SELECT tmdb_id, certificates FROM imdb_info WHERE indexer_id = ?", [6105])[0]
+        self.assertEqual(int(row["tmdb_id"] or 0), 0)
+        self.assertEqual(str(row["certificates"]), "1399")
+        self.assertEqual(con.version, (44, 8))

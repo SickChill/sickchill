@@ -7,6 +7,7 @@ import stat
 import threading
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from pathlib import Path
 from sqlite3 import OperationalError
 from typing import Union
@@ -75,6 +76,9 @@ except ModuleNotFoundError:
 
 # want_episode(known_status=STATUS_NOT_IN_DB) means the tv_episodes row is absent.
 STATUS_NOT_IN_DB = object()
+# ShowQueue waits on this call during add/update. Bound the wait so a hung TMDB
+# request cannot stall later refreshes, renames, or removals.
+_TMDB_RATING_TIMEOUT = 25
 
 
 class DirtySetter(object):
@@ -1229,8 +1233,16 @@ class TVShow(object):
         from sickchill.show.tmdbLists import TMDBListsError, TMDBMissingKeyError, fetch_series_votes
 
         logger.debug(f"{self.indexerid}: Refreshing TMDB rating")
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = None
         try:
-            found = fetch_series_votes(self.indexerid)
+            future = executor.submit(fetch_series_votes, self.indexerid)
+            found = future.result(timeout=_TMDB_RATING_TIMEOUT)
+        except FuturesTimeoutError:
+            if future is not None:
+                future.cancel()
+            logger.info(f"{self.indexerid}: TMDB rating timed out after {_TMDB_RATING_TIMEOUT}s")
+            return
         except TMDBMissingKeyError as error:
             logger.info(f"{self.indexerid}: TMDB rating skipped: {error}")
             return
@@ -1240,6 +1252,9 @@ class TVShow(object):
         except Exception as error:
             logger.info(f"{self.indexerid}: TMDB rating failed: {error}")
             return
+        finally:
+            # Do not wait for a hung TMDB worker; ShowQueue has to continue.
+            executor.shutdown(wait=False, cancel_futures=True)
 
         if not found:
             logger.debug(f"{self.indexerid}: No TMDB votes for this TVDB id")

@@ -379,15 +379,29 @@ _IMDB_INFO_CREATE = (
 _DIGIT_CERTIFICATES = "TRIM(IFNULL(certificates, '')) != '' AND TRIM(certificates) NOT GLOB '*[^0-9]*'"
 
 
-def _tmdb_id_follows_imdb_id(connection) -> bool:
-    """True when imdb_info.tmdb_id sits immediately after imdb_id."""
-    if not connection.has_table("imdb_info") or not connection.has_column("imdb_info", "tmdb_id"):
+def _tmdb_id_follows_imdb_id_in(connection, table) -> bool:
+    """True when table.tmdb_id sits immediately after imdb_id."""
+    if not connection.has_table(table) or not connection.has_column(table, "tmdb_id"):
         return False
-    names = list(connection.table_info("imdb_info"))
+    names = list(connection.table_info(table))
     try:
         return names.index("tmdb_id") == names.index("imdb_id") + 1
     except ValueError:
         return False
+
+
+def _tmdb_id_follows_imdb_id(connection) -> bool:
+    """True when imdb_info.tmdb_id sits immediately after imdb_id."""
+    return _tmdb_id_follows_imdb_id_in(connection, "imdb_info")
+
+
+def _table_row_count(connection, table) -> int:
+    if not connection.has_table(table):
+        return 0
+    rows = connection.select(f"SELECT COUNT(*) AS n FROM [{table}]")
+    if not rows:
+        return 0
+    return int(rows[0]["n"] or 0)
 
 
 def _digit_certificates_remain(connection) -> bool:
@@ -395,6 +409,43 @@ def _digit_certificates_remain(connection) -> bool:
         return False
     rows = connection.select(f"SELECT 1 FROM imdb_info WHERE {_DIGIT_CERTIFICATES} LIMIT 1")
     return bool(rows)
+
+
+def _staged_imdb_info_waiting(connection) -> bool:
+    """True when a populated replacement is waiting and the active table is missing or empty."""
+    if _table_row_count(connection, "imdb_info_new") <= 0:
+        return False
+    return not connection.has_table("imdb_info") or _table_row_count(connection, "imdb_info") == 0
+
+
+def _recover_interrupted_imdb_info(connection) -> None:
+    """Adopt imdb_info_new left by an interrupted 44.9 replacement."""
+    if not connection.has_table("imdb_info_new"):
+        return
+
+    staged_ready = _tmdb_id_follows_imdb_id_in(connection, "imdb_info_new")
+    staged_rows = _table_row_count(connection, "imdb_info_new")
+    if not staged_ready or staged_rows <= 0:
+        connection.action("DROP TABLE IF EXISTS imdb_info_new")
+        return
+
+    if not connection.has_table("imdb_info"):
+        logger.info("Recovering imdb_info from interrupted replacement")
+        connection.action("ALTER TABLE imdb_info_new RENAME TO imdb_info")
+        return
+
+    if _table_row_count(connection, "imdb_info") == 0:
+        logger.info("Recovering imdb_info from interrupted replacement")
+        connection.mass_action(
+            [
+                ["BEGIN"],
+                ["DROP TABLE imdb_info"],
+                ["ALTER TABLE imdb_info_new RENAME TO imdb_info"],
+            ]
+        )
+        return
+
+    connection.action("DROP TABLE IF EXISTS imdb_info_new")
 
 
 def _full_schema_present(connection) -> bool:
@@ -423,20 +474,23 @@ class AddImdbInfoTmdbId(AddShowSize):
 
     def execute(self):
         backup_database(self.connection.full_path, self.connection.version)
+        _recover_interrupted_imdb_info(self.connection)
+
+        if _staged_imdb_info_waiting(self.connection):
+            logger.warning("Interrupted imdb_info replacement is still waiting; not advancing schema version")
+            return
 
         if not self.has_table("imdb_info"):
             logger.info("Creating imdb_info with tmdb_id")
             self.connection.action(_IMDB_INFO_CREATE.format(table="imdb_info"))
         elif not _tmdb_id_follows_imdb_id(self.connection):
             logger.info("Adding column tmdb_id to imdb_info")
-            self.connection.action("DROP TABLE IF EXISTS imdb_info_new")
-            self.connection.action(_IMDB_INFO_CREATE.format(table="imdb_info_new"))
             tmdb_expr = (
                 f"CASE WHEN IFNULL(tmdb_id, 0) != 0 THEN tmdb_id WHEN {_DIGIT_CERTIFICATES} THEN CAST(TRIM(certificates) AS INTEGER) ELSE 0 END"
                 if self.has_column("imdb_info", "tmdb_id")
                 else f"CASE WHEN {_DIGIT_CERTIFICATES} THEN CAST(TRIM(certificates) AS INTEGER) ELSE 0 END"
             )
-            self.connection.action(
+            insert_sql = (
                 "INSERT INTO imdb_info_new ("
                 "indexer_id, imdb_id, tmdb_id, title, year, akas, runtimes, genres, countries, "
                 "country_codes, certificates, rating, votes, last_update"
@@ -445,21 +499,40 @@ class AddImdbInfoTmdbId(AddShowSize):
                 f"CASE WHEN {_DIGIT_CERTIFICATES} THEN '' ELSE certificates END, "
                 "rating, votes, last_update FROM imdb_info"
             )
-            self.connection.action("DROP TABLE imdb_info")
-            self.connection.action("ALTER TABLE imdb_info_new RENAME TO imdb_info")
-        elif _digit_certificates_remain(self.connection):
-            self.connection.action(
-                "UPDATE imdb_info SET tmdb_id = CAST(TRIM(certificates) AS INTEGER), certificates = '' "
-                f"WHERE (tmdb_id IS NULL OR tmdb_id = 0) AND {_DIGIT_CERTIFICATES}"
+            # BEGIN keeps CREATE/INSERT/DROP/RENAME in one transaction. mass_action()
+            # commits once and rolls back on failure; action() would commit each step.
+            rebuilt = self.connection.mass_action(
+                [
+                    ["BEGIN"],
+                    ["DROP TABLE IF EXISTS imdb_info_new"],
+                    [_IMDB_INFO_CREATE.format(table="imdb_info_new")],
+                    [insert_sql],
+                    ["DROP TABLE imdb_info"],
+                    ["ALTER TABLE imdb_info_new RENAME TO imdb_info"],
+                ]
             )
-            self.connection.action(f"UPDATE imdb_info SET certificates = '' WHERE {_DIGIT_CERTIFICATES}")
+            if not rebuilt or not _tmdb_id_follows_imdb_id(self.connection):
+                logger.warning("imdb_info replacement did not finish; not advancing schema version")
+                return
+        elif _digit_certificates_remain(self.connection):
+            updated = self.connection.action(
+                "UPDATE imdb_info SET "
+                "tmdb_id = CASE WHEN IFNULL(tmdb_id, 0) = 0 THEN CAST(TRIM(certificates) AS INTEGER) ELSE tmdb_id END, "
+                "certificates = '' "
+                f"WHERE {_DIGIT_CERTIFICATES}"
+            )
+            if not self.connection._write_succeeded(updated) or _digit_certificates_remain(self.connection):
+                logger.warning("Digit certificates were not moved into tmdb_id; not advancing schema version")
+                return
+
+        if not _tmdb_id_follows_imdb_id(self.connection) or _digit_certificates_remain(self.connection) or _staged_imdb_info_waiting(self.connection):
+            logger.warning("imdb_info schema is incomplete; not advancing schema version")
+            return
 
         major, minor = self.connection.version
         if major == TARGET_DB_MAJOR and minor < TARGET_DB_MINOR:
-            self.connection.action(
-                "UPDATE db_version SET db_version = ?, db_minor_version = ?",
-                [TARGET_DB_MAJOR, TARGET_DB_MINOR],
-            )
+            statement = "UPDATE db_version SET db_version = ?, db_minor_version = ?"
+            self._require_version_write(self.connection.action(statement, [TARGET_DB_MAJOR, TARGET_DB_MINOR]), statement)
         logger.info("Updated to: {0:d}.{1:d}".format(*self.connection.version))
 
 
