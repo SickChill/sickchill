@@ -300,7 +300,9 @@ class SoftLineTests(unittest.TestCase):
 
         data = _log_data((line,), min_level=logger.DB)
 
-        self.assertEqual(data, ["2026-12-19 10:15:02 DB :: WEBSERVER-ERRORLOGS :: sickchill.db: SELECT\n    COUNT(*) AS total\nFROM tv_episodes with args [1]\n"])
+        self.assertEqual(
+            data, ["2026-12-19 10:15:02 DB :: WEBSERVER-ERRORLOGS :: sickchill.db: SELECT\n    COUNT(*) AS total\nFROM tv_episodes with args [1]\n"]
+        )
 
     def test_viewer_hides_one_line_db_entries_above_db_level(self):
         line = "2026-12-19 10:15:02 DB :: WEBSERVER-ERRORLOGS :: sickchill.db: SELECT\\n    COUNT(*)\n"

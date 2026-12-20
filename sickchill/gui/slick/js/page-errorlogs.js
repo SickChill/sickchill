@@ -16,7 +16,7 @@ window.SICKCHILL.errorlogs = {
             const postData = 'min_level=' + $('select[name=min_level]').val() + '&log_filter=' + $('select[name=log_filter]').val() + '&log_search=' + $('#log_search').val() + '&log_only=1';
             $.post(url, postData, data => {
                 history.pushState('data', '', url);
-                $('pre').text(data); // plain-text log, never parsed as HTML
+                $('pre').text(data); // Plain-text log, never parsed as HTML
                 $('#min_level').prop('disabled', false);
                 $('#log_filter').prop('disabled', false);
                 document.body.style.cursor = 'default';
@@ -28,7 +28,7 @@ window.SICKCHILL.errorlogs = {
                 const postData = 'min_level=' + $('select[name=min_level]').val() + '&log_filter=' + $('select[name=log_filter]').val() + '&log_search=' + $('#log_search').val() + '&log_only=1';
                 const url = scRoot + '/errorlogs/viewlog/';
                 $.post(url, postData, data => {
-                    $('pre').text(data); // plain-text log, never parsed as HTML
+                    $('pre').text(data); // Plain-text log, never parsed as HTML
                 }).always(() => {
                     setTimeout(updateLogData, 500);
                 });
