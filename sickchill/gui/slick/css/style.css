@@ -1074,6 +1074,15 @@ h1.title {
     display: inline-block;
 }
 
+span.show-rating {
+    display: inline-block;
+    margin-top: 2px;
+    margin-right: 4px;
+    cursor: help;
+    font-weight: bold;
+    vertical-align: middle;
+}
+
 span.imdbstars {
     display: inline-block;
     margin-top: 4px;
@@ -1493,7 +1502,17 @@ td.col-search {
 }
 
 .displayshow-icon-tmdb {
-    background-position: -129px 0;
+    width: 16px;
+    background: url("../images/tmdb_icon.svg") no-repeat center;
+    background-size: 16px 16px;
+}
+
+.displayshow-logo-tmdb {
+    width: 16px;
+    height: 16px;
+    object-fit: fill;
+    margin-top: -1px;
+    vertical-align: middle;
 }
 
 .displayshow-icon-anime {

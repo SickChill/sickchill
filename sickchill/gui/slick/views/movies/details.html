@@ -47,7 +47,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                 <div class="row">
                     {% if py("movies/details.html", "movie.imdb_data") %}
                     <div class="pull-left col-lg-8 col-md-8 col-sm-12 col-xs-12">
-                        {% if py("movies/details.html", "movie.imdb_rating and movie.imdb_votes") %} <span class="imdbstars" data-qtip-content="{{ out("movies/details.html", "f'{movie.imdb_rating} / 10 {_(\"Stars\")}<br>{movie.imdb_votes} {_(\"Votes\")}'", [], True) }}">{{ out("movies/details.html", "movie.imdb_rating", [], False) }}</span>
+                        {% if py("movies/details.html", "movie.imdb_rating and movie.imdb_votes") %} {{ exec_py("movies/details.html", "rating_pct = int(round(float(movie.imdb_rating or 0) * 10))\nrating_tip = str(rating_pct) + '%<br>' + str(movie.imdb_votes or '') + ' ' + _('Votes')") }} <span class="show-rating" data-qtip-content="{{ out("movies/details.html", "rating_tip", [], False) }}">{{ out("movies/details.html", "rating_pct", [], False) }}%</span>
                         {% endif %}{% if py("movies/details.html", "'country_codes' in movie.imdb_data") %}{% for country in py("movies/details.html", "movie.imdb_data['country_codes'].split('|')") %}{{ push_frame() }}{{ loop_bind(loop, country=country) }}
                         <img
                             class="country-flag flag-{{ out("movies/details.html", "country", [], False) }}"

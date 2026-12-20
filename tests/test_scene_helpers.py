@@ -67,7 +67,18 @@ class SceneExceptionTestCase(conftest.SickChillTestDBCase):
         Set up tests
         """
         super().setUp()
-        scene_exceptions.retrieve_exceptions()
+        # Keep these lookups independent of a live exception download and of a leftover cache.db.
+        cache_db_con = db.DBConnection("cache.db")
+        cache_db_con.action("DELETE FROM scene_exceptions WHERE indexer_id IN (?, ?)", [70726, 164451])
+        for indexer_id, show_name in ((70726, "Babylon 5"), (70726, "Babylon5"), (164451, "Carlos 2010")):
+            cache_db_con.action(
+                "INSERT INTO scene_exceptions (indexer_id, show_name, season, custom) VALUES (?,?,?,?)",
+                [indexer_id, show_name, -1, 0],
+            )
+        scene_exceptions.exceptions_cache.pop(70726, None)
+        scene_exceptions.exceptions_cache.pop(164451, None)
+        scene_exceptions.rebuild_exception_cache(70726)
+        scene_exceptions.rebuild_exception_cache(164451)
 
     def test_scene_ex_empty(self):
         """
@@ -75,11 +86,11 @@ class SceneExceptionTestCase(conftest.SickChillTestDBCase):
         """
         assert scene_exceptions.get_scene_exceptions(0) == []
 
-        def test_scene_ex_babylon_5(self):
-            """
-            Test scene exceptions for Babylon 5
-            """
-            assert sorted(scene_exceptions.get_scene_exceptions(70726)) == ["Babylon 5", "Babylon5"]
+    def test_scene_ex_babylon_5(self):
+        """
+        Test scene exceptions for Babylon 5
+        """
+        assert sorted(scene_exceptions.get_scene_exceptions(70726)) == ["Babylon 5", "Babylon5"]
 
     def test_scene_ex_by_name(self):
         """

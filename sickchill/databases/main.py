@@ -10,7 +10,9 @@ MAX_DB_VERSION = 44
 # Full schema from InitialSchema CREATE + Add* migrations. Fresh DBs insert this;
 # existing DBs may skip Add* execute() when columns already exist, leaving minor behind.
 TARGET_DB_MAJOR = 44
-TARGET_DB_MINOR = 8
+TARGET_DB_MINOR = 9
+# AddShowSize completed schema 44.8. Later migrations own any higher minor.
+SHOW_SIZE_DB_MINOR = 8
 
 
 class MainSanityCheck(db.DBSanityCheck):
@@ -235,7 +237,7 @@ class InitialSchema(db.SchemaUpgrade):
             queries = [
                 "CREATE TABLE db_version(db_version INTEGER, db_minor_version INTEGER);",
                 "CREATE TABLE history(action NUMERIC, date NUMERIC, showid NUMERIC, season NUMERIC, episode NUMERIC, quality NUMERIC, resource TEXT, provider TEXT, version NUMERIC DEFAULT -1);",
-                "CREATE TABLE imdb_info(indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, title TEXT, year NUMERIC, akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, rating TEXT, votes INTEGER, last_update NUMERIC);",
+                "CREATE TABLE imdb_info(indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, tmdb_id INTEGER, title TEXT, year NUMERIC, akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, rating TEXT, votes INTEGER, last_update NUMERIC);",
                 "CREATE TABLE info(last_backlog NUMERIC, last_indexer NUMERIC, last_proper_search NUMERIC);",
                 "CREATE TABLE scene_numbering(indexer TEXT, indexer_id INTEGER, season INTEGER, episode INTEGER, scene_season INTEGER, scene_episode INTEGER, absolute_number NUMERIC, scene_absolute_number NUMERIC, PRIMARY KEY(indexer_id, season, episode));",
                 "CREATE TABLE tv_shows(show_id INTEGER PRIMARY KEY, indexer_id NUMERIC, indexer NUMERIC, show_name TEXT, location TEXT, network TEXT, genre TEXT, classification TEXT, runtime NUMERIC, quality NUMERIC, airs TEXT, status TEXT, flatten_folders NUMERIC, paused NUMERIC, startyear NUMERIC, air_by_date NUMERIC, lang TEXT, subtitles NUMERIC, notify_list TEXT, imdb_id TEXT, last_update_indexer NUMERIC, dvdorder NUMERIC, archive_firstmatch NUMERIC, rls_require_words TEXT, rls_ignore_words TEXT, sports NUMERIC, anime NUMERIC, scene NUMERIC, default_ep_status NUMERIC DEFAULT -1, sub_use_sr_metadata NUMERIC DEFAULT 0, rls_prefer_words TEXT, custom_name TEXT, seasons_order TEXT DEFAULT 'default', show_size NUMERIC DEFAULT 0);",
@@ -250,7 +252,7 @@ class InitialSchema(db.SchemaUpgrade):
                 "CREATE INDEX idx_sta_epi_sta_air ON tv_episodes(season, episode, status, airdate);",
                 "CREATE INDEX idx_status ON tv_episodes(status,season,episode,airdate);",
                 "CREATE INDEX idx_tv_episodes_showid_airdate ON tv_episodes(showid, airdate);",
-                "INSERT INTO db_version(db_version, db_minor_version) VALUES (44, 8);",
+                "INSERT INTO db_version(db_version, db_minor_version) VALUES (44, 9);",
             ]
             for query in queries:
                 self.connection.action(query)
@@ -346,7 +348,7 @@ class AddShowSize(AddSeasonsOrder):
     def test(self):
         # Version is the completion marker so a pre-existing column does not skip backfill.
         major, minor = self.connection.version
-        return major > TARGET_DB_MAJOR or (major == TARGET_DB_MAJOR and minor >= TARGET_DB_MINOR)
+        return major > TARGET_DB_MAJOR or (major == TARGET_DB_MAJOR and minor >= SHOW_SIZE_DB_MINOR)
 
     def execute(self):
         backup_database(self.connection.full_path, self.connection.version)
@@ -363,32 +365,111 @@ class AddShowSize(AddSeasonsOrder):
             "), 0)"
         )
         major, minor = self.connection.version
-        if major == TARGET_DB_MAJOR and minor < TARGET_DB_MINOR:
+        if major == TARGET_DB_MAJOR and minor < SHOW_SIZE_DB_MINOR:
             self.inc_minor_version()
         logger.info("Updated to: {0:d}.{1:d}".format(*self.connection.version))
 
 
+_IMDB_INFO_CREATE = (
+    "CREATE TABLE {table} ("
+    "indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, tmdb_id INTEGER, title TEXT, year NUMERIC, "
+    "akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, "
+    "rating TEXT, votes INTEGER, last_update NUMERIC)"
+)
+_DIGIT_CERTIFICATES = "TRIM(IFNULL(certificates, '')) != '' AND TRIM(certificates) NOT GLOB '*[^0-9]*'"
+
+
+def _tmdb_id_follows_imdb_id(connection) -> bool:
+    """True when imdb_info.tmdb_id sits immediately after imdb_id."""
+    if not connection.has_table("imdb_info") or not connection.has_column("imdb_info", "tmdb_id"):
+        return False
+    names = list(connection.table_info("imdb_info"))
+    try:
+        return names.index("tmdb_id") == names.index("imdb_id") + 1
+    except ValueError:
+        return False
+
+
+def _digit_certificates_remain(connection) -> bool:
+    if not connection.has_table("imdb_info"):
+        return False
+    rows = connection.select(f"SELECT 1 FROM imdb_info WHERE {_DIGIT_CERTIFICATES} LIMIT 1")
+    return bool(rows)
+
+
 def _full_schema_present(connection) -> bool:
-    """True when all columns that define schema 44.8 are present."""
+    """True when all columns that define schema 44.9 are present."""
     return (
         connection.has_table("db_version")
         and connection.has_table("tv_shows")
         and connection.has_table("tv_episodes")
+        and connection.has_table("imdb_info")
         and connection.has_column("tv_shows", "rls_prefer_words")
         and connection.has_column("tv_shows", "custom_name")
         and connection.has_column("tv_shows", "seasons_order")
         and connection.has_column("tv_shows", "show_size")
         and connection.has_column("tv_episodes", "last_update_indexer")
+        and _tmdb_id_follows_imdb_id(connection)
     )
 
 
-class ReconcileSchemaVersion(AddShowSize):
+class AddImdbInfoTmdbId(AddShowSize):
+    """Store the TMDB series id on imdb_info, immediately after imdb_id."""
+
+    def test(self):
+        major, minor = self.connection.version
+        version_ok = major > TARGET_DB_MAJOR or (major == TARGET_DB_MAJOR and minor >= TARGET_DB_MINOR)
+        return _tmdb_id_follows_imdb_id(self.connection) and version_ok and not _digit_certificates_remain(self.connection)
+
+    def execute(self):
+        backup_database(self.connection.full_path, self.connection.version)
+
+        if not self.has_table("imdb_info"):
+            logger.info("Creating imdb_info with tmdb_id")
+            self.connection.action(_IMDB_INFO_CREATE.format(table="imdb_info"))
+        elif not _tmdb_id_follows_imdb_id(self.connection):
+            logger.info("Adding column tmdb_id to imdb_info")
+            self.connection.action("DROP TABLE IF EXISTS imdb_info_new")
+            self.connection.action(_IMDB_INFO_CREATE.format(table="imdb_info_new"))
+            tmdb_expr = (
+                f"CASE WHEN IFNULL(tmdb_id, 0) != 0 THEN tmdb_id WHEN {_DIGIT_CERTIFICATES} THEN CAST(TRIM(certificates) AS INTEGER) ELSE 0 END"
+                if self.has_column("imdb_info", "tmdb_id")
+                else f"CASE WHEN {_DIGIT_CERTIFICATES} THEN CAST(TRIM(certificates) AS INTEGER) ELSE 0 END"
+            )
+            self.connection.action(
+                "INSERT INTO imdb_info_new ("
+                "indexer_id, imdb_id, tmdb_id, title, year, akas, runtimes, genres, countries, "
+                "country_codes, certificates, rating, votes, last_update"
+                ") SELECT indexer_id, imdb_id, "
+                f"{tmdb_expr}, title, year, akas, runtimes, genres, countries, country_codes, "
+                f"CASE WHEN {_DIGIT_CERTIFICATES} THEN '' ELSE certificates END, "
+                "rating, votes, last_update FROM imdb_info"
+            )
+            self.connection.action("DROP TABLE imdb_info")
+            self.connection.action("ALTER TABLE imdb_info_new RENAME TO imdb_info")
+        elif _digit_certificates_remain(self.connection):
+            self.connection.action(
+                "UPDATE imdb_info SET tmdb_id = CAST(TRIM(certificates) AS INTEGER), certificates = '' "
+                f"WHERE (tmdb_id IS NULL OR tmdb_id = 0) AND {_DIGIT_CERTIFICATES}"
+            )
+            self.connection.action(f"UPDATE imdb_info SET certificates = '' WHERE {_DIGIT_CERTIFICATES}")
+
+        major, minor = self.connection.version
+        if major == TARGET_DB_MAJOR and minor < TARGET_DB_MINOR:
+            self.connection.action(
+                "UPDATE db_version SET db_version = ?, db_minor_version = ?",
+                [TARGET_DB_MAJOR, TARGET_DB_MINOR],
+            )
+        logger.info("Updated to: {0:d}.{1:d}".format(*self.connection.version))
+
+
+class ReconcileSchemaVersion(AddImdbInfoTmdbId):
     """
-    Ensure db_version reflects the full schema (44.8).
+    Ensure db_version reflects the full schema (44.9).
 
     Add* migrations only call inc_minor_version() inside execute(). When a column
     already exists, test() skips execute and the stored minor can lag behind
-    even though the schema matches InitialSchema's 44.8 CREATE.
+    even though the schema matches InitialSchema's 44.9 CREATE.
     """
 
     def test(self):

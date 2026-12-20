@@ -100,6 +100,53 @@ def fetch_list(list_key: str) -> list[dict]:
     return cards
 
 
+def fetch_series_votes(tvdb_id: int) -> tuple[float, int, int | None] | None:
+    """Look up a series by TVDB id.
+
+    Returns ``(vote_average, vote_count, tmdb_id)``, or None when TMDB has no TV match.
+    Raises when the request fails or no API key is set.
+    """
+    key = _api_key()
+    if not key:
+        raise TMDBMissingKeyError("TMDB API key is not configured")
+
+    try:
+        tvdb_id = int(tvdb_id)
+    except (TypeError, ValueError):
+        return None
+    if tvdb_id <= 0:
+        return None
+
+    url = f"{TMDB_API_BASE}/find/{tvdb_id}"
+    data = helpers.getURL(
+        url,
+        params={"api_key": key, "external_source": "tvdb_id"},
+        session=_session(),
+        returns="json",
+    )
+    if not isinstance(data, dict):
+        raise TMDBListsError(f"TMDB find for tvdb {tvdb_id} returned no data")
+
+    results = data.get("tv_results")
+    if not isinstance(results, list) or not results or not isinstance(results[0], dict):
+        return None
+
+    item = results[0]
+    try:
+        rating = float(item.get("vote_average") or 0)
+    except (TypeError, ValueError):
+        rating = 0.0
+    try:
+        votes = int(item.get("vote_count") or 0)
+    except (TypeError, ValueError):
+        votes = 0
+    try:
+        tmdb_id = int(item.get("id") or 0) or None
+    except (TypeError, ValueError):
+        tmdb_id = None
+    return rating, votes, tmdb_id
+
+
 def resolve_tvdb_id(tmdb_id: int) -> int | None:
     """Lazy GET /tv/{tmdb_id}/external_ids → tvdb_id or None."""
     key = _api_key()

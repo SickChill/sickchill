@@ -19,6 +19,7 @@ from sickchill.views.common import linkify
 from sickchill.views.dispatch import reverse_url
 from sickchill.views.http import HTTPError, static_version
 from sickchill.views.server_settings import GzipMiddleware, SCWebServer
+from tests.link_helpers import directory_link
 
 
 def _client(monkeypatch, web_root=""):
@@ -95,7 +96,21 @@ def test_static_files_stay_inside_their_root(tmp_path, monkeypatch):
     (css / "style.css").write_bytes(b"body{}")
     secret = tmp_path / "secret.txt"
     secret.write_bytes(b"secret")
-    (css / "leak.txt").symlink_to(secret)
+    leak_path = "css/leak.txt"
+    leak_url = "/css/leak.txt"
+    try:
+        (css / "leak.txt").symlink_to(secret)
+    except OSError:
+        if os.name != "nt":
+            raise
+        # A file symlink needs a privilege this account may not have. A junction still
+        # lets realpath walk out of the static root, which is the check under test.
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        (outside / "secret.txt").write_bytes(b"secret")
+        directory_link(css / "leak", outside)
+        leak_path = "css/leak/secret.txt"
+        leak_url = "/css/leak/secret.txt"
     monkeypatch.setattr(settings, "PROG_DIR", str(tmp_path))
     monkeypatch.setattr(settings, "GUI_NAME", "slick")
     monkeypatch.setattr(settings, "CACHE_DIR", str(tmp_path / "missing-cache"))
@@ -104,14 +119,14 @@ def test_static_files_stay_inside_their_root(tmp_path, monkeypatch):
         static_version("css/../../secret.txt")
     assert escaped.value.status_code == 403
     with pytest.raises(HTTPError) as linked:
-        static_version("css/leak.txt")
+        static_version(leak_path)
     assert linked.value.status_code == 403
 
     client = _client(monkeypatch)
     served = client.get("/css/style.css")
     assert served.status_code == 200
     assert served.data == b"body{}"
-    blocked = client.get("/css/leak.txt")
+    blocked = client.get(leak_url)
     assert blocked.status_code == 403
     assert b"secret" not in blocked.data
     parent = client.get("/css/../secret.txt")

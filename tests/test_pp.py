@@ -246,7 +246,22 @@ class SourcePreservingAssociatedFiles(unittest.TestCase):
         self.assertTrue(self.video.is_file())
 
     def test_symlink_reversed_keeps_source_nfo(self):
-        self._process(METHOD_SYMLINK_REVERSED)
+        probe = self.dest_dir / ".symlink-probe"
+        try:
+            probe.symlink_to(self.video)
+        except OSError as error:
+            if getattr(error, "winerror", None) != 1314:
+                raise
+
+            def _standin(src, dst, target_is_directory=False):
+                Path(dst).write_bytes(Path(src).read_bytes())
+
+            # The associated-file check still needs the reversed-symlink path to finish.
+            with patch("sickchill.process.postProcessor.os.symlink", side_effect=_standin):
+                self._process(METHOD_SYMLINK_REVERSED)
+        else:
+            probe.unlink()
+            self._process(METHOD_SYMLINK_REVERSED)
         self.assertTrue(self.nfo.is_file())
         self.assertTrue(self.video.is_file())
 
