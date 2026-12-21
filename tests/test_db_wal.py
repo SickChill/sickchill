@@ -311,6 +311,84 @@ class DatabaseWalTests(unittest.TestCase):
                 self.assertEqual(handle.read(), b"shm")
             self.assertTrue(os.path.isfile(restored))
 
+    def test_put_back_continues_after_one_retired_file_fails(self):
+        from SickChill import SickChill
+
+        with tempfile.TemporaryDirectory() as tmp:
+            live_db = os.path.join(tmp, "sickchill.db")
+            live_wal = live_db + "-wal"
+            retired_db = os.path.join(tmp, "sickchill.db.bak")
+            retired_wal = retired_db + "-wal"
+            with open(retired_db, "wb") as handle:
+                handle.write(b"current")
+            with open(retired_wal, "wb") as handle:
+                handle.write(b"wal")
+            with open(live_db, "wb") as handle:
+                handle.write(b"partial")
+
+            real_remove = os.remove
+
+            def fail_db_remove(path):
+                if os.path.normpath(str(path)) == os.path.normpath(live_db):
+                    raise OSError("live database locked")
+                return real_remove(path)
+
+            with patch("SickChill.os.remove", side_effect=fail_db_remove), self.assertRaises(OSError):
+                SickChill._put_back_retired_files([(retired_db, live_db), (retired_wal, live_wal)])
+
+            with open(live_wal, "rb") as handle:
+                self.assertEqual(handle.read(), b"wal")
+            self.assertTrue(os.path.isfile(retired_db))
+
+    def test_restore_rolls_back_earlier_files_when_a_later_install_fails(self):
+        from SickChill import SickChill
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src_dir = os.path.join(tmp, "restore")
+            dst_dir = os.path.join(tmp, "data")
+            os.mkdir(src_dir)
+            os.mkdir(dst_dir)
+            restored_db = os.path.join(src_dir, "sickchill.db")
+            restored_config = os.path.join(src_dir, "config.ini")
+            current_db = os.path.join(dst_dir, "sickchill.db")
+            current_config = os.path.join(dst_dir, "config.ini")
+            with open(restored_db, "wb") as handle:
+                handle.write(b"restored-db")
+            with open(restored_config, "wb") as handle:
+                handle.write(b"restored-config")
+            with open(current_db, "wb") as handle:
+                handle.write(b"current-db")
+            with open(current_config, "wb") as handle:
+                handle.write(b"current-config")
+
+            real_move = shutil.move
+
+            def fail_config_install(source, destination):
+                if os.path.normpath(str(source)) == os.path.normpath(restored_config):
+                    raise OSError("config install failed")
+                return real_move(source, destination)
+
+            with patch("SickChill.shutil.move", side_effect=fail_config_install), patch("sys.stderr") as stderr:
+                self.assertFalse(SickChill.restore_db(src_dir, dst_dir))
+            logged = "".join(call.args[0] for call in stderr.write.call_args_list)
+            self.assertIn("failed while restoring config.ini", logged)
+            self.assertIn("config install failed", logged)
+
+            with open(current_db, "rb") as handle:
+                self.assertEqual(handle.read(), b"current-db")
+            with open(current_config, "rb") as handle:
+                self.assertEqual(handle.read(), b"current-config")
+
+            with open(restored_db, "wb") as handle:
+                handle.write(b"restored-db")
+            with open(restored_config, "wb") as handle:
+                handle.write(b"restored-config")
+            self.assertTrue(SickChill.restore_db(src_dir, dst_dir))
+            with open(current_db, "rb") as handle:
+                self.assertEqual(handle.read(), b"restored-db")
+            with open(current_config, "rb") as handle:
+                self.assertEqual(handle.read(), b"restored-config")
+
     def test_unreadable_existing_versioned_backup_is_kept(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "sickchill.db")
