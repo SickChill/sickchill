@@ -203,7 +203,7 @@ test-providers = { cmd = "pytest tests/sickchill_tests/providers/torrent/test_pa
 yarn-test = { cmd = "yarn test", help = "Run frontend tests" }
 
 # Wipe leftover test DBs so scene-exception / cache tests stay deterministic
-_clean-test-dbs = { shell = "rm -f tests/cache.db tests/sickchill.db tests/failed.db", help = "Remove test SQLite DBs" }
+_clean-test-dbs = { shell = "rm -f tests/cache.db tests/sickchill.db tests/failed.db tests/Logs/sickchill.log", help = "Remove test SQLite DBs" }
 
 test = [
     { ref = "lint" },

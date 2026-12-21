@@ -22,7 +22,7 @@ def build_list_status(code, settings_url: str = "", source: str = "tmdb") -> dic
         return {
             "code": "missing_key",
             "title": _("TMDB API key missing."),
-            "message": _("Configure a TMDB API key to load TMDB discovery lists. TVMaze Upcoming Premieres do not require a key."),
+            "message": _("Configure a TMDB API key to load TMDB discovery lists."),
             "settings_url": settings_url,
             "settings_label": _("Open General settings"),
         }

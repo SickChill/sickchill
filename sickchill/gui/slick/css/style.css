@@ -829,33 +829,33 @@ div.buttontext p {
     background-position: -38px 0;
 }
 
-/* TMDB + TVMaze stacked logos (replaces Trakt sprite on Add Shows hub) */
-.add-list-icon-tmdb-tvmaze {
+/* TMDB and TVMaze logos on the Add Shows hub */
+.add-list-icon-tmdb,
+.add-list-icon-tvmaze {
     position: relative;
     top: 0;
     display: inline-flex;
-    width: 64px;
-    height: 72px;
-    flex-direction: column;
+    width: 56px;
+    height: 32px;
     align-items: center;
     justify-content: center;
     background: none;
     float: left;
-    gap: 4px;
 }
 
-.add-list-icon-tmdb-tvmaze .add-list-logo {
+.add-list-icon-tmdb .add-list-logo,
+.add-list-icon-tvmaze .add-list-logo {
     display: block;
-    width: 56px;
-    height: 32px;
     object-fit: contain;
 }
 
-.add-list-icon-tmdb-tvmaze .add-list-logo-tmdb {
+.add-list-icon-tmdb .add-list-logo-tmdb {
+    width: 56px;
     height: 32px;
 }
 
-.add-list-icon-tmdb-tvmaze .add-list-logo-tvmaze {
+.add-list-icon-tvmaze .add-list-logo-tvmaze {
+    width: 32px;
     height: 32px;
 }
 
