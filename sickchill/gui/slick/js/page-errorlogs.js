@@ -6,6 +6,7 @@ window.SICKCHILL.errorlogs = {
         const logHeader = /^(?:AA )?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) /;
         let newestTimestamp = '';
         let shownQuery = '';
+        let snapshotId = 0;
 
         function currentQuery() {
             return [
@@ -64,8 +65,8 @@ window.SICKCHILL.errorlogs = {
         }
 
         function linesOverlap(incoming, displayed, index) {
-            const comparable = Math.min(displayed.length, incoming.length - index);
-            return comparable > 0 && displayed.slice(0, comparable).every((line, offset) => incoming[index + offset] === line);
+            const suffixLength = incoming.length - index;
+            return suffixLength > 0 && suffixLength <= displayed.length && displayed.slice(0, suffixLength).every((line, offset) => incoming[index + offset] === line);
         }
 
         function unseenPrefix(incoming, displayed) {
@@ -104,19 +105,19 @@ window.SICKCHILL.errorlogs = {
 
             newestTimestamp = timestampFromLines(lines);
             shownQuery = query;
+            snapshotId += 1;
         }
 
-        function prependLog(text, query) {
+        function prependLog(text) {
             const incoming = splitLogLines(text);
             const displayed = displayedLines();
             const fresh = unseenPrefix(incoming, displayed);
             if (fresh === null) {
-                replaceLog(text, query);
-                return;
+                return false;
             }
 
             if (fresh.length === 0) {
-                return;
+                return true;
             }
 
             const container = $('#log_data');
@@ -131,6 +132,8 @@ window.SICKCHILL.errorlogs = {
             if (!atTop) {
                 container.scrollTop(container.scrollTop() + (container.prop('scrollHeight') - previousHeight));
             }
+
+            return true;
         }
 
         function applyWrap() {
@@ -169,19 +172,29 @@ window.SICKCHILL.errorlogs = {
                 const url = scRoot + '/errorlogs/viewlog/';
                 const query = currentQuery();
                 const since = query === shownQuery ? newestTimestamp : '';
-                $.post(url, postData(since), data => {
-                    if (query !== currentQuery()) {
-                        return;
-                    }
+                const snapshot = snapshotId;
+                $.post(url, postData(since))
+                    .then(data => {
+                        if (query !== currentQuery()) {
+                            return;
+                        }
 
-                    if (since) {
-                        prependLog(data, query);
-                    } else {
-                        replaceLog(data, query);
-                    }
-                }).always(() => {
-                    setTimeout(updateLogData, 500);
-                });
+                        if (!since) {
+                            replaceLog(data, query); // Plain-text log, never parsed as HTML
+                            return;
+                        }
+
+                        if (snapshot !== snapshotId || prependLog(data)) {
+                            return;
+                        }
+
+                        return $.post(url, postData(), snapshotData => {
+                            replaceLog(snapshotData, query); // Plain-text log, never parsed as HTML
+                        });
+                    })
+                    .always(() => {
+                        setTimeout(updateLogData, 500);
+                    });
                 return;
             }
 

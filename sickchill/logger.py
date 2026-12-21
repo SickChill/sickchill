@@ -502,12 +502,18 @@ def expand_soft_lines(text: str) -> str:
     return _SOFT_ESCAPE.sub(lambda m: "\n" if m.group(1) == "n" else "\\", text)
 
 
+_LOG_HEADER = re.compile(r"^\d{4}\-\d{2}\-\d{2} \d{2}\:\d{2}:\d{2} ([A-Z]+) \:\: (.+?) \:\: (.*)$")
 _LOG_TIMESTAMP = re.compile(r"^(?:AA )?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) ")
 
 
 def _entry_timestamp(line: str) -> str | None:
     match = _LOG_TIMESTAMP.match(line)
     return match.group(1) if match else None
+
+
+def _log_header_match(line: str):
+    candidate = line.removeprefix("AA ")
+    return _LOG_HEADER.match(candidate)
 
 
 def _entries_at_or_after(lines, since):
@@ -523,7 +529,7 @@ def _entries_at_or_after(lines, since):
             kept.extend(entry)
 
     for line in lines:
-        if _entry_timestamp(line):
+        if _log_header_match(line):
             flush()
             entry = [line]
         else:
@@ -533,12 +539,10 @@ def _entries_at_or_after(lines, since):
 
 
 def log_data(min_level, log_filter, log_search, max_lines, since=None):
-    regex = r"^\d{4}\-\d{2}\-\d{2} \d{2}\:\d{2}:\d{2} ([A-Z]+) \:\: (.+?) \:\: (.*)$"
     if log_filter not in LOG_FILTERS:
         log_filter = "<NONE>"
 
     final_data = []
-    filtering = log_filter != "<NONE>" or bool(log_search)
 
     log_files = []
     if os.path.isfile(Wrapper.instance.log_file):
@@ -557,56 +561,62 @@ def log_data(min_level, log_filter, log_search, max_lines, since=None):
     else:
         return final_data
 
-    data = []
+    found_lines = 0
+    # A line without a timestamp header (traceback, multi-line message) belongs to the entry
+    # above it. Lines are newest-first, so those lines arrive before their header: collect them,
+    # then keep or drop the whole entry together and show it in file order.
+    continuation = []
+    stop = False
     for _log_file in log_files:
-        # Unfiltered views stop after max_lines raw lines. A filter or search keeps
-        # reading older rotated files until the matching-line limit can be filled.
-        if not filtering and len(data) >= max_lines:
+        # Stop opening backups once the matching-line window is full, or once a since
+        # cutoff has already passed the newest remaining entries.
+        if stop or found_lines >= max_lines:
             break
         with open(_log_file) as f:
             # rstrip, not strip: lines inside an entry keep their indentation for display.
-            data += [line.rstrip() + "\n" for line in reversed(f.readlines()) if line.strip()]
+            lines = [line.rstrip() + "\n" for line in reversed(f.readlines()) if line.strip()]
 
-    found_lines = 0
-    # A line without a timestamp header (traceback, multi-line message) belongs to the entry
-    # above it. data is newest-first, so those lines arrive before their header: collect them,
-    # then keep or drop the whole entry together and show it in file order.
-    continuation = []
-    for x in data:
-        match = re.match(regex, x)
-        if not match:
-            continuation.append(x)
-            continue
+        for x in lines:
+            match = _LOG_HEADER.match(x)
+            if not match:
+                continuation.append(x)
+                continue
 
-        entry = [x, *reversed(continuation)]
-        continuation = []
-        level = match.group(1)
-        log_name = match.group(2)
+            entry = [x, *reversed(continuation)]
+            continuation = []
+            level = match.group(1)
+            log_name = match.group(2)
 
-        if not settings.DEBUG and level == "DEBUG":
-            continue
+            if since and x[:19] < since:
+                stop = True
+                break
 
-        if not settings.DBDEBUG and level == "DB":
-            continue
+            if not settings.DEBUG and level == "DEBUG":
+                continue
 
-        if level == "DB":
-            # Decode before searching, so search sees the same text the page shows.
-            entry[0] = expand_soft_lines(x)
+            if not settings.DBDEBUG and level == "DB":
+                continue
 
-        if level not in LOGGING_LEVELS:
-            entry[0] = "AA " + x
-        elif not (
-            (log_search and log_search.lower() in "".join(entry).lower())
-            or (not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter)))
-        ):
-            continue
+            if level == "DB":
+                # Decode before searching, so search sees the same text the page shows.
+                entry[0] = expand_soft_lines(x)
 
-        final_data.extend(entry)
-        found_lines += len(entry)
+            if level not in LOGGING_LEVELS:
+                entry[0] = "AA " + x
+            elif not (
+                (log_search and log_search.lower() in "".join(entry).lower())
+                or (not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter)))
+            ):
+                continue
 
-        if found_lines >= max_lines:
-            break
-    else:
+            final_data.extend(entry)
+            found_lines += len(entry)
+
+            if found_lines >= max_lines:
+                stop = True
+                break
+
+    if not stop:
         # Lines above the first header of the oldest file read have no entry to belong to.
         final_data.extend("AA " + x for x in reversed(continuation))
 
