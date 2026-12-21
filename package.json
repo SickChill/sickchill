@@ -39,7 +39,7 @@
     "load-grunt-tasks": "^5.1.0",
     "mini-css-extract-plugin": "^2.8.0",
     "sass": "^1.109.0",
-    "sass-loader": "^17.1.0",
+    "sass-loader": "^17.2.0",
     "snyk": "^1.1309.1",
     "stylelint": "^16.2.1",
     "stylelint-config-idiomatic-order": "^10.0.0",
