@@ -26,7 +26,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                     name="min_level"
                     title="Minimum log level"
                 >
-                    {{ exec_py("viewlogs.html", "\nlevels = sorted(LOGGING_LEVELS)\nif not settings.DEBUG:\n    levels.remove('DEBUG')\nif not settings.DBDEBUG:\n    levels.remove('DB')\n") }}
+                    {{ exec_py("viewlogs.html", "\nlevels = sorted(LOGGING_LEVELS, key=LOGGING_LEVELS.get)\nif not settings.DEBUG:\n    levels.remove('DEBUG')\nif not settings.DBDEBUG:\n    levels.remove('DB')\n") }}
                     {% for level in py("viewlogs.html", "levels") %}{{ push_frame() }}{{ loop_bind(loop, level=level) }}
                     <option
                         class="text-capitalize"

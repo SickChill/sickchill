@@ -2698,6 +2698,12 @@ pre {
     white-space: pre-line;
 }
 
+/* Logs page: keep the indentation of multi-line entries (SQL, tracebacks), which pre-line
+   above would collapse, while still wrapping long lines. */
+#log_data {
+    white-space: pre-wrap;
+}
+
 .navbar-brand {
     height: 50px;
     padding: 0;

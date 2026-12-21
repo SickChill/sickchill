@@ -305,7 +305,10 @@ class DispatchFormatter(logging.Formatter, object):
 
         WebErrorViewer.add(record)
 
-        return super().format(record)
+        formatted = super().format(record)
+        # Escape the output, not record.msg: every handler (console, then file) formats the
+        # same record, so changing the record would escape the second handler's copy twice.
+        return soft_lines(formatted) if record.levelno == DB else formatted
 
 
 class Logger(object):
@@ -484,6 +487,21 @@ LOG_FILTERS = {
 }
 
 
+# DB entries are written with "soft" line breaks: a newline becomes the two characters "\n"
+# and a backslash becomes "\\". Each query then stays on one line of the log file, so the
+# level and thread filters (and grep) see the whole query, and the log viewer turns the
+# markers back into line breaks for display.
+_SOFT_ESCAPE = re.compile(r"\\(\\|n)")
+
+
+def soft_lines(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("\n", "\\n")
+
+
+def expand_soft_lines(text: str) -> str:
+    return _SOFT_ESCAPE.sub(lambda m: "\n" if m.group(1) == "n" else "\\", text)
+
+
 def log_data(min_level, log_filter, log_search, max_lines):
     regex = r"^\d{4}\-\d{2}\-\d{2} \d{2}\:\d{2}:\d{2} ([A-Z]+) \:\: (.+?) \:\: (.*)$"
     if log_filter not in LOG_FILTERS:
@@ -512,38 +530,53 @@ def log_data(min_level, log_filter, log_search, max_lines):
     for _log_file in log_files:
         if len(data) < max_lines:
             with open(_log_file) as f:
-                data += [line.strip() + "\n" for line in reversed(f.readlines()) if line.strip()]
+                # rstrip, not strip: lines inside an entry keep their indentation for display.
+                data += [line.rstrip() + "\n" for line in reversed(f.readlines()) if line.strip()]
         else:
             break
 
     found_lines = 0
+    # A line without a timestamp header (traceback, multi-line message) belongs to the entry
+    # above it. data is newest-first, so those lines arrive before their header: collect them,
+    # then keep or drop the whole entry together and show it in file order.
+    continuation = []
     for x in data:
         match = re.match(regex, x)
+        if not match:
+            continuation.append(x)
+            continue
 
-        if match:
-            level = match.group(1)
-            log_name = match.group(2)
+        entry = [x, *reversed(continuation)]
+        continuation = []
+        level = match.group(1)
+        log_name = match.group(2)
 
-            if not settings.DEBUG and level == "DEBUG":
-                continue
+        if not settings.DEBUG and level == "DEBUG":
+            continue
 
-            if not settings.DBDEBUG and level == "DB":
-                continue
+        if not settings.DBDEBUG and level == "DB":
+            continue
 
-            if level not in LOGGING_LEVELS:
-                final_data.append("AA " + x)
-                found_lines += 1
-            elif (log_search and log_search.lower() in x.lower()) or (
-                not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter))
-            ):
-                final_data.append(x)
-                found_lines += 1
-        else:
-            final_data.append("AA " + x)
-            found_lines += 1
+        if level == "DB":
+            # Decode before searching, so search sees the same text the page shows.
+            entry[0] = expand_soft_lines(x)
+
+        if level not in LOGGING_LEVELS:
+            entry[0] = "AA " + x
+        elif not (
+            (log_search and log_search.lower() in "".join(entry).lower())
+            or (not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter)))
+        ):
+            continue
+
+        final_data.extend(entry)
+        found_lines += len(entry)
 
         if found_lines >= max_lines:
             break
+    else:
+        # Lines above the first header of the oldest file read have no entry to belong to.
+        final_data.extend("AA " + x for x in reversed(continuation))
 
     return final_data
 
