@@ -1243,6 +1243,55 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3NcbmltcG9ydCBkYXRldGltZVxuXG5mcm9tIHNpY2tjaGlsbCBp
 
                     <div class="field-pair row">
                         <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                            <label class="component-title">{{ out("config_general.html", "_('Enable database WAL mode')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="db_enable_wal"
+                                        type="checkbox"
+                                        name="db_enable_wal"
+                                        {{ out("config_general.html", "checked(settings.DB_ENABLE_WAL)", [], False) }}
+                                    >
+                                    <label for="db_enable_wal">{{ out("config_general.html", "_('Default: disabled. Enables Write-Ahead Logging for better concurrency. Requires a restart.')", [], False) }}</label>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label>{{ out("config_general.html", "_('If the system cannot create the WAL files, SickChill automatically falls back to the default journal mode.')", [], False) }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                            <label class="component-title" for="db_cache_size">{{ out("config_general.html", "_('Database cache size (MB)')", [], False) }}</label>
+                        </div>
+                        <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <input
+                                        id="db_cache_size"
+                                        type="number"
+                                        min="1"
+                                        class="form-control input-sm input250"
+                                        name="db_cache_size"
+                                        value="{{ out("config_general.html", "abs(settings.DB_CACHE_SIZE)", [], False) }}"
+                                    >
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <label for="db_cache_size">{{ out("config_general.html", "_('Default: 8 MB. Larger values can improve performance on systems with spare RAM. Requires a restart to take effect.')", [], False) }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field-pair row">
+                        <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
                             <label class="component-title">{{ out("config_general.html", "_('CPU throttling')", [], False) }}</label>
                         </div>
                         <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">

@@ -13,6 +13,150 @@ from sickchill import logger, settings
 db_cons = {}
 db_locks = {}
 
+DEFAULT_DB_CACHE_MB = 8
+WAL_MMAP_SIZE = 268435456
+
+
+def db_cache_kib():
+    """Return the configured SQLite page cache size in KiB."""
+    try:
+        cache_mb = abs(int(getattr(settings, "DB_CACHE_SIZE", DEFAULT_DB_CACHE_MB)))
+    except (TypeError, ValueError):
+        cache_mb = DEFAULT_DB_CACHE_MB
+    return (cache_mb or DEFAULT_DB_CACHE_MB) * 1024
+
+
+def _pragma_value(connection, statement):
+    row = connection.execute(statement).fetchone()
+    if row is None:
+        return None
+    try:
+        return row[0]
+    except (IndexError, KeyError, TypeError):
+        return row
+
+
+def _journal_mode(connection):
+    return str(_pragma_value(connection, "PRAGMA journal_mode") or "").lower()
+
+
+def _use_delete_journal(connection, filename, cache_kib, reset_wal_pragmas=False):
+    """Switch a connection out of WAL and report whether DELETE is actually in use."""
+    try:
+        # journal_mode persists in the database file, so a previous WAL open must be undone.
+        if _journal_mode(connection) == "wal":
+            connection.execute("PRAGMA journal_mode=DELETE")
+        if reset_wal_pragmas:
+            connection.execute("PRAGMA synchronous=FULL")
+            connection.execute("PRAGMA temp_store=DEFAULT")
+            connection.execute("PRAGMA mmap_size=0")
+        connection.commit()
+        mode = _journal_mode(connection)
+    except Exception as error:
+        logger.warning("Database %s could not leave WAL journal mode (%s)", filename, error)
+        return False
+
+    if mode != "delete":
+        logger.warning("Database %s journal_mode is %s after requesting DELETE", filename, mode or "unknown")
+        return False
+
+    logger.info("Database %s using default journal mode, cache_size=%s KiB", filename, cache_kib)
+    return True
+
+
+def backup_sqlite_database(source_path, destination_path):
+    """Write a self-contained SQLite snapshot, including committed WAL pages."""
+    source_path = os.fspath(source_path)
+    destination_path = os.fspath(destination_path)
+    if not os.path.isfile(source_path):
+        raise FileNotFoundError(source_path)
+
+    destination_dir = os.path.dirname(destination_path)
+    if destination_dir and not os.path.isdir(destination_dir):
+        os.makedirs(destination_dir, exist_ok=True)
+    if os.path.isfile(destination_path):
+        os.remove(destination_path)
+
+    source = sqlite3.connect(source_path, timeout=20)
+    try:
+        destination = sqlite3.connect(destination_path, timeout=20)
+        try:
+            source.backup(destination)
+            destination.commit()
+        finally:
+            destination.close()
+    except Exception:
+        if os.path.isfile(destination_path):
+            os.remove(destination_path)
+        raise
+    finally:
+        source.close()
+
+
+def sqlite_database_version_label(path):
+    """Return major.minor from a SQLite backup, or None when db_version is missing."""
+    connection = sqlite3.connect(os.fspath(path), timeout=20)
+    try:
+        table = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'db_version'").fetchone()
+        if table is None:
+            return None
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(db_version)")}
+        major_row = connection.execute("SELECT db_version FROM db_version").fetchone()
+        major = int(major_row[0]) if major_row and major_row[0] is not None else 0
+        minor = 0
+        if "db_minor_version" in columns:
+            minor_row = connection.execute("SELECT db_minor_version FROM db_version").fetchone()
+            minor = int(minor_row[0] or 0) if minor_row else 0
+        return f"{major}.{minor}"
+    finally:
+        connection.close()
+
+
+def configure_sqlite_connection(connection, full_path, filename):
+    """Apply cache size, and optional WAL, on a fresh SQLite connection.
+
+    WAL sidecar files are created after the first schema read, not by the
+    journal_mode pragma alone. A failed WAL request falls back to DELETE.
+    """
+    cache_kib = db_cache_kib()
+    enable_wal = bool(getattr(settings, "DB_ENABLE_WAL", False)) and os.path.basename(str(filename)) != "failed.db"
+
+    try:
+        connection.execute(f"PRAGMA cache_size=-{cache_kib}")
+    except Exception:
+        if not enable_wal:
+            return
+
+    if not enable_wal:
+        _use_delete_journal(connection, filename, cache_kib)
+        return
+
+    try:
+        mode = str(_pragma_value(connection, "PRAGMA journal_mode=WAL") or "").lower()
+        if mode != "wal":
+            raise RuntimeError(f"journal_mode={mode or 'unknown'}")
+
+        connection.execute("PRAGMA synchronous=NORMAL")
+        connection.execute("PRAGMA temp_store=MEMORY")
+        connection.execute(f"PRAGMA mmap_size={WAL_MMAP_SIZE}")
+        # Materialize -wal/-shm. SQLite does not create them until the database is read.
+        connection.execute("PRAGMA user_version").fetchone()
+        connection.commit()
+
+        wal_path = full_path + "-wal"
+        shm_path = full_path + "-shm"
+        if not (os.path.isfile(wal_path) and os.path.isfile(shm_path)):
+            raise RuntimeError("WAL files not created")
+
+        logger.info("Database %s using journal_mode=WAL, cache_size=%s KiB", filename, cache_kib)
+    except Exception as error:
+        logger.warning(
+            "WAL mode requested but unavailable for %s (%s); falling back to default journal mode",
+            filename,
+            error,
+        )
+        _use_delete_journal(connection, filename, cache_kib, reset_wal_pragmas=True)
+
 
 def _log_sql(query):
     """Drop the source-code indentation around a query for logging; inner indentation is kept."""
@@ -55,6 +199,7 @@ class DBConnection(object):
                 db_locks[self.filename] = threading.Lock()
 
                 self.connection = sqlite3.connect(self.full_path, timeout=20, check_same_thread=False)
+                configure_sqlite_connection(self.connection, self.full_path, self.filename)
                 db_cons[self.filename] = self.connection
             else:
                 self.connection = db_cons[self.filename]
@@ -590,7 +735,11 @@ def upgrade_database(connection, schema):
     :param schema: New schema to upgrade to
     """
     logger.debug("Checking database structure..." + connection.filename)
-    _process_upgrade(connection, schema)
+    if _process_upgrade(connection, schema):
+        try:
+            connection.action("ANALYZE")
+        except Exception as error:
+            logger.debug("ANALYZE skipped for %s: %s", connection.filename, error)
 
 
 def pretty_name(class_name):
@@ -599,6 +748,7 @@ def pretty_name(class_name):
 
 def _process_upgrade(connection, upgrade_class):
     instance = upgrade_class(connection)
+    upgraded = False
     # logger.debug("Checking " + pretty_name(upgrade_class.__name__) + " database upgrade")
     if not instance.test():
         logger.debug("Database upgrade required: " + pretty_name(upgrade_class.__name__))
@@ -609,11 +759,13 @@ def _process_upgrade(connection, upgrade_class):
             raise
 
         logger.debug(f"{upgrade_class.__name__} upgrade completed")
+        upgraded = True
     # else:
     #     logger.debug(f"{upgrade_class.__name__} upgrade not required")
 
     for upgradeSubClass in upgrade_class.__subclasses__():
-        _process_upgrade(connection, upgradeSubClass)
+        upgraded = _process_upgrade(connection, upgradeSubClass) or upgraded
+    return upgraded
 
 
 # Base migration class. All future DB changes should be subclassed from this class

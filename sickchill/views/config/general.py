@@ -108,6 +108,9 @@ class ConfigGeneral(Config):
         settings.NO_RESTART = config.checkbox_to_value(self.get_body_argument("no_restart", default=None))
         settings.DEBUG = config.checkbox_to_value(self.get_body_argument("debug", default=None))
         settings.DBDEBUG = config.checkbox_to_value(self.get_body_argument("dbdebug", default=None))
+        settings.DB_ENABLE_WAL = config.checkbox_to_value(self.get_body_argument("db_enable_wal", default=None))
+        cache_mb = try_int(self.get_body_argument("db_cache_size", default="8"), 8)
+        settings.DB_CACHE_SIZE = abs(cache_mb) if cache_mb else 8
         logger.restart()
 
         settings.NOTIFY_ON_LOGGED_ERROR = config.checkbox_to_value(self.get_body_argument("notify_on_logged_error", default=None))

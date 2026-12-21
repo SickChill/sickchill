@@ -155,9 +155,21 @@ class SickChill:
         restore_dir = os.path.join(settings.DATA_DIR, "restore")
         if os.path.exists(restore_dir):
             self.log(f"Found restore directory {restore_dir}, restoring your backup!")
+            self.stop_database_connections()
             success = self.restore_db(restore_dir, settings.DATA_DIR)
             status = ("FAILED", "SUCCESSFUL")[success]
             self.log(f"Restore: restoring DB and config.ini {status}!", not success)
+            if not success:
+                failed_restore = restore_dir + "-failed-" + sc_now().strftime("%Y%m%d_%H%M%S")
+                try:
+                    shutil.move(restore_dir, failed_restore)
+                    self.log(f"Restore: moved failed restore directory to {failed_restore}", 1)
+                except Exception as error:
+                    self.log(f"Restore: unable to move failed restore directory {restore_dir}: {error}", 1)
+                    sys.stderr.write(f"Restore: unable to move failed restore directory {restore_dir}: {error}\n")
+                self.log("Restore failed. Clear the database if needed, extract the backup ZIP again, and restart.", 1)
+                sys.stderr.write("Restore failed. Clear the database if needed, extract the backup ZIP again, and restart.\n")
+                raise SystemExit("Restore failed")
 
         upgrade_dir = Path(settings.DATA_DIR) / "force-install"
         if upgrade_dir.is_dir():
@@ -275,6 +287,64 @@ class SickChill:
         settings.show_list = sorted(settings.show_list, key=attrgetter("sort_name"))
 
     @staticmethod
+    def stop_database_connections():
+        """Close cached SQLite handles so restore can replace the database files."""
+        for filename, connection in list(db.db_cons.items()):
+            closer = getattr(connection, "close", None)
+            if callable(closer):
+                try:
+                    closer()
+                except Exception:
+                    pass
+            db.db_cons.pop(filename, None)
+            db.db_locks.pop(filename, None)
+
+    @staticmethod
+    def _put_back_retired_files(moved):
+        databases = []
+        sidecars = []
+        for item in moved:
+            if str(item[1]).endswith(("-wal", "-shm")):
+                sidecars.append(item)
+            else:
+                databases.append(item)
+
+        # Restore the database before its WAL/SHM sidecars.
+        first_error = None
+        for retired, original in databases + sidecars:
+            try:
+                # A failed install can leave incomplete bytes at the live path.
+                if os.path.isfile(retired) and os.path.isfile(original):
+                    os.remove(original)
+                if os.path.isfile(retired) and not os.path.isfile(original):
+                    shutil.move(retired, original)
+            except Exception as error:
+                if first_error is None:
+                    first_error = error
+        if first_error is not None:
+            raise first_error
+
+    @staticmethod
+    def _retire_database_file(dst_file, bak_file):
+        """Move a database and its WAL sidecars aside before a restored file is installed."""
+        moved = []
+        try:
+            # Sidecars move first so a failed sidecar retirement leaves the live database in place.
+            for suffix in ("-wal", "-shm"):
+                sidecar = dst_file + suffix
+                if os.path.isfile(sidecar):
+                    retired = bak_file + suffix
+                    shutil.move(sidecar, retired)
+                    moved.append((retired, sidecar))
+            if os.path.isfile(dst_file):
+                shutil.move(dst_file, bak_file)
+                moved.append((bak_file, dst_file))
+        except Exception:
+            SickChill._put_back_retired_files(moved)
+            raise
+        return moved
+
+    @staticmethod
     def restore_db(src_dir, dst_dir):
         """
         Restore the Database from a backup
@@ -284,9 +354,12 @@ class SickChill:
         :return:
         """
         # noinspection PyBroadException
+        installed = []
+        current_file = None
         try:
             files_list = ["sickbeard.db", "sickchill.db", "config.ini", "failed.db", "cache.db"]
             for filename in files_list:
+                current_file = filename
                 src_file = os.path.join(src_dir, filename)
                 dst_file = os.path.join(dst_dir, filename)
                 bak_file = os.path.join(dst_dir, "{}.bak-{}".format(filename, sc_now().strftime("%Y%m%d_%H%M%S")))
@@ -296,17 +369,41 @@ class SickChill:
                     if src_file == sickbeard_db:
                         dst_file = sickchill_db
 
-                    if os.path.isfile(dst_file):
-                        shutil.move(dst_file, bak_file)
+                    moved = SickChill._retire_database_file(dst_file, bak_file)
+                    installed.append((moved, dst_file))
                     shutil.move(src_file, dst_file)
 
+            current_file = "sickbeard.db"
             sickbeard_db = os.path.join(dst_dir, "sickbeard.db")
             sickchill_db = os.path.join(dst_dir, "sickchill.db")
             if os.path.isfile(sickbeard_db) and not os.path.isfile(sickchill_db):
                 shutil.move(sickbeard_db, sickchill_db)
 
             return True
-        except Exception:
+        except Exception as error:
+            restore_message = f"Restore: failed while restoring {current_file or 'backup files'} from {src_dir}: {error}"
+            sys.stderr.write(restore_message + "\n")
+            sys.stderr.write(traceback.format_exc())
+            try:
+                logger.error(restore_message)
+                logger.error(traceback.format_exc())
+            except Exception:
+                pass
+            for moved, dst_file in reversed(installed):
+                try:
+                    if os.path.isfile(dst_file):
+                        os.remove(dst_file)
+                    SickChill._put_back_retired_files(moved)
+                except Exception as rollback_error:
+                    rollback_message = f"Restore: rollback failed for {dst_file}: {rollback_error}"
+                    sys.stderr.write(rollback_message + "\n")
+                    sys.stderr.write(traceback.format_exc())
+                    try:
+                        logger.error(rollback_message)
+                        logger.error(traceback.format_exc())
+                    except Exception:
+                        pass
+            sys.stderr.write("Restore: original files were put back where possible.\n")
             return False
 
     def shutdown(self, event):
