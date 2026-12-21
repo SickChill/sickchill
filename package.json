@@ -23,7 +23,7 @@
     "bootstrap": "^5.3.9",
     "bower": "^1.8.14",
     "css-loader": "^7.1.5",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "grunt": "^1.6.3",
     "grunt-bower-concat": "git+https://github.com/miigotu/grunt-bower-concat.git",
