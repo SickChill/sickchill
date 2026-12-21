@@ -255,6 +255,32 @@ class AudienceMetadataTests(conftest.SickChillTestDBCase):
         self.assertEqual(str(row["certificates"]), "1399")
         self.assertEqual(con.version, (44, 8))
 
+    def test_failed_certificate_read_does_not_advance_version(self):
+        con = db.DBConnection()
+        con.action(
+            "INSERT INTO imdb_info (indexer_id, imdb_id, tmdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [6111, "tt6111", 0, "Unread Show", "1399", "8.0", 2],
+        )
+        con.action("UPDATE db_version SET db_minor_version = 8")
+        real_select = con.select
+
+        def fail_certificate_read(query, args=None):
+            if "NOT GLOB" in str(query):
+                return []
+            return real_select(query, args)
+
+        with (
+            patch("sickchill.databases.main.backup_database"),
+            patch.object(con, "select", side_effect=fail_certificate_read),
+            self.assertRaises(sqlite3.OperationalError),
+        ):
+            db.upgrade_database(con, InitialSchema)
+
+        row = con.select("SELECT tmdb_id, certificates FROM imdb_info WHERE indexer_id = ?", [6111])[0]
+        self.assertEqual(int(row["tmdb_id"] or 0), 0)
+        self.assertEqual(str(row["certificates"]), "1399")
+        self.assertEqual(con.version, (44, 8))
+
     def test_table_row_count_raises_when_select_returns_no_rows(self):
         con = db.DBConnection()
         real_select = con.select

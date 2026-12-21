@@ -426,8 +426,11 @@ def _columns_place_tmdb_id_after_imdb_id(columns) -> bool:
 def _digit_certificates_remain(connection) -> bool:
     if not connection.has_table("imdb_info"):
         return False
-    rows = connection.select(f"SELECT 1 FROM imdb_info WHERE {_DIGIT_CERTIFICATES} LIMIT 1")
-    return bool(rows)
+    # COUNT(*) returns a row on success, including zero. An empty select is a failed read.
+    rows = connection.select(f"SELECT COUNT(*) AS n FROM imdb_info WHERE {_DIGIT_CERTIFICATES}")
+    if not rows:
+        raise sqlite3.OperationalError("Failed to read digit certificates from imdb_info")
+    return int(rows[0]["n"] or 0) > 0
 
 
 def _staged_imdb_info_waiting(connection) -> bool:
