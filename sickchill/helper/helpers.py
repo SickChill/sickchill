@@ -895,7 +895,8 @@ def backupVersionedFile(old_file, version):
         try:
             backup_matches = db.sqlite_database_version_label(new_file) == str(version)
         except Exception:
-            backup_matches = False
+            logger.warning(_("Existing database backup {new_file} could not be verified").format(new_file=new_file))
+            return False
         if not backup_matches:
             os.remove(new_file)
 

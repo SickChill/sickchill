@@ -272,6 +272,71 @@ class DatabaseWalTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(current + "-wal"))
             self.assertTrue(os.path.isfile(restored))
 
+    def test_restore_rolls_back_after_partial_destination_write(self):
+        from SickChill import SickChill
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src_dir = os.path.join(tmp, "restore")
+            dst_dir = os.path.join(tmp, "data")
+            os.mkdir(src_dir)
+            os.mkdir(dst_dir)
+            restored = os.path.join(src_dir, "sickchill.db")
+            current = os.path.join(dst_dir, "sickchill.db")
+            with open(restored, "wb") as handle:
+                handle.write(b"restored")
+            with open(current, "wb") as handle:
+                handle.write(b"current")
+            with open(current + "-wal", "wb") as handle:
+                handle.write(b"wal")
+            with open(current + "-shm", "wb") as handle:
+                handle.write(b"shm")
+
+            real_move = shutil.move
+
+            def partial_install(source, destination):
+                if os.path.normpath(str(source)) == os.path.normpath(restored):
+                    with open(destination, "wb") as handle:
+                        handle.write(b"partial")
+                    raise OSError("install interrupted")
+                return real_move(source, destination)
+
+            with patch("SickChill.shutil.move", side_effect=partial_install):
+                self.assertFalse(SickChill.restore_db(src_dir, dst_dir))
+
+            with open(current, "rb") as handle:
+                self.assertEqual(handle.read(), b"current")
+            with open(current + "-wal", "rb") as handle:
+                self.assertEqual(handle.read(), b"wal")
+            with open(current + "-shm", "rb") as handle:
+                self.assertEqual(handle.read(), b"shm")
+            self.assertTrue(os.path.isfile(restored))
+
+    def test_unreadable_existing_versioned_backup_is_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "sickchill.db")
+            live = self._wal_database_with_uncheckpointed_commit(path)
+            backup_path = path + ".v44.9"
+            try:
+                self.assertTrue(helpers.backupVersionedFile(path, "44.9"))
+                with open(backup_path, "rb") as handle:
+                    original = handle.read()
+
+                real_label = db.sqlite_database_version_label
+
+                def fail_existing(candidate):
+                    if os.path.normpath(os.fspath(candidate)) == os.path.normpath(backup_path):
+                        raise sqlite3.DatabaseError("unreadable")
+                    return real_label(candidate)
+
+                with patch("sickchill.helper.helpers.db.sqlite_database_version_label", side_effect=fail_existing):
+                    self.assertFalse(helpers.backupVersionedFile(path, "44.9"))
+
+                self.assertTrue(os.path.isfile(backup_path))
+                with open(backup_path, "rb") as handle:
+                    self.assertEqual(handle.read(), original)
+            finally:
+                live.close()
+
     def test_versioned_backup_fails_when_snapshot_version_cannot_be_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "sickchill.db")

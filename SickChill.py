@@ -292,7 +292,19 @@ class SickChill:
 
     @staticmethod
     def _put_back_retired_files(moved):
-        for retired, original in reversed(moved):
+        databases = []
+        sidecars = []
+        for item in moved:
+            if str(item[1]).endswith(("-wal", "-shm")):
+                sidecars.append(item)
+            else:
+                databases.append(item)
+
+        # Restore the database before its WAL/SHM sidecars.
+        for retired, original in databases + sidecars:
+            # A failed install can leave incomplete bytes at the live path.
+            if os.path.isfile(retired) and os.path.isfile(original):
+                os.remove(original)
             if os.path.isfile(retired) and not os.path.isfile(original):
                 shutil.move(retired, original)
 
