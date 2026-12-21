@@ -159,6 +159,8 @@ class SickChill:
             success = self.restore_db(restore_dir, settings.DATA_DIR)
             status = ("FAILED", "SUCCESSFUL")[success]
             self.log(f"Restore: restoring DB and config.ini {status}!", not success)
+            if not success:
+                raise SystemExit("Restore failed")
 
         upgrade_dir = Path(settings.DATA_DIR) / "force-install"
         if upgrade_dir.is_dir():
@@ -289,14 +291,30 @@ class SickChill:
             db.db_locks.pop(filename, None)
 
     @staticmethod
+    def _put_back_retired_files(moved):
+        for retired, original in reversed(moved):
+            if os.path.isfile(retired) and not os.path.isfile(original):
+                shutil.move(retired, original)
+
+    @staticmethod
     def _retire_database_file(dst_file, bak_file):
         """Move a database and its WAL sidecars aside before a restored file is installed."""
-        if os.path.isfile(dst_file):
-            shutil.move(dst_file, bak_file)
-        for suffix in ("-wal", "-shm"):
-            sidecar = dst_file + suffix
-            if os.path.isfile(sidecar):
-                shutil.move(sidecar, bak_file + suffix)
+        moved = []
+        try:
+            # Sidecars move first so a failed sidecar retirement leaves the live database in place.
+            for suffix in ("-wal", "-shm"):
+                sidecar = dst_file + suffix
+                if os.path.isfile(sidecar):
+                    retired = bak_file + suffix
+                    shutil.move(sidecar, retired)
+                    moved.append((retired, sidecar))
+            if os.path.isfile(dst_file):
+                shutil.move(dst_file, bak_file)
+                moved.append((bak_file, dst_file))
+        except Exception:
+            SickChill._put_back_retired_files(moved)
+            raise
+        return moved
 
     @staticmethod
     def restore_db(src_dir, dst_dir):
@@ -320,8 +338,12 @@ class SickChill:
                     if src_file == sickbeard_db:
                         dst_file = sickchill_db
 
-                    SickChill._retire_database_file(dst_file, bak_file)
-                    shutil.move(src_file, dst_file)
+                    moved = SickChill._retire_database_file(dst_file, bak_file)
+                    try:
+                        shutil.move(src_file, dst_file)
+                    except Exception:
+                        SickChill._put_back_retired_files(moved)
+                        raise
 
             sickbeard_db = os.path.join(dst_dir, "sickbeard.db")
             sickchill_db = os.path.join(dst_dir, "sickchill.db")

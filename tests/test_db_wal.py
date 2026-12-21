@@ -240,6 +240,52 @@ class DatabaseWalTests(unittest.TestCase):
             self.assertTrue(any(name.endswith("-wal") for name in backups))
             self.assertTrue(any(name.endswith("-shm") for name in backups))
 
+    def test_restore_keeps_live_database_when_sidecar_retirement_fails(self):
+        from SickChill import SickChill
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src_dir = os.path.join(tmp, "restore")
+            dst_dir = os.path.join(tmp, "data")
+            os.mkdir(src_dir)
+            os.mkdir(dst_dir)
+            restored = os.path.join(src_dir, "sickchill.db")
+            current = os.path.join(dst_dir, "sickchill.db")
+            with open(restored, "wb") as handle:
+                handle.write(b"restored")
+            with open(current, "wb") as handle:
+                handle.write(b"current")
+            with open(current + "-wal", "wb") as handle:
+                handle.write(b"wal")
+
+            real_move = shutil.move
+
+            def fail_wal_move(source, destination):
+                if str(source).endswith("-wal"):
+                    raise OSError("sidecar locked")
+                return real_move(source, destination)
+
+            with patch("SickChill.shutil.move", side_effect=fail_wal_move):
+                self.assertFalse(SickChill.restore_db(src_dir, dst_dir))
+
+            with open(current, "rb") as handle:
+                self.assertEqual(handle.read(), b"current")
+            self.assertTrue(os.path.isfile(current + "-wal"))
+            self.assertTrue(os.path.isfile(restored))
+
+    def test_versioned_backup_fails_when_snapshot_version_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "sickchill.db")
+            live = self._wal_database_with_uncheckpointed_commit(path)
+            try:
+                with (
+                    patch("sickchill.helper.helpers.db.sqlite_database_version_label", side_effect=sqlite3.DatabaseError("unreadable")),
+                    patch("sickchill.helper.helpers.time.sleep"),
+                ):
+                    self.assertFalse(helpers.backupVersionedFile(path, "44.9"))
+                self.assertFalse(os.path.isfile(path + ".v44.9"))
+            finally:
+                live.close()
+
     def test_delete_journal_setup_reports_when_wal_cannot_be_cleared(self):
         settings.DB_ENABLE_WAL = False
         connection = self._open()

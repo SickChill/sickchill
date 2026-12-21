@@ -918,6 +918,11 @@ def backupVersionedFile(old_file, version):
             logger.debug(_("Backup done"))
             break
         except Exception as error:
+            if is_sqlite and os.path.isfile(new_file):
+                try:
+                    os.remove(new_file)
+                except OSError:
+                    pass
             logger.warning(
                 _("There was a problem while trying to back up {old_file} to {new_file}. Error: {error}").format(
                     old_file=old_file, new_file=new_file, error=error
@@ -929,6 +934,13 @@ def backupVersionedFile(old_file, version):
 
         if numTries >= 10:
             logger.exception(_("Unable to back up {old_file} to {new_file} please do it manually.").format(old_file=old_file, new_file=new_file))
+            return False
+
+    if is_sqlite and os.path.isfile(new_file):
+        try:
+            if db.sqlite_database_version_label(new_file) != str(version):
+                return False
+        except Exception:
             return False
 
     return True
