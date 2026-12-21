@@ -44,7 +44,7 @@
     "stylelint": "^16.2.1",
     "stylelint-config-idiomatic-order": "^10.0.0",
     "toml": "^5.0.1",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "webpack": "^5.112.1",
     "webpack-cli": "^7.3.3",
     "webpack-dev-server": "^6.2.1",
