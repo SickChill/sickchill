@@ -405,6 +405,24 @@ def _table_row_count(connection, table) -> int:
     return int(rows[0]["n"] or 0)
 
 
+def _inspected_column_names(connection, table) -> list[str]:
+    """Return column names in table order. Raise when schema inspection fails."""
+    columns = connection.table_info(table)
+    if not columns:
+        raise sqlite3.OperationalError(f"Failed to inspect schema of {table}")
+    # has_column() repeats table_info(). A failed repeat must not look like a missing column.
+    if not connection.has_column(table, next(iter(columns))):
+        raise sqlite3.OperationalError(f"Failed to inspect schema of {table}")
+    return list(columns)
+
+
+def _columns_place_tmdb_id_after_imdb_id(columns) -> bool:
+    try:
+        return columns.index("tmdb_id") == columns.index("imdb_id") + 1
+    except ValueError:
+        return False
+
+
 def _digit_certificates_remain(connection) -> bool:
     if not connection.has_table("imdb_info"):
         return False
@@ -419,12 +437,34 @@ def _staged_imdb_info_waiting(connection) -> bool:
     return not connection.has_table("imdb_info") or _table_row_count(connection, "imdb_info") == 0
 
 
+def _restore_missing_staged_imdb_info(connection, staged_columns) -> None:
+    """Copy staged rows whose indexer_id is absent from the active table."""
+    active_columns = _inspected_column_names(connection, "imdb_info")
+    if "tmdb_id" in staged_columns and "tmdb_id" not in active_columns:
+        added = connection.action("ALTER TABLE imdb_info ADD COLUMN tmdb_id INTEGER")
+        if not connection._write_succeeded(added):
+            raise sqlite3.OperationalError("Failed to add tmdb_id before restoring staged imdb_info rows")
+        active_columns = _inspected_column_names(connection, "imdb_info")
+
+    copy_columns = [name for name in staged_columns if name in active_columns]
+    if "indexer_id" not in copy_columns:
+        raise sqlite3.OperationalError("Cannot restore staged imdb_info rows without indexer_id")
+
+    column_sql = ", ".join(f"[{name}]" for name in copy_columns)
+    inserted = connection.action(
+        f"INSERT OR IGNORE INTO imdb_info ({column_sql}) SELECT {column_sql} FROM imdb_info_new WHERE indexer_id NOT IN (SELECT indexer_id FROM imdb_info)"
+    )
+    if not connection._write_succeeded(inserted):
+        raise sqlite3.OperationalError("Failed to restore staged imdb_info rows")
+
+
 def _recover_interrupted_imdb_info(connection) -> None:
     """Adopt imdb_info_new left by an interrupted 44.9 replacement."""
     if not connection.has_table("imdb_info_new"):
         return
 
-    staged_ready = _tmdb_id_follows_imdb_id_in(connection, "imdb_info_new")
+    staged_columns = _inspected_column_names(connection, "imdb_info_new")
+    staged_ready = _columns_place_tmdb_id_after_imdb_id(staged_columns)
     staged_rows = _table_row_count(connection, "imdb_info_new")
     if not staged_ready or staged_rows <= 0:
         connection.action("DROP TABLE IF EXISTS imdb_info_new")
@@ -446,6 +486,7 @@ def _recover_interrupted_imdb_info(connection) -> None:
         )
         return
 
+    _restore_missing_staged_imdb_info(connection, staged_columns)
     connection.action("DROP TABLE IF EXISTS imdb_info_new")
 
 

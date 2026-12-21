@@ -8,7 +8,13 @@ import unittest
 from unittest.mock import patch
 
 from sickchill import db
-from sickchill.databases.main import AddImdbInfoTmdbId, InitialSchema, _table_row_count, _tmdb_id_follows_imdb_id
+from sickchill.databases.main import (
+    AddImdbInfoTmdbId,
+    InitialSchema,
+    _recover_interrupted_imdb_info,
+    _table_row_count,
+    _tmdb_id_follows_imdb_id,
+)
 from sickchill.show.tmdbLists import TMDBListsError, fetch_series_votes
 from sickchill.tv import TVShow
 from tests import conftest
@@ -261,3 +267,83 @@ class AudienceMetadataTests(conftest.SickChillTestDBCase):
         with patch.object(con, "select", side_effect=empty_count), self.assertRaises(sqlite3.OperationalError):
             _table_row_count(con, "imdb_info")
         self.assertGreaterEqual(_table_row_count(con, "imdb_info"), 0)
+
+    def test_recovery_raises_when_staged_schema_inspection_fails(self):
+        con = db.DBConnection()
+        con.action("DROP TABLE imdb_info")
+        con.action(
+            "CREATE TABLE imdb_info_new(indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, tmdb_id INTEGER, title TEXT, year NUMERIC, "
+            "akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, "
+            "rating TEXT, votes INTEGER, last_update NUMERIC)"
+        )
+        con.action(
+            "INSERT INTO imdb_info_new (indexer_id, imdb_id, tmdb_id, title) VALUES (?, ?, ?, ?)",
+            [6107, "tt6107", 1399, "Inspect Show"],
+        )
+        real_select = con.select
+
+        def fail_table_info(query, args=None):
+            if "table_info" in str(query).lower():
+                return []
+            return real_select(query, args)
+
+        with patch.object(con, "select", side_effect=fail_table_info), self.assertRaises(sqlite3.OperationalError):
+            _recover_interrupted_imdb_info(con)
+        self.assertTrue(con.has_table("imdb_info_new"))
+        self.assertEqual(con.select("SELECT title FROM imdb_info_new WHERE indexer_id = ?", [6107])[0]["title"], "Inspect Show")
+
+    def test_recovery_drops_staged_table_when_schema_is_invalid(self):
+        con = db.DBConnection()
+        con.action("DROP TABLE imdb_info")
+        con.action(
+            "CREATE TABLE imdb_info_new(indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, title TEXT, year NUMERIC, "
+            "akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, "
+            "rating TEXT, votes INTEGER, last_update NUMERIC)"
+        )
+        con.action(
+            "INSERT INTO imdb_info_new (indexer_id, imdb_id, title) VALUES (?, ?, ?)",
+            [6108, "tt6108", "Invalid Stage"],
+        )
+
+        _recover_interrupted_imdb_info(con)
+
+        self.assertFalse(con.has_table("imdb_info_new"))
+
+    def test_recovery_restores_staged_rows_missing_from_active_table(self):
+        con = db.DBConnection()
+        con.action("DROP TABLE imdb_info")
+        con.action(
+            "CREATE TABLE imdb_info(indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, title TEXT, year NUMERIC, "
+            "akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, "
+            "rating TEXT, votes INTEGER, last_update NUMERIC)"
+        )
+        con.action(
+            "CREATE TABLE imdb_info_new(indexer_id INTEGER PRIMARY KEY, imdb_id TEXT, tmdb_id INTEGER, title TEXT, year NUMERIC, "
+            "akas TEXT, runtimes NUMERIC, genres TEXT, countries TEXT, country_codes TEXT, certificates TEXT, "
+            "rating TEXT, votes INTEGER, last_update NUMERIC)"
+        )
+        con.action(
+            "INSERT INTO imdb_info_new (indexer_id, imdb_id, tmdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [6109, "tt6109", 1399, "Staged Only", "", "8.4", 10],
+        )
+        con.action(
+            "INSERT INTO imdb_info_new (indexer_id, imdb_id, tmdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [6110, "tt6110", 1400, "Staged Copy", "TV-MA", "7.1", 3],
+        )
+        con.action(
+            "INSERT INTO imdb_info (indexer_id, imdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?)",
+            [6110, "tt6110", "Old App Write", "TV-MA", "7.1", 3],
+        )
+        con.action("UPDATE db_version SET db_minor_version = 8")
+
+        with patch("sickchill.databases.main.backup_database"):
+            AddImdbInfoTmdbId(con).execute()
+
+        restored = con.select("SELECT title, tmdb_id, certificates FROM imdb_info WHERE indexer_id = ?", [6109])[0]
+        rewritten = con.select("SELECT title FROM imdb_info WHERE indexer_id = ?", [6110])[0]
+        self.assertEqual(restored["title"], "Staged Only")
+        self.assertEqual(int(restored["tmdb_id"]), 1399)
+        self.assertEqual(str(restored["certificates"] or ""), "")
+        self.assertEqual(rewritten["title"], "Old App Write")
+        self.assertFalse(con.has_table("imdb_info_new"))
+        self.assertEqual(con.version, (44, 9))
