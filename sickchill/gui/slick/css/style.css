@@ -2701,7 +2701,22 @@ pre {
 /* Logs page: keep the indentation of multi-line entries (SQL, tracebacks), which pre-line
    above would collapse, while still wrapping long lines. */
 #log_data {
+    border: 1px solid #CCCCCC;
+    background-color: #F5F5F5;
+    color: #000000;
+    white-space: normal;
+    overflow: auto;
+    max-height: 75vh;
+    padding: 0.5em;
+    font-family: monospace;
+}
+
+#log_data .log-line {
     white-space: pre-wrap;
+}
+
+#log_data.log-nowrap .log-line {
+    white-space: pre;
 }
 
 .navbar-brand {

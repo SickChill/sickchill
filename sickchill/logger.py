@@ -502,12 +502,43 @@ def expand_soft_lines(text: str) -> str:
     return _SOFT_ESCAPE.sub(lambda m: "\n" if m.group(1) == "n" else "\\", text)
 
 
-def log_data(min_level, log_filter, log_search, max_lines):
+_LOG_TIMESTAMP = re.compile(r"^(?:AA )?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) ")
+
+
+def _entry_timestamp(line: str) -> str | None:
+    match = _LOG_TIMESTAMP.match(line)
+    return match.group(1) if match else None
+
+
+def _entries_at_or_after(lines, since):
+    """Keep newest-first entries whose header timestamp is at or after since."""
+    kept = []
+    entry = []
+
+    def flush():
+        if not entry:
+            return
+        stamp = _entry_timestamp(entry[0])
+        if stamp and stamp >= since:
+            kept.extend(entry)
+
+    for line in lines:
+        if _entry_timestamp(line):
+            flush()
+            entry = [line]
+        else:
+            entry.append(line)
+    flush()
+    return kept
+
+
+def log_data(min_level, log_filter, log_search, max_lines, since=None):
     regex = r"^\d{4}\-\d{2}\-\d{2} \d{2}\:\d{2}:\d{2} ([A-Z]+) \:\: (.+?) \:\: (.*)$"
     if log_filter not in LOG_FILTERS:
         log_filter = "<NONE>"
 
     final_data = []
+    filtering = log_filter != "<NONE>" or bool(log_search)
 
     log_files = []
     if os.path.isfile(Wrapper.instance.log_file):
@@ -528,12 +559,13 @@ def log_data(min_level, log_filter, log_search, max_lines):
 
     data = []
     for _log_file in log_files:
-        if len(data) < max_lines:
-            with open(_log_file) as f:
-                # rstrip, not strip: lines inside an entry keep their indentation for display.
-                data += [line.rstrip() + "\n" for line in reversed(f.readlines()) if line.strip()]
-        else:
+        # Unfiltered views stop after max_lines raw lines. A filter or search keeps
+        # reading older rotated files until the matching-line limit can be filled.
+        if not filtering and len(data) >= max_lines:
             break
+        with open(_log_file) as f:
+            # rstrip, not strip: lines inside an entry keep their indentation for display.
+            data += [line.rstrip() + "\n" for line in reversed(f.readlines()) if line.strip()]
 
     found_lines = 0
     # A line without a timestamp header (traceback, multi-line message) belongs to the entry
@@ -577,6 +609,9 @@ def log_data(min_level, log_filter, log_search, max_lines):
     else:
         # Lines above the first header of the oldest file read have no entry to belong to.
         final_data.extend("AA " + x for x in reversed(continuation))
+
+    if since:
+        final_data = _entries_at_or_after(final_data, since)
 
     return final_data
 

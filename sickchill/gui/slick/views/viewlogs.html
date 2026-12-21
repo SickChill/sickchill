@@ -62,6 +62,33 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
                     value="{{ out("viewlogs.html", "log_search", [], False) }}"
                 >
             </label>
+            <label>
+                <span>{{ out("viewlogs.html", "_('Lines')", [], False) }}:</span>
+                <select
+                    id="max_lines"
+                    class="form-control form-control-inline input-sm"
+                    name="max_lines"
+                    title="{{ out("viewlogs.html", "_('Lines')", [], False) }}"
+                >
+                    <option value="100" {{ out("viewlogs.html", "selected(max_lines == 100)", [], False) }}>100</option>
+                    <option value="250" {{ out("viewlogs.html", "selected(max_lines == 250)", [], False) }}>250</option>
+                    <option value="500" {{ out("viewlogs.html", "selected(max_lines == 500)", [], False) }}>500</option>
+                    <option value="1000" {{ out("viewlogs.html", "selected(max_lines == 1000)", [], False) }}>1000</option>
+                    <option value="2000" {{ out("viewlogs.html", "selected(max_lines == 2000)", [], False) }}>2000</option>
+                </select>
+            </label>
+            <label>
+                <span>{{ out("viewlogs.html", "_('Wrap')", [], False) }}:</span>
+                <select
+                    id="log_wrap"
+                    class="form-control form-control-inline input-sm"
+                    name="log_wrap"
+                    title="{{ out("viewlogs.html", "_('Wrap long lines')", [], False) }}"
+                >
+                    <option selected value="wrap">{{ out("viewlogs.html", "_('Wrap')", [], False) }}</option>
+                    <option value="nowrap">{{ out("viewlogs.html", "_('No wrap')", [], False) }}</option>
+                </select>
+            </label>
         </div>
     </div>
     <div class="col-lg-2 col-md-3 col-sm-12 col-xs-12">
@@ -74,7 +101,11 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 </div>
 <div class="row">
     <div class="col-md-12 align-left">
-            <pre id="log_data">{{ out("viewlogs.html", "log_data", [], False) }}</pre>
+            <div id="log_data">
+                {% for log_line in py("viewlogs.html", "log_lines") %}{{ push_frame() }}{{ loop_bind(loop, log_line=log_line) }}
+                <div class="log-line">{{ out("viewlogs.html", "log_line", [], False) }}</div>
+                {{ pop_frame() }}{% endfor %}
+            </div>
     </div>
 </div>
 {% endblock %}

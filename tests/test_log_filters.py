@@ -184,15 +184,17 @@ class LogCensorTests(unittest.TestCase):
         self.assertNotIn("new-secret-value", formatted)
 
 
-def _log_data(lines, min_level=logger.INFO, log_filter="<NONE>", log_search="", max_lines=50):
+def _log_data(lines, min_level=logger.INFO, log_filter="<NONE>", log_search="", max_lines=50, rotated=None, since=None):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "sickchill.log"
         path.write_text("".join(lines), encoding="utf-8")
+        if rotated:
+            (Path(tmp) / "sickchill.1.log").write_text("".join(rotated), encoding="utf-8")
         previous = logger.Wrapper.instance.log_file
         logger.Wrapper.instance.log_file = str(path)
         try:
             with mock.patch.object(settings, "DEBUG", True), mock.patch.object(settings, "DBDEBUG", True):
-                return logger.log_data(min_level, log_filter, log_search, max_lines)
+                return logger.log_data(min_level, log_filter, log_search, max_lines, since)
         finally:
             logger.Wrapper.instance.log_file = previous
 
@@ -367,3 +369,63 @@ class ViewLogLiveUpdateTests(unittest.TestCase):
             handler.viewlog()
 
         template.assert_called_once()
+        self.assertEqual(template.return_value.render.call_args.kwargs["log_lines"], ["a"])
+        self.assertEqual(template.return_value.render.call_args.kwargs["max_lines"], 500)
+
+
+class FilteredHistoryTests(unittest.TestCase):
+    CURRENT = (
+        "2026-12-19 10:16:01 INFO :: MAIN :: oldest current\n",
+        "2026-12-19 10:16:02 INFO :: MAIN :: middle\n",
+        "2026-12-19 10:16:03 INFO :: MAIN :: newest\n",
+    )
+    ROTATED = (
+        "2026-12-19 10:15:01 INFO :: SEARCHQUEUE :: oldest match\n",
+        "2026-12-19 10:15:02 INFO :: SEARCHQUEUE :: older match\n",
+    )
+
+    def test_filter_fills_from_rotated_logs(self):
+        data = _log_data(self.CURRENT, log_filter="SEARCHQUEUE", max_lines=2, rotated=self.ROTATED)
+
+        self.assertEqual(
+            data,
+            [
+                "2026-12-19 10:15:02 INFO :: SEARCHQUEUE :: older match\n",
+                "2026-12-19 10:15:01 INFO :: SEARCHQUEUE :: oldest match\n",
+            ],
+        )
+
+    def test_since_keeps_a_continuation_line_that_starts_with_aa(self):
+        lines = (
+            "2026-12-19 10:16:00 ERROR :: MAIN :: Failed\n",
+            "AA still part of the error\n",
+            "2026-12-19 10:16:01 INFO :: MAIN :: next\n",
+        )
+        data = _log_data(lines, min_level=logger.ERROR, max_lines=10, since="2026-12-19 10:16:00")
+
+        self.assertEqual(
+            data,
+            [
+                "2026-12-19 10:16:00 ERROR :: MAIN :: Failed\n",
+                "AA still part of the error\n",
+            ],
+        )
+
+    def test_since_returns_only_lines_at_or_after_the_timestamp(self):
+        data = _log_data(self.CURRENT, max_lines=10, since="2026-12-19 10:16:02")
+
+        self.assertEqual(
+            data,
+            [
+                "2026-12-19 10:16:03 INFO :: MAIN :: newest\n",
+                "2026-12-19 10:16:02 INFO :: MAIN :: middle\n",
+            ],
+        )
+
+    def test_viewlog_caps_max_lines_and_passes_since(self):
+        handler = ViewLogLiveUpdateTests._handler(max_lines="9000", since="2026-12-19 10:16:02", log_only="1")
+
+        with mock.patch("sickchill.logger.log_data", return_value=[]) as log_data:
+            handler.viewlog()
+
+        log_data.assert_called_once_with(logger.INFO, "<NONE>", "", 5000, "2026-12-19 10:16:02")
