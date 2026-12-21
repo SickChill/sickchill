@@ -58,6 +58,9 @@ def initialize(console_logging: bool = True, debug: bool = False, dbdebug: bool 
         # debugging
         settings.DEBUG = check_setting_bool(settings.CFG, "General", "debug") or debug
         settings.DBDEBUG = check_setting_bool(settings.CFG, "General", "dbdebug") or dbdebug
+        settings.DB_ENABLE_WAL = check_setting_bool(settings.CFG, "General", "db_enable_wal", False)
+        cache_mb = abs(check_setting_int(settings.CFG, "General", "db_cache_size", 8))
+        settings.DB_CACHE_SIZE = cache_mb or 8
 
         settings.DEFAULT_PAGE = check_setting_str(settings.CFG, "General", "default_page", "home")
         if settings.DEFAULT_PAGE not in ("home", "schedule", "history", "news"):
@@ -1014,6 +1017,8 @@ def save_config():
                 "api_key": settings.API_KEY,
                 "debug": int(settings.DEBUG),
                 "dbdebug": int(settings.DBDEBUG),
+                "db_enable_wal": int(settings.DB_ENABLE_WAL),
+                "db_cache_size": int(settings.DB_CACHE_SIZE),
                 "default_page": settings.DEFAULT_PAGE,
                 "enable_https": int(settings.ENABLE_HTTPS),
                 "notify_on_login": int(settings.NOTIFY_ON_LOGIN),

@@ -1059,6 +1059,20 @@ class TVShow(object):
                         )
                         episode.status = Quality.compositeStatus(new_status, new_quality)
 
+            # Archived means the file was missing. A file found on re-scan restores Downloaded,
+            # including when the same path and size are already stored.
+            if is_media_file(filepath) and episode.status in Quality.ARCHIVED:
+                _, archived_quality = Quality.splitCompositeStatus(episode.status)
+                restored_quality = Quality.nameQuality(filepath, self.is_anime)
+                if restored_quality in (Quality.NONE, Quality.UNKNOWN):
+                    restored_quality = archived_quality
+                with episode.lock:
+                    logger.debug(
+                        f"{self.indexerid}: Found {filepath} for an archived episode, setting the status to "
+                        f"DOWNLOADED/{Quality.qualityStrings[restored_quality]}"
+                    )
+                    episode.status = Quality.compositeStatus(DOWNLOADED, restored_quality)
+
             with episode.lock:
                 sql_l.append(episode.get_sql())
 
