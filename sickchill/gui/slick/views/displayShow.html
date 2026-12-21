@@ -129,11 +129,10 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                             >
                         </div>
                         <div class="pull-left col-lg-8 col-md-8 col-sm-12 col-xs-12">
-                            {% if py("displayShow.html", "'rating' in show.imdb_info and 'votes' in show.imdb_info") %} {{ exec_py("displayShow.html", "rating_tip = str(show.imdb_info['rating']) + \" / 10\" + _('Stars') + \"<br>\" + str(show.imdb_info['votes']) +  _('Votes') ") }}
-                            <span class="imdbstars" data-qtip-content="{{ out("displayShow.html", "rating_tip", [], False) }}">{{ out("displayShow.html", "show.imdb_info['rating']", [], False) }}</span>
+                            {% if py("displayShow.html", "show.imdb_info.get('votes')") %} {{ exec_py("displayShow.html", "rating_pct = int(round(float(show.imdb_info.get('rating') or 0) * 10))\nrating_tip = str(rating_pct) + '%<br>' + str(show.imdb_info.get('votes') or '') + ' ' + _('Votes')") }}
+                            <span class="show-rating" data-qtip-content="{{ out("displayShow.html", "rating_tip", [], False) }}">{{ out("displayShow.html", "rating_pct", [], False) }}%</span>
                             {% endif %}
-                            {% if py("displayShow.html", "not show.imdb_id") %} <span>({{ out("displayShow.html", "show.startyear", [], False) }}) - {{ out("displayShow.html", "show.runtime", [], False) }} {{ out("displayShow.html", "_('minutes')", [], False) }} - </span>
-                            {% else %}{% if py("displayShow.html", "show.imdb_info.get('country_codes')") %}{% for country in py("displayShow.html", "show.imdb_info['country_codes'].split('|')") %}{{ push_frame() }}{{ loop_bind(loop, country=country) }}{% if py("displayShow.html", "country.strip()") %}
+                            {% if py("displayShow.html", "show.imdb_info.get('country_codes')") %}{% for country in py("displayShow.html", "str(show.imdb_info.get('country_codes') or '').split('|')") %}{{ push_frame() }}{{ loop_bind(loop, country=country) }}{% if py("displayShow.html", "country.strip()") %}
                             <img
                                 class="country-flag flag-{{ out("displayShow.html", "country.strip().lower()", [], False) }}"
                                 style="margin-left: 3px; vertical-align:middle;"
@@ -142,16 +141,30 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                                 width="16"
                             >
                             {% endif %}{{ pop_frame() }}{% endfor %}{% endif %} <span>
-                                {% if py("displayShow.html", "show.imdb_info.get('year')") %} ({{ out("displayShow.html", "show.imdb_info['year']", [], False) }})
-                                {% endif %}{% if py("displayShow.html", "show.imdb_info.get('runtimes')") %} {{ out("displayShow.html", "show.imdb_info['runtimes']", [], False) }} {{ out("displayShow.html", "_('minutes')", [], False) }}
+                                {% if py("displayShow.html", "show.startyear") %} ({{ out("displayShow.html", "show.startyear", [], False) }})
+                                {% endif %}{% if py("displayShow.html", "show.runtime") %} {{ out("displayShow.html", "show.runtime", [], False) }} {{ out("displayShow.html", "_('minutes')", [], False) }}
                                 {% endif %} </span>
-                            <a
+                            {% if py("displayShow.html", "show.imdb_id") %} <a
                                 href="{{ out("displayShow.html", "anon_url('http://www.imdb.com/title/', show.imdb_id)", [], False) }}"
                                 rel="noreferrer"
                                 target="_blank"
                                 title="http://www.imdb.com/title/{{ out("displayShow.html", "show.imdb_id", [], False) }}"
                             ><span class="displayshow-icon-imdb"></span></a>
-                            <a
+                            {% endif %}
+                            {% if py("displayShow.html", "show.imdb_info.get('tmdb_id')") %} <a
+                                href="{{ out("displayShow.html", "anon_url('https://www.themoviedb.org/tv/', show.imdb_info.get('tmdb_id'))", [], False) }}"
+                                rel="noreferrer"
+                                target="_blank"
+                                title="https://www.themoviedb.org/tv/{{ out("displayShow.html", "show.imdb_info.get('tmdb_id')", [], False) }}"
+                            ><img
+                                class="displayshow-logo-tmdb"
+                                alt="TMDB"
+                                width="16"
+                                height="16"
+                                src="{{ out("displayShow.html", "static_url('images/tmdb_icon.svg')", [], False) }}"
+                            ></a>
+                            {% endif %}
+                            {% if py("displayShow.html", "show.imdb_id") %} <a
                                 href="{{ out("displayShow.html", "anon_url('https://trakt.tv/shows/', show.imdb_id)", [], False) }}"
                                 rel="noreferrer"
                                 target="_blank"
@@ -183,19 +196,12 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                         </div>
                         <div class="pull-left col-lg-8 col-md-8 col-sm-12 col-xs-12">
                             <ul class="tags">
-                                {% if py("displayShow.html", "show.genre and not show.imdb_info.get('genres')") %}{% for genre in py("displayShow.html", "show.genre") %}{{ push_frame() }}{{ loop_bind(loop, genre=genre) }} <a
+                                {% if py("displayShow.html", "show.genre") %}{% for genre in py("displayShow.html", "show.genre") %}{{ push_frame() }}{{ loop_bind(loop, genre=genre) }} <a
                                     href="{{ out("displayShow.html", "anon_url('http://trakt.tv/shows/popular/?genres=', genre.lower())", [], False) }}"
                                     target="_blank"
                                     title="{{ out("displayShow.html", "_('View other popular {genre} shows on trakt.tv.').format(genre=_(genre))", [], False) }}"
                                 >
                                     <li>{{ out("displayShow.html", "_(genre)", [], False) }}</li>
-                                </a>
-                                {{ pop_frame() }}{% endfor %}{% elif py("displayShow.html", "show.imdb_info.get('genres')") %}{% for imdbgenre in py("displayShow.html", "show.imdb_info['genres'].replace('Sci-Fi','Science-Fiction').split('|')") %}{{ push_frame() }}{{ loop_bind(loop, imdbgenre=imdbgenre) }} <a
-                                    href="{{ out("displayShow.html", "anon_url('http://www.imdb.com/search/title?count=100&title_type=tv_series&genres=', imdbgenre.lower())", [], False) }}"
-                                    target="_blank"
-                                    title="{{ out("displayShow.html", "_('View other popular {imdbgenre} shows on IMDB.').format(imdbgenre=_(imdbgenre))", [], False) }}"
-                                >
-                                    <li>{{ out("displayShow.html", "_(imdbgenre)", [], False) }}</li>
                                 </a>
                                 {{ pop_frame() }}{% endfor %}{% endif %} </ul>
                         </div>

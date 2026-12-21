@@ -92,6 +92,8 @@ const xoConfig = [
         rules: {
             // These match the existing page templates. Changing them would change the text,
             // layout, or control behavior those templates already shipped.
+            '@html-eslint/element-newline': 'off',
+            '@html-eslint/indent': 'off',
             '@html-eslint/no-aria-hidden-on-focusable': 'off',
             '@html-eslint/no-duplicate-attrs': 'off',
             '@html-eslint/no-duplicate-id': 'off',
@@ -109,6 +111,7 @@ const xoConfig = [
             '@html-eslint/require-li-container': 'off',
             '@html-eslint/require-meta-description': 'off',
             '@html-eslint/require-open-graph-protocol': 'off',
+            '@html-eslint/sort-attrs': 'off',
             '@html-eslint/use-baseline': 'off',
         },
         languageOptions: {

@@ -17,6 +17,7 @@ from sickchill import settings
 from sickchill.process import processTV
 from sickchill.process.post_processing_queue import PostProcessorTask, ProcessingQueue
 from tests import conftest
+from tests.link_helpers import directory_link, is_directory_link
 
 CHECK_CLEARS = False
 
@@ -110,10 +111,10 @@ class DeleteFolderSymlinkTests(unittest.TestCase):
         kept = target / "keep.txt"
         kept.write_text("safe")
         link = Path(root) / "@eaDir"
-        link.symlink_to(target, target_is_directory=True)
+        directory_link(link, target)
 
         self.assertFalse(processTV.delete_folder(link, check_empty=False))
-        self.assertTrue(link.is_symlink())
+        self.assertTrue(is_directory_link(link))
         self.assertEqual(kept.read_text(), "safe")
 
     def test_real_directory_is_removed(self):
@@ -195,7 +196,7 @@ class MoveCleanupTests(unittest.TestCase):
         kept = target / "keep.txt"
         kept.write_text("safe")
         link = self.folder / "@eaDir"
-        link.symlink_to(target, target_is_directory=True)
+        directory_link(link, target)
 
         self._run(fail_name="")
 

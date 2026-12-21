@@ -72,7 +72,6 @@ def _tmdb_list_options():
         "popular": _("Popular (TMDB)"),
         "top_rated": _("Top Rated (TMDB)"),
         "on_the_air": _("On The Air (TMDB)"),
-        "premieres": _("Upcoming Premieres (TVMaze)"),
     }
 
 
@@ -429,8 +428,12 @@ class AddShows(Home):
             title = list_options.get(list_key, _("Trakt Lists"))
         else:
             list_key = self._resolve_discovery_list_key(raw)
-            list_options = _tmdb_list_options()
-            title = _("The Lists")
+            if list_key == "premieres":
+                list_options = {"premieres": _("Upcoming Premieres (TVMaze)")}
+                title = _("Upcoming Premieres (TVMaze)")
+            else:
+                list_options = _tmdb_list_options()
+                title = _("The Movie Database (TMDB) Lists")
 
         t = PageTemplate(rh=self, filename="addShows_trendingShows.html")
         return t.render(

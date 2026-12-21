@@ -132,8 +132,9 @@ class KODIMetadata(generic.GenericMetadata):
                 genre_element = ElementTree.SubElement(tvshow_element, "genre")
                 genre_element.text = genre
 
-        if show_obj.imdb_info.get("country_codes"):
-            for country in self._split_info(show_obj.imdb_info["country_codes"]):
+        country_codes = getattr(indexer_show, "countryCode", "") or (show_obj.imdb_info or {}).get("country_codes") or ""
+        if country_codes:
+            for country in self._split_info(country_codes):
                 try:
                     country_name = Country(country.upper()).name.title()
                 except Exception:  # noqa: S112
