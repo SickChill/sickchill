@@ -1,12 +1,18 @@
 """SQLite WAL, cache size, and ANALYZE connection setup."""
 
 import os
+import shutil
+import sqlite3
+import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 import sickchill.db as sickchill_db
 from sickchill import db, settings
 from sickchill.databases import cache
+from sickchill.helper import helpers
+from sickchill.update_manager.runner import UpdateManager
 
 
 class DatabaseWalTests(unittest.TestCase):
@@ -126,6 +132,129 @@ class DatabaseWalTests(unittest.TestCase):
         db.upgrade_database(connection, cache.InitialSchema)
         tables = {row[0] for row in connection.select("SELECT name FROM sqlite_master WHERE type = 'table'")}
         self.assertNotIn("sqlite_stat1", tables)
+
+    def _wal_database_with_uncheckpointed_commit(self, path):
+        connection = sqlite3.connect(path)
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA wal_autocheckpoint=0")
+        connection.execute("CREATE TABLE db_version (db_version INTEGER, db_minor_version INTEGER)")
+        connection.execute("INSERT INTO db_version VALUES (44, 8)")
+        connection.commit()
+        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        connection.execute("UPDATE db_version SET db_minor_version = 9")
+        connection.commit()
+        return connection
+
+    def test_sqlite_backup_includes_uncheckpointed_wal_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "wal-backup.db")
+            live = self._wal_database_with_uncheckpointed_commit(path)
+            try:
+                copied = os.path.join(tmp, "copied.db")
+                snapshot = os.path.join(tmp, "snapshot.db")
+                shutil.copy(path, copied)
+                db.backup_sqlite_database(path, snapshot)
+
+                copied_con = sqlite3.connect(copied)
+                snapshot_con = sqlite3.connect(snapshot)
+                try:
+                    self.assertEqual(copied_con.execute("SELECT db_minor_version FROM db_version").fetchone()[0], 8)
+                    self.assertEqual(snapshot_con.execute("SELECT db_minor_version FROM db_version").fetchone()[0], 9)
+                    self.assertEqual(db.sqlite_database_version_label(snapshot), "44.9")
+                finally:
+                    copied_con.close()
+                    snapshot_con.close()
+            finally:
+                live.close()
+
+    def test_versioned_database_backup_captures_wal_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "sickchill.db")
+            live = self._wal_database_with_uncheckpointed_commit(path)
+            try:
+                self.assertTrue(helpers.backupVersionedFile(path, "44.9"))
+                backup_path = path + ".v44.9"
+                self.assertEqual(db.sqlite_database_version_label(backup_path), "44.9")
+            finally:
+                live.close()
+
+    def test_backup_to_dir_archives_wal_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = os.path.join(tmp, "data")
+            backup_dir = os.path.join(tmp, "backup")
+            cache_dir = os.path.join(data_dir, "cache")
+            os.mkdir(data_dir)
+            os.mkdir(backup_dir)
+            os.mkdir(cache_dir)
+            config_file = os.path.join(data_dir, "config.ini")
+            with open(config_file, "w", encoding="utf-8") as handle:
+                handle.write("[General]\n")
+
+            live_connections = []
+            try:
+                for name in ("sickchill.db", "failed.db", "cache.db"):
+                    live_connections.append(self._wal_database_with_uncheckpointed_commit(os.path.join(data_dir, name)))
+
+                with (
+                    patch.object(settings, "DATA_DIR", data_dir),
+                    patch.object(settings, "CONFIG_FILE", config_file),
+                    patch.object(settings, "CACHE_DIR", cache_dir),
+                ):
+                    archive = UpdateManager.backup_to_dir(backup_dir)
+
+                self.assertTrue(archive)
+                extract_dir = os.path.join(tmp, "extract")
+                os.mkdir(extract_dir)
+                with zipfile.ZipFile(archive) as zipped:
+                    zipped.extract("sickchill.db", extract_dir)
+                self.assertEqual(db.sqlite_database_version_label(os.path.join(extract_dir, "sickchill.db")), "44.9")
+            finally:
+                for connection in live_connections:
+                    connection.close()
+
+    def test_restore_moves_wal_sidecars_with_the_old_database(self):
+        from SickChill import SickChill
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src_dir = os.path.join(tmp, "restore")
+            dst_dir = os.path.join(tmp, "data")
+            os.mkdir(src_dir)
+            os.mkdir(dst_dir)
+            restored = os.path.join(src_dir, "sickchill.db")
+            current = os.path.join(dst_dir, "sickchill.db")
+            with open(restored, "wb") as handle:
+                handle.write(b"restored")
+            with open(current, "wb") as handle:
+                handle.write(b"current")
+            with open(current + "-wal", "wb") as handle:
+                handle.write(b"wal")
+            with open(current + "-shm", "wb") as handle:
+                handle.write(b"shm")
+
+            self.assertTrue(SickChill.restore_db(src_dir, dst_dir))
+            self.assertFalse(os.path.isfile(current + "-wal"))
+            self.assertFalse(os.path.isfile(current + "-shm"))
+            with open(current, "rb") as handle:
+                self.assertEqual(handle.read(), b"restored")
+            backups = [name for name in os.listdir(dst_dir) if name.startswith("sickchill.db.bak-")]
+            self.assertTrue(any(name.endswith("-wal") for name in backups))
+            self.assertTrue(any(name.endswith("-shm") for name in backups))
+
+    def test_delete_journal_setup_reports_when_wal_cannot_be_cleared(self):
+        settings.DB_ENABLE_WAL = False
+        connection = self._open()
+        self._disconnect()
+
+        raw = sqlite3.connect(connection.full_path)
+        try:
+            with (
+                patch("sickchill.db._journal_mode", return_value="wal"),
+                self.assertLogs("sickchill", level="WARNING") as captured,
+            ):
+                db.configure_sqlite_connection(raw, connection.full_path, self.filename)
+            self.assertTrue(any("after requesting DELETE" in message for message in captured.output))
+        finally:
+            raw.close()
 
 
 if __name__ == "__main__":

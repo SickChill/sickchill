@@ -2,6 +2,7 @@ import datetime
 import glob
 import os
 import re
+import tempfile
 import time
 
 from sickchill import db, logger, settings
@@ -96,22 +97,29 @@ class UpdateManager(object):
     def backup_to_dir(backup_dir=None):
         if not backup_dir:
             return False
-        source = [
-            os.path.join(settings.DATA_DIR, "sickchill.db"),
-            settings.CONFIG_FILE,
-            os.path.join(settings.DATA_DIR, "failed.db"),
-            os.path.join(settings.DATA_DIR, "cache.db"),
-        ]
         target = os.path.join(backup_dir, "sickchill-" + time.strftime("%Y%m%d%H%M%S") + ".zip")
-
+        image_files = []
         for path, dirs, files in os.walk(settings.CACHE_DIR):
             for dirname in dirs:
                 if path == settings.CACHE_DIR and dirname not in ["images"]:
                     dirs.remove(dirname)
             for filename in files:
-                source.append(os.path.join(path, filename))
+                image_files.append(os.path.join(path, filename))
 
-        return helpers.backup_config_zip(source, target, settings.DATA_DIR)
+        try:
+            with tempfile.TemporaryDirectory() as snapshot_dir:
+                source = []
+                for name in ("sickchill.db", "failed.db", "cache.db"):
+                    snapshot_path = os.path.join(snapshot_dir, name)
+                    db.backup_sqlite_database(os.path.join(settings.DATA_DIR, name), snapshot_path)
+                    source.append((snapshot_path, name))
+                source.append((settings.CONFIG_FILE, os.path.relpath(settings.CONFIG_FILE, settings.DATA_DIR)))
+                for path in image_files:
+                    source.append((path, os.path.relpath(path, settings.DATA_DIR)))
+                return helpers.backup_config_zip(source, target, settings.DATA_DIR)
+        except Exception as error:
+            logger.warning("Database backup snapshot failed: %s", error)
+            return False
 
     def safe_to_update(self):
         def db_safe():

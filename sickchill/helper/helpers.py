@@ -890,6 +890,15 @@ def backupVersionedFile(old_file, version):
         old_file = Path(old_file)
 
     new_file = old_file.with_suffix(f"{old_file.suffix}.v{version}")
+    is_sqlite = old_file.suffix == ".db"
+    if is_sqlite and os.path.isfile(new_file):
+        try:
+            backup_matches = db.sqlite_database_version_label(new_file) == str(version)
+        except Exception:
+            backup_matches = False
+        if not backup_matches:
+            os.remove(new_file)
+
     while not os.path.isfile(new_file):
         if not os.path.isfile(old_file):
             logger.debug(_("Not creating backup, {old_file} doesn't exist").format(old_file=old_file))
@@ -897,7 +906,15 @@ def backupVersionedFile(old_file, version):
 
         try:
             logger.debug(_("Trying to back up {old_file} to {new_file}").format(old_file=old_file, new_file=new_file))
-            shutil.copy(old_file, new_file)
+            if is_sqlite:
+                db.backup_sqlite_database(old_file, new_file)
+                backup_version = db.sqlite_database_version_label(new_file)
+                if backup_version != str(version):
+                    if os.path.isfile(new_file):
+                        os.remove(new_file)
+                    raise RuntimeError(f"backup version {backup_version} does not match {version}")
+            else:
+                shutil.copy(old_file, new_file)
             logger.debug(_("Backup done"))
             break
         except Exception as error:
@@ -1269,7 +1286,11 @@ def backup_config_zip(fileList, archive, arcname=None):
     try:
         a = zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED)
         for f in fileList:
-            a.write(f, os.path.relpath(f, arcname))
+            if isinstance(f, (tuple, list)):
+                path, name = f
+                a.write(path, name)
+            else:
+                a.write(f, os.path.relpath(f, arcname))
         a.close()
         return archive
     except Exception as error:

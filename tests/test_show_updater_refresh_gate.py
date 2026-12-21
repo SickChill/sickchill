@@ -294,7 +294,7 @@ class RefreshArchivedEpisodeTests(conftest.SickChillTestDBCase):
             show._location = show_dir
             show.save_to_db()
 
-            episode = TVEpisode(show, 1, 1)
+            episode = show.get_episode(1, 1)
             episode.name = "Pilot"
             episode.location = filename
             episode.status = Quality.compositeStatus(ARCHIVED, Quality.FULLHDTV)

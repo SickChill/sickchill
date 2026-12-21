@@ -36,6 +36,82 @@ def _pragma_value(connection, statement):
         return row
 
 
+def _journal_mode(connection):
+    return str(_pragma_value(connection, "PRAGMA journal_mode") or "").lower()
+
+
+def _use_delete_journal(connection, filename, cache_kib, reset_wal_pragmas=False):
+    """Switch a connection out of WAL and report whether DELETE is actually in use."""
+    try:
+        # journal_mode persists in the database file, so a previous WAL open must be undone.
+        if _journal_mode(connection) == "wal":
+            connection.execute("PRAGMA journal_mode=DELETE")
+        if reset_wal_pragmas:
+            connection.execute("PRAGMA synchronous=FULL")
+            connection.execute("PRAGMA temp_store=DEFAULT")
+            connection.execute("PRAGMA mmap_size=0")
+        connection.commit()
+        mode = _journal_mode(connection)
+    except Exception as error:
+        logger.warning("Database %s could not leave WAL journal mode (%s)", filename, error)
+        return False
+
+    if mode != "delete":
+        logger.warning("Database %s journal_mode is %s after requesting DELETE", filename, mode or "unknown")
+        return False
+
+    logger.info("Database %s using default journal mode, cache_size=%s KiB", filename, cache_kib)
+    return True
+
+
+def backup_sqlite_database(source_path, destination_path):
+    """Write a self-contained SQLite snapshot, including committed WAL pages."""
+    source_path = os.fspath(source_path)
+    destination_path = os.fspath(destination_path)
+    if not os.path.isfile(source_path):
+        raise FileNotFoundError(source_path)
+
+    destination_dir = os.path.dirname(destination_path)
+    if destination_dir and not os.path.isdir(destination_dir):
+        os.makedirs(destination_dir, exist_ok=True)
+    if os.path.isfile(destination_path):
+        os.remove(destination_path)
+
+    source = sqlite3.connect(source_path, timeout=20)
+    try:
+        destination = sqlite3.connect(destination_path, timeout=20)
+        try:
+            source.backup(destination)
+            destination.commit()
+        finally:
+            destination.close()
+    except Exception:
+        if os.path.isfile(destination_path):
+            os.remove(destination_path)
+        raise
+    finally:
+        source.close()
+
+
+def sqlite_database_version_label(path):
+    """Return major.minor from a SQLite backup, or None when db_version is missing."""
+    connection = sqlite3.connect(os.fspath(path), timeout=20)
+    try:
+        table = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'db_version'").fetchone()
+        if table is None:
+            return None
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(db_version)")}
+        major_row = connection.execute("SELECT db_version FROM db_version").fetchone()
+        major = int(major_row[0]) if major_row and major_row[0] is not None else 0
+        minor = 0
+        if "db_minor_version" in columns:
+            minor_row = connection.execute("SELECT db_minor_version FROM db_version").fetchone()
+            minor = int(minor_row[0] or 0) if minor_row else 0
+        return f"{major}.{minor}"
+    finally:
+        connection.close()
+
+
 def configure_sqlite_connection(connection, full_path, filename):
     """Apply cache size, and optional WAL, on a fresh SQLite connection.
 
@@ -52,15 +128,7 @@ def configure_sqlite_connection(connection, full_path, filename):
             return
 
     if not enable_wal:
-        try:
-            # journal_mode persists in the database file, so a previous WAL open must be undone.
-            mode = str(_pragma_value(connection, "PRAGMA journal_mode") or "").lower()
-            if mode == "wal":
-                connection.execute("PRAGMA journal_mode=DELETE")
-            connection.commit()
-        except Exception:
-            pass
-        logger.info("Database %s using default journal mode, cache_size=%s KiB", filename, cache_kib)
+        _use_delete_journal(connection, filename, cache_kib)
         return
 
     try:
@@ -83,18 +151,11 @@ def configure_sqlite_connection(connection, full_path, filename):
         logger.info("Database %s using journal_mode=WAL, cache_size=%s KiB", filename, cache_kib)
     except Exception as error:
         logger.warning(
-            "WAL mode requested but unavailable for %s (%s); continuing with default journal mode",
+            "WAL mode requested but unavailable for %s (%s); falling back to default journal mode",
             filename,
             error,
         )
-        try:
-            connection.execute("PRAGMA journal_mode=DELETE")
-            connection.execute("PRAGMA synchronous=FULL")
-            connection.execute("PRAGMA temp_store=DEFAULT")
-            connection.execute("PRAGMA mmap_size=0")
-            connection.commit()
-        except Exception:
-            pass
+        _use_delete_journal(connection, filename, cache_kib, reset_wal_pragmas=True)
 
 
 def _log_sql(query):

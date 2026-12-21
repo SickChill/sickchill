@@ -155,6 +155,7 @@ class SickChill:
         restore_dir = os.path.join(settings.DATA_DIR, "restore")
         if os.path.exists(restore_dir):
             self.log(f"Found restore directory {restore_dir}, restoring your backup!")
+            self.stop_database_connections()
             success = self.restore_db(restore_dir, settings.DATA_DIR)
             status = ("FAILED", "SUCCESSFUL")[success]
             self.log(f"Restore: restoring DB and config.ini {status}!", not success)
@@ -275,6 +276,29 @@ class SickChill:
         settings.show_list = sorted(settings.show_list, key=attrgetter("sort_name"))
 
     @staticmethod
+    def stop_database_connections():
+        """Close cached SQLite handles so restore can replace the database files."""
+        for filename, connection in list(db.db_cons.items()):
+            closer = getattr(connection, "close", None)
+            if callable(closer):
+                try:
+                    closer()
+                except Exception:
+                    pass
+            db.db_cons.pop(filename, None)
+            db.db_locks.pop(filename, None)
+
+    @staticmethod
+    def _retire_database_file(dst_file, bak_file):
+        """Move a database and its WAL sidecars aside before a restored file is installed."""
+        if os.path.isfile(dst_file):
+            shutil.move(dst_file, bak_file)
+        for suffix in ("-wal", "-shm"):
+            sidecar = dst_file + suffix
+            if os.path.isfile(sidecar):
+                shutil.move(sidecar, bak_file + suffix)
+
+    @staticmethod
     def restore_db(src_dir, dst_dir):
         """
         Restore the Database from a backup
@@ -296,8 +320,7 @@ class SickChill:
                     if src_file == sickbeard_db:
                         dst_file = sickchill_db
 
-                    if os.path.isfile(dst_file):
-                        shutil.move(dst_file, bak_file)
+                    SickChill._retire_database_file(dst_file, bak_file)
                     shutil.move(src_file, dst_file)
 
             sickbeard_db = os.path.join(dst_dir, "sickbeard.db")
