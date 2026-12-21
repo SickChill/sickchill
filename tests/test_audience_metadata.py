@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import sqlite3
 import time
 import unittest
 from unittest.mock import patch
 
 from sickchill import db
-from sickchill.databases.main import AddImdbInfoTmdbId, _tmdb_id_follows_imdb_id
+from sickchill.databases.main import AddImdbInfoTmdbId, InitialSchema, _table_row_count, _tmdb_id_follows_imdb_id
 from sickchill.show.tmdbLists import TMDBListsError, fetch_series_votes
 from sickchill.tv import TVShow
 from tests import conftest
@@ -225,3 +226,38 @@ class AudienceMetadataTests(conftest.SickChillTestDBCase):
         self.assertEqual(int(row["tmdb_id"] or 0), 0)
         self.assertEqual(str(row["certificates"]), "1399")
         self.assertEqual(con.version, (44, 8))
+
+    def test_upgrade_database_skipped_certificate_write_does_not_reconcile_version(self):
+        con = db.DBConnection()
+        con.action(
+            "INSERT INTO imdb_info (indexer_id, imdb_id, tmdb_id, title, certificates, rating, votes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [6106, "tt6106", 0, "Reconcile Show", "1399", "8.0", 2],
+        )
+        con.action("UPDATE db_version SET db_minor_version = 8")
+        real_action = con.action
+
+        def skip_certificate_update(query, args=None, fetchall=False, fetchone=False):
+            if str(query).lstrip().upper().startswith("UPDATE IMDB_INFO SET"):
+                return []
+            return real_action(query, args, fetchall=fetchall, fetchone=fetchone)
+
+        with patch("sickchill.databases.main.backup_database"), patch.object(con, "action", side_effect=skip_certificate_update):
+            db.upgrade_database(con, InitialSchema)
+
+        row = con.select("SELECT tmdb_id, certificates FROM imdb_info WHERE indexer_id = ?", [6106])[0]
+        self.assertEqual(int(row["tmdb_id"] or 0), 0)
+        self.assertEqual(str(row["certificates"]), "1399")
+        self.assertEqual(con.version, (44, 8))
+
+    def test_table_row_count_raises_when_select_returns_no_rows(self):
+        con = db.DBConnection()
+        real_select = con.select
+
+        def empty_count(query, args=None):
+            if "COUNT(*)" in str(query):
+                return []
+            return real_select(query, args)
+
+        with patch.object(con, "select", side_effect=empty_count), self.assertRaises(sqlite3.OperationalError):
+            _table_row_count(con, "imdb_info")
+        self.assertGreaterEqual(_table_row_count(con, "imdb_info"), 0)

@@ -1,4 +1,5 @@
 import datetime
+import sqlite3
 from pathlib import Path
 
 from sickchill import common, db, logger, settings
@@ -166,7 +167,7 @@ class MainSanityCheck(db.DBSanityCheck):
             # If there is no location, use default_status_after rather than unknown
             fixed_status = settings.STATUS_DEFAULT_AFTER
 
-            # if we hqve a location, set it to skipped, so it is not re-downloaded
+            # if we have a location, set it to skipped, so it is not re-downloaded
             existing = cur_ep["location"] and Path(cur_ep["location"]).exists()
             if existing:
                 # Try to figure out the quality from the location
@@ -400,7 +401,7 @@ def _table_row_count(connection, table) -> int:
         return 0
     rows = connection.select(f"SELECT COUNT(*) AS n FROM [{table}]")
     if not rows:
-        return 0
+        raise sqlite3.OperationalError(f"Failed to count rows in {table}")
     return int(rows[0]["n"] or 0)
 
 
@@ -450,7 +451,7 @@ def _recover_interrupted_imdb_info(connection) -> None:
 
 def _full_schema_present(connection) -> bool:
     """True when all columns that define schema 44.9 are present."""
-    return (
+    columns_present = (
         connection.has_table("db_version")
         and connection.has_table("tv_shows")
         and connection.has_table("tv_episodes")
@@ -462,6 +463,7 @@ def _full_schema_present(connection) -> bool:
         and connection.has_column("tv_episodes", "last_update_indexer")
         and _tmdb_id_follows_imdb_id(connection)
     )
+    return columns_present and not _digit_certificates_remain(connection)
 
 
 class AddImdbInfoTmdbId(AddShowSize):
