@@ -457,6 +457,12 @@ pre {
      color: #FFFFFF;
  }
 
+#log_data {
+     border-color: #111111;
+     background-color: #3D3D3D;
+     color: #FFFFFF;
+ }
+
 /* navbar styling */
 .navbar-default {
     border-color: #3E3F3A;
