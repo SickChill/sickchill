@@ -113,7 +113,6 @@ class DatabaseWalTests(unittest.TestCase):
         settings.DB_CACHE_SIZE = 8
         for name in ("sickchill.db", "movies.db"):
             with self.subTest(name=name):
-                # Ensure a clean connection
                 path = db.db_full_path(name)
                 existing = sickchill_db.db_cons.pop(path, None)
                 if existing is not None:
@@ -128,12 +127,6 @@ class DatabaseWalTests(unittest.TestCase):
                     if cached is not None:
                         cached.close()
                     sickchill_db.db_locks.pop(connection.filename, None)
-                    # Clean up the temporary file created by the test
-                    full = connection.full_path
-                    for suffix in ("", "-wal", "-shm", "-journal"):
-                        candidate = full + suffix
-                        if os.path.isfile(candidate):
-                            os.remove(candidate)
 
     def test_wal_failure_falls_back_to_delete_journal(self):
         settings.DB_ENABLE_WAL = True
