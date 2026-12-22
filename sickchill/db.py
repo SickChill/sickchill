@@ -118,14 +118,20 @@ def configure_sqlite_connection(connection, full_path, filename):
     WAL sidecar files are created after the first schema read, not by the
     journal_mode pragma alone. A failed WAL request falls back to DELETE.
     """
-    cache_kib = db_cache_kib()
-    enable_wal = bool(getattr(settings, "DB_ENABLE_WAL", False)) and os.path.basename(str(filename)) != "failed.db"
+    basename = os.path.basename(str(filename))
+    # Only sickchill.db (and future movie.db) get the user-configured cache.
+    # cache.db / failed.db stay at SQLite’s default.
+    apply_large_cache = basename in ("sickchill.db", "movies.db")
 
-    try:
-        connection.execute(f"PRAGMA cache_size=-{cache_kib}")
-    except Exception:
-        if not enable_wal:
-            return
+    cache_kib = db_cache_kib() if apply_large_cache else None
+    enable_wal = bool(getattr(settings, "DB_ENABLE_WAL", False)) and basename != "failed.db"
+
+    if cache_kib is not None:
+        try:
+            connection.execute(f"PRAGMA cache_size=-{cache_kib}")
+        except Exception:
+            if not enable_wal:
+                return
 
     if not enable_wal:
         _use_delete_journal(connection, filename, cache_kib)
