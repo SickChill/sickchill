@@ -121,7 +121,7 @@ def configure_sqlite_connection(connection, full_path, filename):
     basename = os.path.basename(str(filename))
     # Only sickchill.db (and future movie.db) get the user-configured cache.
     # cache.db / failed.db stay at SQLite’s default.
-    apply_large_cache = basename in ("sickchill.db", "movie.db")
+    apply_large_cache = basename in ("sickchill.db", "movies.db")
 
     cache_kib = db_cache_kib() if apply_large_cache else None
     enable_wal = bool(getattr(settings, "DB_ENABLE_WAL", False)) and basename != "failed.db"
@@ -134,8 +134,7 @@ def configure_sqlite_connection(connection, full_path, filename):
                 return
 
     if not enable_wal:
-        if cache_kib is not None:
-            _use_delete_journal(connection, filename, cache_kib)
+        _use_delete_journal(connection, filename, cache_kib)
         return
 
     try:
