@@ -125,7 +125,7 @@ def configure_sqlite_connection(connection, full_path, filename):
 
     cache_kib = db_cache_kib() if apply_large_cache else None
     enable_wal = bool(getattr(settings, "DB_ENABLE_WAL", False)) and basename != "failed.db"
-    
+
     if cache_kib is not None:
         try:
             connection.execute(f"PRAGMA cache_size=-{cache_kib}")
