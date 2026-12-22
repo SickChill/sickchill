@@ -137,7 +137,7 @@ def configure_sqlite_connection(connection, full_path, filename):
         if cache_kib is not None:
             _use_delete_journal(connection, filename, cache_kib)
         return
-    
+
     try:
         mode = str(_pragma_value(connection, "PRAGMA journal_mode=WAL") or "").lower()
         if mode != "wal":
