@@ -51,12 +51,13 @@ class DatabaseWalTests(unittest.TestCase):
     def _open(self):
         return db.DBConnection(self.filename)
 
-    def test_default_connection_keeps_delete_journal_and_sets_cache_size(self):
+def test_default_connection_keeps_delete_journal_and_sets_cache_size(self):
         connection = self._open()
         path = connection.full_path
 
         self.assertEqual(connection.select_one("PRAGMA journal_mode")[0], "delete")
-        self.assertEqual(connection.select_one("PRAGMA cache_size")[0], -8192)
+        # wal-settings.db is not a main database → SQLite default cache
+        self.assertEqual(connection.select_one("PRAGMA cache_size")[0], -2000)
         connection.action("CREATE TABLE IF NOT EXISTS wal_probe (id INTEGER)")
         self.assertFalse(os.path.isfile(path + "-wal"))
         self.assertFalse(os.path.isfile(path + "-shm"))
@@ -68,7 +69,8 @@ class DatabaseWalTests(unittest.TestCase):
         path = connection.full_path
 
         self.assertEqual(connection.select_one("PRAGMA journal_mode")[0], "wal")
-        self.assertEqual(connection.select_one("PRAGMA cache_size")[0], -4096)
+        # wal-settings.db is not a main database → SQLite default cache
+        self.assertEqual(connection.select_one("PRAGMA cache_size")[0], -2000)
         self.assertTrue(os.path.isfile(path + "-wal"))
         self.assertTrue(os.path.isfile(path + "-shm"))
 
@@ -96,7 +98,8 @@ class DatabaseWalTests(unittest.TestCase):
         connection = db.DBConnection("failed.db")
         try:
             self.assertEqual(connection.select_one("PRAGMA journal_mode")[0], "delete")
-            self.assertEqual(connection.select_one("PRAGMA cache_size")[0], -8192)
+            # failed.db is excluded from both WAL and the large cache
+            self.assertEqual(connection.select_one("PRAGMA cache_size")[0], -2000)
             self.assertFalse(os.path.isfile(connection.full_path + "-wal"))
             self.assertFalse(os.path.isfile(connection.full_path + "-shm"))
         finally:
@@ -104,6 +107,33 @@ class DatabaseWalTests(unittest.TestCase):
             if cached is not None:
                 cached.close()
             sickchill_db.db_locks.pop(connection.filename, None)
+
+    def test_main_databases_receive_configured_cache_size(self):
+        """sickchill.db and movies.db receive the user-configured cache; others do not."""
+        settings.DB_CACHE_SIZE = 8
+        for name in ("sickchill.db", "movies.db"):
+            with self.subTest(name=name):
+                # Ensure a clean connection
+                path = db.db_full_path(name)
+                existing = sickchill_db.db_cons.pop(path, None)
+                if existing is not None:
+                    existing.close()
+                sickchill_db.db_locks.pop(path, None)
+
+                connection = db.DBConnection(name)
+                try:
+                    self.assertEqual(connection.select_one("PRAGMA cache_size")[0], -8192)
+                finally:
+                    cached = sickchill_db.db_cons.pop(connection.filename, None)
+                    if cached is not None:
+                        cached.close()
+                    sickchill_db.db_locks.pop(connection.filename, None)
+                    # Clean up the temporary file created by the test
+                    full = connection.full_path
+                    for suffix in ("", "-wal", "-shm", "-journal"):
+                        candidate = full + suffix
+                        if os.path.isfile(candidate):
+                            os.remove(candidate)
 
     def test_wal_failure_falls_back_to_delete_journal(self):
         settings.DB_ENABLE_WAL = True
