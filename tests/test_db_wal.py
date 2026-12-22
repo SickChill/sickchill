@@ -51,7 +51,7 @@ class DatabaseWalTests(unittest.TestCase):
     def _open(self):
         return db.DBConnection(self.filename)
 
-def test_default_connection_keeps_delete_journal_and_sets_cache_size(self):
+    def test_default_connection_keeps_delete_journal_and_sets_cache_size(self):
         connection = self._open()
         path = connection.full_path
 
