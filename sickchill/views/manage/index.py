@@ -6,11 +6,92 @@ import posixpath
 from sickchill import db, logger, settings
 from sickchill.common import SNATCHED, Overview, Quality
 from sickchill.helper import episode_num, try_int, ui
+from sickchill.search.searchBacklog import quality_airdate_allowed
 from sickchill.show import subtitles as subtitle_module
 from sickchill.show.Show import Show
 from sickchill.views.common import PageTemplate
 from sickchill.views.home import Home, WebRoot
 from sickchill.views.routes import Route
+
+
+def show_qual_snatched(show):
+    """Preferred qualities for a show, used to decide whether snatched rows belong on the overview."""
+    return Quality.splitQuality(show.quality)[1]
+
+
+def collect_backlog_overview(shows, connection, backlog_missing_only=False):
+    """Collect wanted and quality-backlog episodes for the overview, including paused shows.
+
+    Header totals count unpaused shows only. The page toggles decide whether quality
+    rows and paused shows are visible.
+    """
+    show_counts = {}
+    show_categories = {}
+    show_sql_results = {}
+
+    for current_show in shows:
+        episode_counts = {
+            Overview.SKIPPED: 0,
+            Overview.WANTED: 0,
+            Overview.QUAL: 0,
+            Overview.GOOD: 0,
+            Overview.UNAIRED: 0,
+            Overview.SNATCHED: 0,
+            Overview.SNATCHED_PROPER: 0,
+            Overview.SNATCHED_BEST: 0,
+        }
+        episode_categories = {}
+
+        sql_results = connection.select(
+            "SELECT status, season, episode, name, airdate FROM tv_episodes WHERE tv_episodes.season IS NOT NULL "
+            "AND tv_episodes.showid = ? ORDER BY tv_episodes.season DESC, tv_episodes.episode DESC",
+            [current_show.indexerid],
+        )
+
+        for result in sql_results:
+            cur_ep_cat = current_show.get_overview(result["status"], backlog=backlog_missing_only)
+            if cur_ep_cat in (Overview.QUAL, Overview.SNATCHED, Overview.SNATCHED_PROPER, Overview.SNATCHED_BEST) and not quality_airdate_allowed(
+                result["airdate"]
+            ):
+                continue
+            if cur_ep_cat:
+                episode_categories["{ep}".format(ep=episode_num(result["season"], result["episode"]))] = cur_ep_cat
+                episode_counts[cur_ep_cat] += 1
+
+        show_counts[current_show.indexerid] = episode_counts
+        show_categories[current_show.indexerid] = episode_categories
+        show_sql_results[current_show.indexerid] = sql_results
+
+    total_wanted = total_qual = total_qual_snatched = 0
+    backlog_shows = sorted(
+        [
+            show
+            for show in shows
+            if (
+                show_counts[show.indexerid][Overview.QUAL]
+                or show_counts[show.indexerid][Overview.WANTED]
+                or (0, show_counts[show.indexerid][Overview.SNATCHED])[len(show_qual_snatched(show)) > 0]
+            )
+        ],
+        key=lambda show: show.sort_name,
+    )
+    for current_show in backlog_shows:
+        if current_show.paused:
+            continue
+        total_wanted += show_counts[current_show.indexerid][Overview.WANTED]
+        total_qual += show_counts[current_show.indexerid][Overview.QUAL]
+        if show_qual_snatched(current_show):
+            total_qual_snatched += show_counts[current_show.indexerid][Overview.SNATCHED]
+
+    return {
+        "show_counts": show_counts,
+        "show_categories": show_categories,
+        "show_sql_results": show_sql_results,
+        "backlog_shows": backlog_shows,
+        "total_wanted": total_wanted,
+        "total_qual": total_qual,
+        "total_qual_snatched": total_qual_snatched,
+    }
 
 
 def _select_limited(connection, query, limit):
@@ -390,73 +471,16 @@ class Manage(Home, WebRoot):
         """
 
         t = PageTemplate(rh=self, filename="manage_backlogOverview.html")
-
-        show_counts = {}
-        show_categories = {}
-        show_sql_results = {}
-
-        main_db_con = db.DBConnection()
-        for current_show in settings.show_list:
-            episode_counts = {
-                Overview.SKIPPED: 0,
-                Overview.WANTED: 0,
-                Overview.QUAL: 0,
-                Overview.GOOD: 0,
-                Overview.UNAIRED: 0,
-                Overview.SNATCHED: 0,
-                Overview.SNATCHED_PROPER: 0,
-                Overview.SNATCHED_BEST: 0,
-            }
-            episode_categories = {}
-
-            sql_results = main_db_con.select(
-                "SELECT status, season, episode, name, airdate FROM tv_episodes WHERE tv_episodes.season IS NOT NULL "
-                "AND tv_episodes.showid IN (SELECT tv_shows.indexer_id FROM tv_shows WHERE tv_shows.indexer_id = ? "
-                "AND paused = 0) ORDER BY tv_episodes.season DESC, tv_episodes.episode DESC",
-                [current_show.indexerid],
-            )
-
-            for result in sql_results:
-                curEpCat = current_show.get_overview(result["status"], backlog=settings.BACKLOG_MISSING_ONLY)
-                if curEpCat:
-                    episode_categories["{ep}".format(ep=episode_num(result["season"], result["episode"]))] = curEpCat
-                    episode_counts[curEpCat] += 1
-
-            show_counts[current_show.indexerid] = episode_counts
-            show_categories[current_show.indexerid] = episode_categories
-            show_sql_results[current_show.indexerid] = sql_results
-
-        def show_qual_snatched(show):
-            return Quality.splitQuality(show.quality)[1]
-
-        total_wanted = total_qual = total_qual_snatched = 0
-        backlog_shows = sorted(
-            [
-                x
-                for x in settings.show_list
-                if (
-                    show_counts[x.indexerid][Overview.QUAL]
-                    or show_counts[x.indexerid][Overview.WANTED]
-                    or (0, show_counts[x.indexerid][Overview.SNATCHED])[len(show_qual_snatched(x)) > 0]
-                )
-            ],
-            key=lambda x: x.sort_name,
-        )
-        for current_show in backlog_shows:
-            total_wanted += show_counts[current_show.indexerid][Overview.WANTED]
-            total_qual += show_counts[current_show.indexerid][Overview.QUAL]
-            if show_qual_snatched(current_show):
-                total_qual_snatched += show_counts[current_show.indexerid][Overview.SNATCHED]
-
+        overview = collect_backlog_overview(settings.show_list, db.DBConnection(), settings.BACKLOG_MISSING_ONLY)
         return t.render(
-            show_counts=show_counts,
-            show_categories=show_categories,
-            total_qual=total_qual,
+            show_counts=overview["show_counts"],
+            show_categories=overview["show_categories"],
+            total_qual=overview["total_qual"],
             show_qual_snatched=show_qual_snatched,
-            total_wanted=total_wanted,
-            total_qual_snatched=total_qual_snatched,
-            backlog_shows=backlog_shows,
-            show_sql_results=show_sql_results,
+            total_wanted=overview["total_wanted"],
+            total_qual_snatched=overview["total_qual_snatched"],
+            backlog_shows=overview["backlog_shows"],
+            show_sql_results=overview["show_sql_results"],
             controller="manage",
             action="backlogOverview",
             title=_("Backlog Overview"),
