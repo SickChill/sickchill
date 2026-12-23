@@ -4047,3 +4047,33 @@ input.tablesorter-filter.disabled {
     padding: 0 0 0 0;
     margin: 0 0 0 0;
 }
+
+/* =======================================================================
+manage_backlogOverview.html
+========================================================================== */
+
+.backlog-header-controls {
+    margin-top: 18px;
+}
+
+.backlog-toggle {
+    margin-right: 12px;
+    font-weight: normal;
+}
+
+.backlog-show-heading {
+    overflow: hidden;
+}
+
+.backlog-show-paused .backlog-show-heading {
+    background-color: #E6E0D2;
+    border-left: 4px solid #7A6A4F;
+    padding: 4px 8px;
+}
+
+.backlog-paused-label {
+    margin-left: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #7A6A4F;
+}

@@ -866,3 +866,12 @@ new #confirmBox
 .modal-footer button.cancel:hover {
     background-color: #A13331;
 }
+
+.backlog-show-paused .backlog-show-heading {
+    background-color: #3D3A32;
+    border-left-color: #C8B48A;
+}
+
+.backlog-paused-label {
+    color: #C8B48A;
+}

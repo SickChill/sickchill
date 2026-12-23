@@ -689,7 +689,7 @@ class DBConnection(object):
         :param index_name: Index to check
         :return: True if column exists, False if it does not
         """
-        return len(self.select('SELECT 1 FROM sqlite_master WHERE type = "index" AND name = ?', [index_name])) > 0
+        return len(self.select("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?", [index_name])) > 0
 
     def add_column(self, table, column, col_type="NUMERIC", default=0):
         """
