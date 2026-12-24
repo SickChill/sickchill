@@ -566,7 +566,7 @@ class QueueItemAdd(ShowQueueItem):
             self._finish_early()
             return
 
-        self.show.load_imdb_info()
+        self.show.load_tmdb_rating()
 
         try:
             self.show.save_to_db()
@@ -812,7 +812,7 @@ class QueueItemUpdate(ShowQueueItem):
             self.finish()
             return
 
-        self.show.load_imdb_info()
+        self.show.load_tmdb_rating()
 
         # Warm season-order label cache for edit/display (network allowed here)
         try:

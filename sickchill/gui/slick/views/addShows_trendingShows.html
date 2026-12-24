@@ -37,6 +37,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
                 <option selected value="asc">{{ out("addShows_trendingShows.html", "_('Asc')", [], False) }}</option>
                 <option value="desc">{{ out("addShows_trendingShows.html", "_('Desc')", [], False) }}</option>
             </select>
+            {% if py("addShows_trendingShows.html", "not (discovery_source == 'tmdb' and list_key == 'premieres')") %}
             <label for="traktlistselection">
                 <span>{{ out("addShows_trendingShows.html", "_('Select List')", [], False) }}:</span>
             </label>
@@ -49,6 +50,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
                 <option value="{{ out("addShows_trendingShows.html", "option_key", [], False) }}" {{ out("addShows_trendingShows.html", "selected(list_key == option_key)", [], False) }}>{{ out("addShows_trendingShows.html", "option_label", [], False) }}</option>
                 {{ pop_frame() }}{% endfor %}
             </select>
+            {% endif %}
         </div>
     </div>
     <div
@@ -64,8 +66,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbiIsICJkZWZzIjogW119
             class="form-control form-control-inline input-sm"
             title="{{ out("addShows_trendingShows.html", "_('Premiere window')", [], False) }}"
         >
-            <option selected value="14">{{ out("addShows_trendingShows.html", "_('Next 14 days')", [], False) }}</option>
-            <option value="30">{{ out("addShows_trendingShows.html", "_('Next 30 days')", [], False) }}</option>
+            <option selected value="30">{{ out("addShows_trendingShows.html", "_('Next 30 days')", [], False) }}</option>
             <option value="all">{{ out("addShows_trendingShows.html", "_('All')", [], False) }}</option>
         </select>
         <label class="checkbox-inline" style="margin-left: 0.75em;">

@@ -169,6 +169,67 @@ window.SICKCHILL.manage = {
         });
     },
     backlogOverview() {
+        const setBadge = ($badge, count) => {
+            $badge.find('b').text(count);
+            $badge.prop('hidden', count <= 0);
+        };
+
+        const applyBacklogFilters = () => {
+            const showQuality = $('#backlogQuality').prop('checked');
+            const showPaused = $('#backlogPaused').prop('checked');
+            const selectedShow = $('#pickShow').val();
+            let totalWanted = 0;
+            let totalQual = 0;
+            let totalSnatched = 0;
+            const options = [];
+
+            $('.backlog-show').each(function () {
+                const $show = $(this);
+                const paused = $show.attr('data-paused') === '1';
+                const wanted = Number($show.attr('data-wanted')) || 0;
+                const qual = Number($show.attr('data-qual')) || 0;
+                const snatched = Number($show.attr('data-snatched')) || 0;
+                const qualityCount = showQuality ? qual + snatched : 0;
+                const visible = (!paused || showPaused) && (wanted > 0 || qualityCount > 0);
+
+                $show.find('.backlog-quality').toggle(showQuality);
+                $show.find('.backlog-show-qual').prop('hidden', !showQuality || qual <= 0);
+                $show.find('.backlog-show-snatched').prop('hidden', !showQuality || snatched <= 0);
+                $show.prop('hidden', !visible);
+
+                if (!visible) {
+                    return;
+                }
+
+                totalWanted += wanted;
+                if (showQuality) {
+                    totalQual += qual;
+                    totalSnatched += snatched;
+                }
+
+                const name = paused ? $show.attr('data-show-name') + ' ' + _('[paused]') : $show.attr('data-show-name');
+                options.push({id: $show.attr('data-show-id'), name});
+            });
+
+            setBadge($('#backlogTotalWanted'), totalWanted);
+            setBadge($('#backlogTotalQual'), totalQual);
+            setBadge($('#backlogTotalSnatched'), totalSnatched);
+            $('#backlogEmpty').prop('hidden', options.length > 0);
+
+            const $pickShow = $('#pickShow');
+            $pickShow.empty();
+            for (const option of options) {
+                $pickShow.append($('<option>').val(option.id).text(option.name));
+            }
+
+            if (selectedShow && $pickShow.find('option[value="' + selectedShow + '"]').length > 0) {
+                $pickShow.val(selectedShow);
+            }
+        };
+
+        $('#backlogQuality, #backlogPaused').on('change', applyBacklogFilters);
+        applyBacklogFilters();
+
         $('#pickShow').on('change', event => {
             const showid = $(event.currentTarget).val();
             if (showid) {

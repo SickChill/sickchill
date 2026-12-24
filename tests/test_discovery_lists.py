@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from sickchill.helper.list_status import build_list_status
 from sickchill.show import tmdbLists, tvmazePremieres
-from sickchill.views.manage.add_shows import AddShows
+from sickchill.views.manage.add_shows import AddShows, _tmdb_list_options
 
 
 class ListStatusTests(unittest.TestCase):
@@ -134,6 +134,11 @@ class DiscoveryListKeyTests(unittest.TestCase):
         self.assertEqual(AddShows._resolve_discovery_list_key("newshow"), "premieres")
         self.assertEqual(AddShows._resolve_discovery_list_key("traktList-bogus"), "trending")
         self.assertEqual(AddShows._resolve_discovery_list_key("top_rated"), "top_rated")
+
+    def test_tmdb_list_options_exclude_tvmaze_premieres(self):
+        options = _tmdb_list_options()
+        self.assertEqual(list(options), ["trending", "popular", "top_rated", "on_the_air"])
+        self.assertNotIn("premieres", options)
 
     def test_trakt_list_keys(self):
         self.assertEqual(AddShows._resolve_trakt_list_key("anticipated"), "anticipated")

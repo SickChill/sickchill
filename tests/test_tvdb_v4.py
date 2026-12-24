@@ -9,12 +9,14 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from sickchill.show.indexers.tvdb import (
+    _ALPHA3_TO_ALPHA2,
     TVDB,
     _apply_series_translation,
     _episode_dict,
     _SeriesResult,
     _tvdb_language_candidates,
     _UpdatesResult,
+    alpha2_from_tvdb_country,
 )
 from sickchill.show.indexers.tvdb_v4_client import TVDBv4Client, TVDBv4Error, TVDBv4NotModified
 
@@ -73,6 +75,7 @@ class SeriesResultMappingTests(unittest.TestCase):
                 {"sourceName": "zap2it", "id": "EP123"},
             ],
             "contentRatings": [{"name": "TV-MA", "country": "usa"}],
+            "originalCountry": "usa",
             "airsDays": {"sunday": True, "monday": False},
             "airsTime": "21:00",
             "artworks": [{"type": 2, "image": "https://example.com/poster.jpg", "score": 10}],
@@ -91,9 +94,20 @@ class SeriesResultMappingTests(unittest.TestCase):
         self.assertEqual(series.airsDayOfWeek, "Sunday")
         self.assertEqual(series.airsTime, "21:00")
         self.assertEqual(series.genre, ["Drama", "Fantasy"])
+        self.assertEqual(series.originalCountry, "usa")
+        self.assertEqual(series.countryCode, "us")
         self.assertIs(series.info("en"), series)
         # __getitem__ string-key behaviour unchanged
         self.assertEqual(series["seriesName"], "Game of Thrones")
+
+    def test_tvdb_country_codes_become_alpha2(self):
+        self.assertEqual(alpha2_from_tvdb_country("usa"), "us")
+        self.assertEqual(alpha2_from_tvdb_country("GBR"), "gb")
+        self.assertEqual(alpha2_from_tvdb_country("uk"), "gb")
+        self.assertEqual(alpha2_from_tvdb_country("jp"), "jp")
+        self.assertEqual(alpha2_from_tvdb_country(""), "")
+        self.assertEqual(alpha2_from_tvdb_country("not-a-country"), "")
+        self.assertEqual(len(_ALPHA3_TO_ALPHA2), len(set(_ALPHA3_TO_ALPHA2.values())))
 
     def test_language_candidates_include_tvdb_codes(self):
         self.assertIn("eng", _tvdb_language_candidates("en"))

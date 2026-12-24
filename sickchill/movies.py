@@ -4,13 +4,13 @@ import logging
 import threading
 
 import tmdbsimple
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 from tmdbsimple import movies, search
 
 from sickchill import settings
 from sickchill.databases import movie
-from sickchill.db import db_cons, db_full_path, db_locks
+from sickchill.db import configure_sqlite_connection, db_cons, db_full_path, db_locks
 from sickchill.helper.network_timezones import sc_timezone
 
 # TODO: Wire IMDb title lookup through sickchill.show.indexers.imdb_api.
@@ -25,13 +25,17 @@ class MovieList:
         self.full_path = db_full_path(self.filename)
 
         if self.filename not in db_cons or not db_cons[self.filename]:
-            movie.Session.configure(
-                bind=create_engine(
-                    f"sqlite:///{self.full_path}",
-                    connect_args={"check_same_thread": False},
-                    json_serializer=lambda obj: json.dumps(obj, ensure_ascii=False),
-                )
+            engine = create_engine(
+                f"sqlite:///{self.full_path}",
+                connect_args={"check_same_thread": False},
+                json_serializer=lambda obj: json.dumps(obj, ensure_ascii=False),
             )
+
+            @event.listens_for(engine, "connect")
+            def _configure_movie_connection(dbapi_connection, _connection_record):
+                configure_sqlite_connection(dbapi_connection, self.full_path, self.filename)
+
+            movie.Session.configure(bind=engine)
             self.session: Session = movie.Session()
             movie.Base.metadata.create_all(self.session.bind, checkfirst=True)
 

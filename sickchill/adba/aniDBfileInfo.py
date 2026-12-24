@@ -44,7 +44,7 @@ def download_file(url, filename: Path):
     """
     tmp_path = filename.with_suffix(filename.suffix + ".tmp")
     try:
-        r = requests.get(url, stream=True, verify=False, timeout=120)
+        r = requests.get(url, stream=True, verify=True, timeout=120)
         r.raise_for_status()
         with tmp_path.open("wb") as fp:
             for chunk in r.iter_content(chunk_size=1024):

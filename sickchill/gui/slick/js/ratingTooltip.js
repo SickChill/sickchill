@@ -1,5 +1,5 @@
 $(() => {
-    $('.imdbstars').qtip({
+    $('.show-rating').qtip({
         content: {
             text() {
                 // Retrieve content from custom attribute of the $('.selector') elements.

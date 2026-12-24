@@ -1,4 +1,4 @@
-"""Stored tv_shows.show_size: schema 44.8, recalc, refresh, post-process batch."""
+"""Stored tv_shows.show_size: schema 44.9, recalc, refresh, post-process batch."""
 
 from __future__ import annotations
 
@@ -14,19 +14,20 @@ from tests import conftest
 
 
 class TestShowSizeSchema(conftest.SickChillTestDBCase):
-    def test_upgrade_has_show_size_and_version_44_8(self):
+    def test_upgrade_has_show_size_and_version_44_9(self):
         con = db.DBConnection()
         self.assertTrue(con.has_column("tv_shows", "show_size"))
+        self.assertTrue(con.has_column("imdb_info", "tmdb_id"))
         self.assertTrue(_full_schema_present(con))
         self.assertEqual(con.version, (TARGET_DB_MAJOR, TARGET_DB_MINOR))
-        self.assertEqual(con.version, (44, 8))
+        self.assertEqual(con.version, (44, 9))
 
-    def test_reconcile_sets_version_to_44_8_when_full_schema_present(self):
+    def test_reconcile_sets_version_to_44_9_when_full_schema_present(self):
         con = db.DBConnection()
         con.action("UPDATE db_version SET db_minor_version = 4")
         self.assertTrue(_full_schema_present(con))
         ReconcileSchemaVersion(con).execute()
-        self.assertEqual(con.version, (44, 8))
+        self.assertEqual(con.version, (44, 9))
 
     def test_add_show_size_runs_when_column_exists_but_version_is_behind(self):
         con = db.DBConnection()

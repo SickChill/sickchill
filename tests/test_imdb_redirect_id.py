@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import unittest
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from sickchill.helper import helpers
 
@@ -56,30 +55,6 @@ class ResolveImdbTitleIdTests(unittest.TestCase):
         client._get.return_value = None
 
         self.assertEqual(helpers.resolve_imdb_title_id("tt41154853", client=client), "tt41154853")
-
-
-class FetchImdbTitleRedirectTests(unittest.TestCase):
-    @patch("sickchill.tv.ImdbFacade")
-    @patch("sickchill.tv.helpers.resolve_imdb_title_id", return_value="tt38840807")
-    @patch("sickchill.tv.Imdb")
-    def test_fetch_uses_resolved_id(self, imdb_cls, resolve_id, facade_cls):
-        from sickchill.tv import TVShow
-
-        client = MagicMock()
-        imdb_cls.return_value = client
-        title = SimpleNamespace(imdb_id="tt41154853", title="Resolved Show")
-        facade = MagicMock()
-        facade.get_title.return_value = title
-        facade_cls.return_value = facade
-
-        show = object.__new__(TVShow)
-        result = TVShow._fetch_imdb_title(show, "tt41154853")
-
-        resolve_id.assert_called_once_with("tt41154853", client=client)
-        facade_cls.assert_called_once_with(client=client)
-        facade.get_title.assert_called_once_with("tt38840807")
-        self.assertIs(result, title)
-        self.assertEqual(result.imdb_id, "tt38840807")
 
 
 if __name__ == "__main__":
