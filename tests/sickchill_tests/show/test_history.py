@@ -162,15 +162,28 @@ class HistoryRemoveTests(SickChillTestDBCase):
         self._insert(20261207163000, 111111, 1, 2)
 
         with patch.object(History, "trim"):
-            History().remove(
+            removed = History().remove(
                 [
                     {"dates": ["20261207164214"], "show_id": "450094", "season": "1", "episode": "1"},
                     {"dates": ["20261207164151", "20261207164000"], "show_id": "415151", "season": "3", "episode": "6"},
                 ]
             )
 
+        self.assertTrue(removed)
+
         remaining = [(row["date"], row["showid"], row["season"], row["episode"]) for row in self._rows()]
         self.assertEqual(remaining, [(20261207163000, 111111, 1, 2)])
+
+    def test_remove_reports_a_failed_write(self):
+        self._insert(20261207164214, 450094, 1, 1)
+
+        with patch.object(History, "trim"):
+            history = History()
+            with patch.object(history.db, "action", return_value=[]):
+                removed = history.remove([{"dates": ["20261207164214"], "show_id": "450094", "season": "1", "episode": "1"}])
+
+        self.assertFalse(removed)
+        self.assertEqual(len(self._rows()), 1)
 
 
 if __name__ == "__main__":

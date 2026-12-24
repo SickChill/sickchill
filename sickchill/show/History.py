@@ -46,9 +46,9 @@ class History(object, metaclass=Singleton):
             params.extend([*dates, item["show_id"], item["season"], item["episode"]])
 
         if not clauses:
-            return
+            return True
 
-        self.db.action("DELETE FROM history WHERE " + " OR ".join(clauses), params)
+        return self.db._write_succeeded(self.db.action("DELETE FROM history WHERE " + " OR ".join(clauses), params))
 
     def clear(self):
         """

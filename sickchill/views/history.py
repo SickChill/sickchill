@@ -1,5 +1,5 @@
 import sickchill.start
-from sickchill import settings
+from sickchill import logger, settings
 from sickchill.helper import try_int, ui
 from sickchill.show.History import History as HistoryTool
 from sickchill.views.common import PageTemplate
@@ -111,8 +111,16 @@ class History(WebRoot):
     def removeHistory(self):
         log_items = _posted_history_items(self.get_body_arguments)
         if log_items:
-            self.history.remove(log_items)
-            ui.notifications.message(_("Selected history entries removed"))
+            try:
+                removed = self.history.remove(log_items)
+            except Exception as error:
+                logger.error(f"Unable to remove selected history entries: {error}")
+                removed = False
+
+            if removed:
+                ui.notifications.message(_("Selected history entries removed"))
+            else:
+                ui.notifications.error(_("Unable to remove selected history entries"))
 
         return self.redirect("/history/")
 
