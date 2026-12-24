@@ -61,7 +61,6 @@ from sickchill.process import postProcessor
 from sickchill.process.name_parser.parser import InvalidNameException, InvalidShowException, NameParser, name_parser_cache
 from sickchill.show import subtitles
 from sickchill.show.blackandwhitelist import BlackAndWhiteList
-from sickchill.show.indexers.imdb_api import Imdb, ImdbFacade, imdb_country_fields
 from sickchill.show.Show import Show
 
 try:
@@ -77,6 +76,9 @@ except ModuleNotFoundError:
 
 # want_episode(known_status=STATUS_NOT_IN_DB) means the tv_episodes row is absent.
 STATUS_NOT_IN_DB = object()
+# ShowQueue waits on this call during add/update. Bound the wait so a hung TMDB
+# request cannot stall later refreshes, renames, or removals.
+_TMDB_RATING_TIMEOUT = 25
 
 
 class DirtySetter(object):
@@ -1057,6 +1059,21 @@ class TVShow(object):
                         )
                         episode.status = Quality.compositeStatus(new_status, new_quality)
 
+            # Archived means the file was missing. A file found on re-scan restores Downloaded,
+            # including when the same path and size are already stored.
+            if is_media_file(filepath) and episode.status in Quality.ARCHIVED:
+                restored_quality = Quality.nameQuality(filepath, self.is_anime)
+                with episode.lock:
+                    if episode.status in Quality.ARCHIVED and is_media_file(filepath):
+                        _, archived_quality = Quality.splitCompositeStatus(episode.status)
+                        if restored_quality in (Quality.NONE, Quality.UNKNOWN):
+                            restored_quality = archived_quality
+                        logger.debug(
+                            f"{self.indexerid}: Found {filepath} for an archived episode, setting the status to "
+                            f"DOWNLOADED/{Quality.qualityStrings[restored_quality]}"
+                        )
+                        episode.status = Quality.compositeStatus(DOWNLOADED, restored_quality)
+
             with episode.lock:
                 sql_l.append(episode.get_sql())
 
@@ -1153,17 +1170,21 @@ class TVShow(object):
             except (KeyError, IndexError, TypeError):
                 self.show_size = 0
 
-        main_db_con = db.DBConnection()
-        sql_results = main_db_con.select("SELECT * FROM imdb_info WHERE indexer_id = ?", [self.indexerid])
+        info_rows = main_db_con.select("SELECT * FROM imdb_info WHERE indexer_id = ?", [self.indexerid])
+        info = dict(info_rows[0]) if info_rows else {}
+        try:
+            tmdb_id = int(info.get("tmdb_id") or 0)
+        except (TypeError, ValueError):
+            tmdb_id = 0
+        # Older rows kept the TMDB id in certificates until the 44.9 upgrade copied it.
+        if not tmdb_id:
+            raw_tmdb_id = str(info.get("certificates") or "").strip()
+            if raw_tmdb_id.isdigit():
+                tmdb_id = int(raw_tmdb_id)
+        if tmdb_id:
+            info["tmdb_id"] = tmdb_id
+        self.imdb_info = info
 
-        if not sql_results:
-            self.load_imdb_info()
-            sql_results = main_db_con.select("SELECT * FROM imdb_info WHERE indexer_id = ?", [self.indexerid])
-            if not sql_results:
-                logger.info(f"{self.indexerid}: Unable to find IMDb show info in the database")
-                return
-
-        self.imdb_info = dict(zip(sql_results[0].keys(), sql_results[0]))
         self.dirty = False
         return True
 
@@ -1183,6 +1204,13 @@ class TVShow(object):
         self.imdb_id = getattr(indexer_show, "imdbId", "")
         if not self.imdb_id:
             self.imdb_id = helpers.imdb_from_tvdbid_on_tvmaze(self.indexerid)
+        self.check_imdb_id()
+
+        country = getattr(indexer_show, "countryCode", "") or ""
+        if country:
+            info = dict(self.imdb_info or {})
+            info["country_codes"] = country
+            self.imdb_info = info
 
         if hasattr(indexer_show, "airsDayOfWeek") and hasattr(indexer_show, "airsTime"):
             if indexer_show.airsTime and indexer_show.airsDayOfWeek:
@@ -1211,114 +1239,54 @@ class TVShow(object):
         else:
             self.imdb_id = ""
 
-    def load_imdb_info(self):
-        """Load / refresh IMDb information for this show"""
-        main_db_con = db.DBConnection()
-        sql_results = main_db_con.select("SELECT * FROM imdb_info WHERE indexer_id = ?", [self.indexerid])
+    def load_tmdb_rating(self):
+        """Refresh the show's audience score from TMDB using the TVDB id.
 
-        if sql_results:
-            self.imdb_info = dict(zip(sql_results[0].keys(), sql_results[0]))
-        else:
-            self.imdb_info = {}
+        Country of origin comes from TheTVDB during ``load_from_indexer``.
+        IMDb title metadata is not collected.
+        """
+        from sickchill.show.tmdbLists import TMDBListsError, TMDBMissingKeyError, fetch_series_votes
 
-        self.check_imdb_id()
-
-        if not self.imdb_id:
-            try:
-                self.imdb_id = helpers.imdb_from_tvdbid_on_tvmaze(self.indexerid)
-            except Exception as error:
-                logger.debug(f"{self.indexerid}: TVmaze IMDb lookup failed: {error}")
-
-        if not self.imdb_id and self.name:
-            logger.debug(f"{self.indexerid}: Searching for IMDb ID")
-            try:
-                client = Imdb()
-                results = client.search_for_title(self.name)
-                for r in results[:10]:
-                    if r.get("type") and any(x in str(r.get("type", "")).lower() for x in ["tv", "series"]):
-                        self.imdb_id = r.get("imdb_id")
-                        break
-            except Exception as e:
-                logger.debug(f"Search failed: {e}")
-
-        self.check_imdb_id()
-
-        if not self.imdb_id:
-            logger.debug(f"{self.indexerid}: No IMDb ID")
-            return
-
-        logger.debug(f"{self.indexerid}: Refreshing IMDb info")
-
+        logger.debug(f"{self.indexerid}: Refreshing TMDB rating")
         executor = ThreadPoolExecutor(max_workers=1)
         future = None
-
         try:
-            future = executor.submit(self._fetch_imdb_title, self.imdb_id)
-            title = future.result(timeout=25)  # raises FuturesTimeoutError on timeout
-
-            if title:
-                new_title = getattr(title, "title", self.name)
-                new_imdb_id = helpers.normalize_imdb_id(getattr(title, "imdb_id", None)) or self.imdb_id
-                if new_imdb_id != self.imdb_id:
-                    logger.info(f"{self.indexerid}: IMDb id {self.imdb_id} redirects to {new_imdb_id}")
-                    self.imdb_id = new_imdb_id
-
-                countries, country_codes = imdb_country_fields(
-                    getattr(title, "countries", None) or self.imdb_info.get("countries"),
-                    getattr(title, "country_codes", None) or self.imdb_info.get("country_codes"),
-                )
-
-                self.imdb_info.update(
-                    {
-                        "indexer_id": self.indexerid,
-                        "imdb_id": new_imdb_id,
-                        "title": new_title,
-                        "year": getattr(title, "year", self.startyear),
-                        "akas": self.imdb_info.get("akas", ""),
-                        "runtimes": getattr(title, "runtime", self.runtime),
-                        "genres": "|".join(getattr(title, "genres", []) or []),
-                        "countries": countries,
-                        "country_codes": country_codes,
-                        "certificates": getattr(title, "certification", "") or "",
-                        "rating": str(getattr(title, "rating", 0.0)),
-                        "votes": str(getattr(title, "rating_count", 0)),
-                        "last_update": sc_today().toordinal(),
-                    }
-                )
-
-                self.dirty = True
-                self.save_to_db()
-
-                logger.debug(f"{self.indexerid}: IMDb info refreshed → {new_title} ({new_imdb_id})")
-            else:
-                logger.warning(f"{self.indexerid}: No live IMDb data for {self.imdb_id}")
-
+            future = executor.submit(fetch_series_votes, self.indexerid)
+            found = future.result(timeout=_TMDB_RATING_TIMEOUT)
         except FuturesTimeoutError:
             if future is not None:
-                future.cancel()  # attempt to cancel
-            logger.info(f"{self.indexerid}: IMDb refresh timed out after 25s (imdb_id={self.imdb_id})")
-        except Exception as e:
-            logger.info(f"{self.indexerid}: IMDb refresh failed: {e}")
+                future.cancel()
+            logger.info(f"{self.indexerid}: TMDB rating timed out after {_TMDB_RATING_TIMEOUT}s")
+            return
+        except TMDBMissingKeyError as error:
+            logger.info(f"{self.indexerid}: TMDB rating skipped: {error}")
+            return
+        except TMDBListsError as error:
+            logger.info(f"{self.indexerid}: TMDB rating failed: {error}")
+            return
+        except Exception as error:
+            logger.info(f"{self.indexerid}: TMDB rating failed: {error}")
+            return
         finally:
-            # Critical: do NOT wait for the (possibly hung) worker
+            # Do not wait for a hung TMDB worker; ShowQueue has to continue.
             executor.shutdown(wait=False, cancel_futures=True)
 
-    def _fetch_imdb_title(self, imdb_id):
-        """Isolated so it can be run in a thread with a timeout.
+        if not found:
+            logger.debug(f"{self.indexerid}: No TMDB votes for this TVDB id")
+            return
 
-        Resolves redirected/legacy IMDb ids before fetching title details.
-        """
-        client = Imdb()
-        resolved_id = helpers.resolve_imdb_title_id(imdb_id, client=client) or imdb_id
-        facade = ImdbFacade(client=client)
-        title = facade.get_title(resolved_id)
-        # Ensure callers persist the canonical id even if facade omits it.
-        if title is not None and resolved_id and getattr(title, "imdb_id", None) != resolved_id:
-            try:
-                title.imdb_id = resolved_id
-            except Exception:
-                pass
-        return title
+        rating, votes, tmdb_id = found
+        info = dict(self.imdb_info or {})
+        info["rating"] = f"{rating:.1f}"
+        info["votes"] = int(votes)
+        if tmdb_id:
+            info["tmdb_id"] = int(tmdb_id)
+        self.imdb_info = info
+        logger.debug(f"{self.indexerid}: TMDB rating {info['rating']} from {info['votes']} votes")
+
+    def load_imdb_info(self):
+        """Compatibility wrapper. Show metadata no longer comes from IMDb."""
+        self.load_tmdb_rating()
 
     def next_episode(self):
         """Return ordinal airdate of the next UNAIRED/WANTED episode (cached).
@@ -1606,29 +1574,37 @@ class TVShow(object):
         main_db_con = db.DBConnection()
         main_db_con.upsert("tv_shows", new_value_dict, control_value_dict)
 
-        # Save IMDb info to database
-        if self.imdb_id and self.imdb_info:
-            countries, country_codes = imdb_country_fields(self.imdb_info.get("countries"), self.imdb_info.get("country_codes"))
-            self.imdb_info["countries"] = countries
-            self.imdb_info["country_codes"] = country_codes
-            imdb_data = {
-                "imdb_id": self.imdb_id or "",
-                "title": self.imdb_info.get("title") or self.name or "",
-                "year": self.imdb_info.get("year") or self.startyear or 0,
+        if self.imdb_info:
+            genres = "|".join(self.genre) if isinstance(self.genre, list) else (self.genre or "")
+            if not genres:
+                genres = self.imdb_info.get("genres") or ""
+            try:
+                votes = int(self.imdb_info.get("votes") or 0)
+            except (TypeError, ValueError):
+                votes = 0
+            try:
+                tmdb_id = int(self.imdb_info.get("tmdb_id") or 0)
+            except (TypeError, ValueError):
+                tmdb_id = 0
+            certificates = self.imdb_info.get("certificates") or ""
+            if str(certificates).strip().isdigit():
+                certificates = ""
+            info_values = {
+                "imdb_id": self.imdb_id or self.imdb_info.get("imdb_id") or "",
+                "tmdb_id": tmdb_id,
+                "title": self.name or self.imdb_info.get("title") or "",
+                "year": self.startyear or self.imdb_info.get("year") or 0,
                 "akas": self.imdb_info.get("akas") or "",
-                "runtimes": self.imdb_info.get("runtimes") or self.runtime or "",
-                "genres": self.imdb_info.get("genres") or "",
-                "countries": countries,
-                "country_codes": country_codes,
-                "certificates": self.imdb_info.get("certificates") or self.imdb_info.get("certification") or "",
-                "rating": str(self.imdb_info.get("rating") or 0.0),
-                "votes": str(self.imdb_info.get("votes") or 0),
+                "runtimes": self.runtime or self.imdb_info.get("runtimes") or "",
+                "genres": genres or "",
+                "countries": self.imdb_info.get("countries") or "",
+                "country_codes": self.imdb_info.get("country_codes") or "",
+                "certificates": certificates,
+                "rating": "" if self.imdb_info.get("rating") in (None, "") else str(self.imdb_info.get("rating")),
+                "votes": votes,
                 "last_update": self.imdb_info.get("last_update") or sc_today().toordinal(),
             }
-
-            main_db_con = db.DBConnection()
-            main_db_con.upsert("imdb_info", imdb_data, control_value_dict)
-            logger.debug(f"{self.indexerid}: Saved IMDb info to database")
+            main_db_con.upsert("imdb_info", info_values, control_value_dict)
 
     def __str__(self):
         info_list = [

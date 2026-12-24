@@ -61,17 +61,35 @@ class ErrorLogs(WebRoot):
         log_filter = self.get_body_argument("log_filter", "<NONE>")
         log_search = self.get_body_argument("log_search", "")
         max_lines = try_int(self.get_body_argument("max_lines", str(500)), 500)
-        data = sickchill.logger.log_data(min_level, log_filter, log_search, max_lines)
+        if max_lines < 1:
+            max_lines = 500
+        max_lines = min(max_lines, 5000)
+        since = (self.get_body_argument("since", "") or "").strip() or None
+        data = sickchill.logger.log_data(min_level, log_filter, log_search, max_lines, since)
+
+        if self.get_body_argument("log_only", None):
+            # The page's live update and filter changes only replace the log text. Rendering the
+            # whole page for them (every 500 ms while live) also re-ran every query the layout
+            # makes, such as the footer statistics.
+            # Plain text, not HTML: log lines can hold outside text (release names, titles), and
+            # the page inserts this with .text(), so markup is shown as written, never run.
+            self.set_header("Content-Type", "text/plain; charset=UTF-8")
+            return "".join(data)
+
+        log_lines = []
+        for entry in data:
+            log_lines.extend(entry.rstrip("\n").split("\n"))
 
         t = PageTemplate(rh=self, filename="viewlogs.html")
         return t.render(
             header=_("Log File"),
             title=_("Logs"),
             topmenu="system",
-            log_data="".join(data),
+            log_lines=log_lines,
             min_level=min_level,
             log_filter=log_filter,
             log_search=log_search,
+            max_lines=max_lines,
             controller="errorlogs",
             action="viewlogs",
         )

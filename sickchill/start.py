@@ -58,6 +58,9 @@ def initialize(console_logging: bool = True, debug: bool = False, dbdebug: bool 
         # debugging
         settings.DEBUG = check_setting_bool(settings.CFG, "General", "debug") or debug
         settings.DBDEBUG = check_setting_bool(settings.CFG, "General", "dbdebug") or dbdebug
+        settings.DB_ENABLE_WAL = check_setting_bool(settings.CFG, "General", "db_enable_wal", False)
+        cache_mb = abs(check_setting_int(settings.CFG, "General", "db_cache_size", 8))
+        settings.DB_CACHE_SIZE = cache_mb or 8
 
         settings.DEFAULT_PAGE = check_setting_str(settings.CFG, "General", "default_page", "home")
         if settings.DEFAULT_PAGE not in ("home", "schedule", "history", "news"):
@@ -343,6 +346,7 @@ def initialize(console_logging: bool = True, debug: bool = False, dbdebug: bool 
         settings.SHOWUPDATE_HOUR = check_setting_int(settings.CFG, "General", "showupdate_hour", settings.DEFAULT_SHOWUPDATE_HOUR, min_val=0, max_val=23)
 
         settings.BACKLOG_DAYS = check_setting_int(settings.CFG, "General", "backlog_days", 7)
+        settings.BACKLOG_QUALITY_SEARCH = check_setting_int(settings.CFG, "General", "backlog_quality_search", 1, min_val=0)
 
         settings.NEWS_LAST_READ = check_setting_str(settings.CFG, "General", "news_last_read", "1970-01-01")
         settings.NEWS_LATEST = settings.NEWS_LAST_READ
@@ -580,6 +584,9 @@ def initialize(console_logging: bool = True, debug: bool = False, dbdebug: bool 
         settings.DELETE_FAILED = check_setting_bool(settings.CFG, "FailedDownloads", "delete_failed")
 
         settings.BACKLOG_MISSING_ONLY = check_setting_bool(settings.CFG, "General", "backlog_missing_only")
+        settings.BACKLOG_QUALITY_SEARCH_UNIT = searchBacklog.normalize_quality_backlog_unit(
+            check_setting_str(settings.CFG, "General", "backlog_quality_search_unit", "years")
+        )
 
         settings.IGNORE_WORDS = check_setting_str(settings.CFG, "General", "ignore_words", settings.IGNORE_WORDS)
         settings.TRACKERS_LIST = check_setting_str(settings.CFG, "General", "trackers_list", settings.TRACKERS_LIST)
@@ -1014,6 +1021,8 @@ def save_config():
                 "api_key": settings.API_KEY,
                 "debug": int(settings.DEBUG),
                 "dbdebug": int(settings.DBDEBUG),
+                "db_enable_wal": int(settings.DB_ENABLE_WAL),
+                "db_cache_size": int(settings.DB_CACHE_SIZE),
                 "default_page": settings.DEFAULT_PAGE,
                 "enable_https": int(settings.ENABLE_HTTPS),
                 "notify_on_login": int(settings.NOTIFY_ON_LOGIN),
@@ -1078,6 +1087,8 @@ def save_config():
                 # metadata_* packed strings live under [METADATA]; write_metadata_to_cfg owns them.
                 "backlog_days": int(settings.BACKLOG_DAYS),
                 "backlog_missing_only": int(settings.BACKLOG_MISSING_ONLY),
+                "backlog_quality_search": int(settings.BACKLOG_QUALITY_SEARCH),
+                "backlog_quality_search_unit": settings.BACKLOG_QUALITY_SEARCH_UNIT,
                 "root_dirs": settings.ROOT_DIRS or "",
                 "tv_download_dir": settings.TV_DOWNLOAD_DIR,
                 "keep_processed_dir": int(settings.KEEP_PROCESSED_DIR),

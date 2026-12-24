@@ -305,7 +305,10 @@ class DispatchFormatter(logging.Formatter, object):
 
         WebErrorViewer.add(record)
 
-        return super().format(record)
+        formatted = super().format(record)
+        # Escape the output, not record.msg: every handler (console, then file) formats the
+        # same record, so changing the record would escape the second handler's copy twice.
+        return soft_lines(formatted) if record.levelno == DB else formatted
 
 
 class Logger(object):
@@ -484,8 +487,58 @@ LOG_FILTERS = {
 }
 
 
-def log_data(min_level, log_filter, log_search, max_lines):
-    regex = r"^\d{4}\-\d{2}\-\d{2} \d{2}\:\d{2}:\d{2} ([A-Z]+) \:\: (.+?) \:\: (.*)$"
+# DB entries are written with "soft" line breaks: a newline becomes the two characters "\n"
+# and a backslash becomes "\\". Each query then stays on one line of the log file, so the
+# level and thread filters (and grep) see the whole query, and the log viewer turns the
+# markers back into line breaks for display.
+_SOFT_ESCAPE = re.compile(r"\\(\\|n)")
+
+
+def soft_lines(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("\n", "\\n")
+
+
+def expand_soft_lines(text: str) -> str:
+    return _SOFT_ESCAPE.sub(lambda m: "\n" if m.group(1) == "n" else "\\", text)
+
+
+_LOG_HEADER = re.compile(r"^\d{4}\-\d{2}\-\d{2} \d{2}\:\d{2}:\d{2} ([A-Z]+) \:\: (.+?) \:\: (.*)$")
+_LOG_TIMESTAMP = re.compile(r"^(?:AA )?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) ")
+
+
+def _entry_timestamp(line: str) -> str | None:
+    match = _LOG_TIMESTAMP.match(line)
+    return match.group(1) if match else None
+
+
+def _log_header_match(line: str):
+    candidate = line.removeprefix("AA ")
+    return _LOG_HEADER.match(candidate)
+
+
+def _entries_at_or_after(lines, since):
+    """Keep newest-first entries whose header timestamp is at or after since."""
+    kept = []
+    entry = []
+
+    def flush():
+        if not entry:
+            return
+        stamp = _entry_timestamp(entry[0])
+        if stamp and stamp >= since:
+            kept.extend(entry)
+
+    for line in lines:
+        if _log_header_match(line):
+            flush()
+            entry = [line]
+        else:
+            entry.append(line)
+    flush()
+    return kept
+
+
+def log_data(min_level, log_filter, log_search, max_lines, since=None):
     if log_filter not in LOG_FILTERS:
         log_filter = "<NONE>"
 
@@ -508,21 +561,35 @@ def log_data(min_level, log_filter, log_search, max_lines):
     else:
         return final_data
 
-    data = []
-    for _log_file in log_files:
-        if len(data) < max_lines:
-            with open(_log_file) as f:
-                data += [line.strip() + "\n" for line in reversed(f.readlines()) if line.strip()]
-        else:
-            break
-
     found_lines = 0
-    for x in data:
-        match = re.match(regex, x)
+    # A line without a timestamp header (traceback, multi-line message) belongs to the entry
+    # above it. Lines are newest-first, so those lines arrive before their header: collect them,
+    # then keep or drop the whole entry together and show it in file order.
+    continuation = []
+    stop = False
+    for _log_file in log_files:
+        # Stop opening backups once the matching-line window is full, or once a since
+        # cutoff has already passed the newest remaining entries.
+        if stop or found_lines >= max_lines:
+            break
+        with open(_log_file) as f:
+            # rstrip, not strip: lines inside an entry keep their indentation for display.
+            lines = [line.rstrip() + "\n" for line in reversed(f.readlines()) if line.strip()]
 
-        if match:
+        for x in lines:
+            match = _LOG_HEADER.match(x)
+            if not match:
+                continuation.append(x)
+                continue
+
+            entry = [x, *reversed(continuation)]
+            continuation = []
             level = match.group(1)
             log_name = match.group(2)
+
+            if since and x[:19] < since:
+                stop = True
+                break
 
             if not settings.DEBUG and level == "DEBUG":
                 continue
@@ -530,20 +597,31 @@ def log_data(min_level, log_filter, log_search, max_lines):
             if not settings.DBDEBUG and level == "DB":
                 continue
 
-            if level not in LOGGING_LEVELS:
-                final_data.append("AA " + x)
-                found_lines += 1
-            elif (log_search and log_search.lower() in x.lower()) or (
-                not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter))
-            ):
-                final_data.append(x)
-                found_lines += 1
-        else:
-            final_data.append("AA " + x)
-            found_lines += 1
+            if level == "DB":
+                # Decode before searching, so search sees the same text the page shows.
+                entry[0] = expand_soft_lines(x)
 
-        if found_lines >= max_lines:
-            break
+            if level not in LOGGING_LEVELS:
+                entry[0] = "AA " + x
+            elif not (
+                (log_search and log_search.lower() in "".join(entry).lower())
+                or (not log_search and LOGGING_LEVELS[level] >= int(min_level) and (log_filter == "<NONE>" or log_name.startswith(log_filter)))
+            ):
+                continue
+
+            final_data.extend(entry)
+            found_lines += len(entry)
+
+            if found_lines >= max_lines:
+                stop = True
+                break
+
+    if not stop:
+        # Lines above the first header of the oldest file read have no entry to belong to.
+        final_data.extend("AA " + x for x in reversed(continuation))
+
+    if since:
+        final_data = _entries_at_or_after(final_data, since)
 
     return final_data
 

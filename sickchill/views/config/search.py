@@ -4,6 +4,7 @@ import os
 import sickchill.start
 from sickchill import logger, settings
 from sickchill.helper import config, filters, helpers, try_int, ui
+from sickchill.search.searchBacklog import normalize_quality_backlog_unit
 from sickchill.views.common import PageTemplate
 from sickchill.views.config.index import Config
 from sickchill.views.http import addslash
@@ -79,6 +80,8 @@ class ConfigSearch(Config):
         settings.DELETE_FAILED = config.checkbox_to_value(self.get_body_argument("delete_failed", default=None))
 
         settings.BACKLOG_MISSING_ONLY = config.checkbox_to_value(self.get_body_argument("backlog_missing_only", default=None))
+        settings.BACKLOG_QUALITY_SEARCH = max(0, try_int(self.get_body_argument("backlog_quality_search", default="1")))
+        settings.BACKLOG_QUALITY_SEARCH_UNIT = normalize_quality_backlog_unit(self.get_body_argument("backlog_quality_search_unit", default="years"))
 
         settings.SAB_USERNAME = self.get_body_argument("sab_username", default=None)
         settings.SAB_PASSWORD = filters.unhide(settings.SAB_PASSWORD, self.get_body_argument("sab_password", default=None))

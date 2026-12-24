@@ -389,6 +389,10 @@ inc_bottom.html
     text-align: center;
 }
 
+body[data-controller="errorlogs"][data-action="viewlogs"] .footer {
+    padding-bottom: 2px;
+}
+
 .footerhighlight {
     display: inline;
     color: #111111;
@@ -829,33 +833,33 @@ div.buttontext p {
     background-position: -38px 0;
 }
 
-/* TMDB + TVMaze stacked logos (replaces Trakt sprite on Add Shows hub) */
-.add-list-icon-tmdb-tvmaze {
+/* TMDB and TVMaze logos on the Add Shows hub */
+.add-list-icon-tmdb,
+.add-list-icon-tvmaze {
     position: relative;
     top: 0;
     display: inline-flex;
-    width: 64px;
-    height: 72px;
-    flex-direction: column;
+    width: 56px;
+    height: 32px;
     align-items: center;
     justify-content: center;
     background: none;
     float: left;
-    gap: 4px;
 }
 
-.add-list-icon-tmdb-tvmaze .add-list-logo {
+.add-list-icon-tmdb .add-list-logo,
+.add-list-icon-tvmaze .add-list-logo {
     display: block;
-    width: 56px;
-    height: 32px;
     object-fit: contain;
 }
 
-.add-list-icon-tmdb-tvmaze .add-list-logo-tmdb {
+.add-list-icon-tmdb .add-list-logo-tmdb {
+    width: 56px;
     height: 32px;
 }
 
-.add-list-icon-tmdb-tvmaze .add-list-logo-tvmaze {
+.add-list-icon-tvmaze .add-list-logo-tvmaze {
+    width: 32px;
     height: 32px;
 }
 
@@ -1072,6 +1076,15 @@ h1.title {
 #showinfo {
     position: relative;
     display: inline-block;
+}
+
+span.show-rating {
+    display: inline-block;
+    margin-top: 2px;
+    margin-right: 4px;
+    cursor: help;
+    font-weight: bold;
+    vertical-align: middle;
 }
 
 span.imdbstars {
@@ -1493,7 +1506,17 @@ td.col-search {
 }
 
 .displayshow-icon-tmdb {
-    background-position: -129px 0;
+    width: 16px;
+    background: url("../images/tmdb_icon.svg") no-repeat center;
+    background-size: 16px 16px;
+}
+
+.displayshow-logo-tmdb {
+    width: 16px;
+    height: 16px;
+    object-fit: fill;
+    margin-top: -1px;
+    vertical-align: middle;
 }
 
 .displayshow-icon-anime {
@@ -2677,6 +2700,28 @@ pre {
     background-color: #F5F5F5;
     color: #000000;
     white-space: pre-line;
+}
+
+/* Logs page: keep the indentation of multi-line entries (SQL, tracebacks), which pre-line
+   above would collapse, while still wrapping long lines. */
+#log_data {
+    border: 1px solid #CCCCCC;
+    background-color: #F5F5F5;
+    color: #000000;
+    white-space: normal;
+    overflow: auto;
+    height: calc(100vh - 190px);
+    max-height: calc(100vh - 190px);
+    padding: 0.5em;
+    font-family: monospace;
+}
+
+#log_data .log-line {
+    white-space: pre-wrap;
+}
+
+#log_data.log-nowrap .log-line {
+    white-space: pre;
 }
 
 .navbar-brand {
@@ -4006,4 +4051,34 @@ input.tablesorter-filter.disabled {
 .col-shrink {
     padding: 0 0 0 0;
     margin: 0 0 0 0;
+}
+
+/* =======================================================================
+manage_backlogOverview.html
+========================================================================== */
+
+.backlog-header-controls {
+    margin-top: 18px;
+}
+
+.backlog-toggle {
+    margin-right: 12px;
+    font-weight: normal;
+}
+
+.backlog-show-heading {
+    overflow: hidden;
+}
+
+.backlog-show-paused .backlog-show-heading {
+    background-color: #E6E0D2;
+    border-left: 4px solid #7A6A4F;
+    padding: 4px 8px;
+}
+
+.backlog-paused-label {
+    margin-left: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #7A6A4F;
 }

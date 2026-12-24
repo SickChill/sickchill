@@ -5,7 +5,7 @@ Tests for SickChill show
 import unittest
 
 from .test_coming_episodes import ComingEpisodesTests
-from .test_history import HistoryTests
+from .test_history import HistoryRemoveTests, HistoryTests
 from .test_show import ShowTests
 
 if __name__ == "__main__":
@@ -14,6 +14,7 @@ if __name__ == "__main__":
     TEST_CLASSES = [
         ComingEpisodesTests,
         HistoryTests,
+        HistoryRemoveTests,
         ShowTests,
     ]
 

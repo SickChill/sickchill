@@ -34,17 +34,21 @@ class History(object, metaclass=Singleton):
         Removes the selected history
         :param items: Contains the properties of the log entries to remove
         """
-        query = ""
-
+        clauses = []
         params = []
         for item in items:
-            if query:
-                query += " OR "
+            dates = item.get("dates") or []
+            if not dates:
+                continue
 
-            query += "(date IN (?) AND showid = ? AND season = ? AND episode = ?)"
-            params.extend([",".join(item["dates"]), item["show_id"], item["season"], item["episode"]])
+            placeholders = ",".join("?" for _ in dates)
+            clauses.append(f"(date IN ({placeholders}) AND showid = ? AND season = ? AND episode = ?)")
+            params.extend([*dates, item["show_id"], item["season"], item["episode"]])
 
-        self.db.action("DELETE FROM history WHERE " + query, params)
+        if not clauses:
+            return True
+
+        return self.db._write_succeeded(self.db.action("DELETE FROM history WHERE " + " OR ".join(clauses), params))
 
     def clear(self):
         """

@@ -1,10 +1,46 @@
 import datetime
 import threading
 
+from dateutil.relativedelta import relativedelta
+
 from sickchill import common, db, logger, settings
 from sickchill.helper import scheduler, ui
+from sickchill.helper.common import try_int
 from sickchill.helper.network_timezones import sc_timezone, sc_today
 from sickchill.search import search_queue
+
+BACKLOG_QUALITY_UNITS = ("days", "months", "years")
+
+
+def normalize_quality_backlog_unit(unit):
+    """Return a supported quality-backlog unit, defaulting to days."""
+    unit = str(unit or "days").strip().lower()
+    if unit in BACKLOG_QUALITY_UNITS:
+        return unit
+    return "days"
+
+
+def quality_backlog_cutoff(today=None):
+    """Return the oldest airdate still eligible for quality backlog, or None if unlimited."""
+    amount = try_int(settings.BACKLOG_QUALITY_SEARCH, 0)
+    if amount <= 0:
+        return None
+
+    today = today or sc_today()
+    unit = normalize_quality_backlog_unit(settings.BACKLOG_QUALITY_SEARCH_UNIT)
+    if unit == "months":
+        return today - relativedelta(months=amount)
+    if unit == "years":
+        return today - relativedelta(years=amount)
+    return today - datetime.timedelta(days=amount)
+
+
+def quality_airdate_allowed(airdate, today=None):
+    """Return True when a quality-backlog episode is inside the configured lookback."""
+    cutoff = quality_backlog_cutoff(today=today)
+    if cutoff is None:
+        return True
+    return try_int(airdate, 0) >= cutoff.toordinal()
 
 
 class BacklogSearchScheduler(scheduler.Scheduler):
@@ -119,7 +155,9 @@ class BacklogSearcher(object):
         logger.debug(f"Seeing if we need anything from {show.name}")
 
         con = db.DBConnection()
-        sql_results = con.select("SELECT status, season, episode FROM tv_episodes WHERE airdate > ? AND showid = ?", [fromDate.toordinal(), show.indexerid])
+        sql_results = con.select(
+            "SELECT status, season, episode, airdate FROM tv_episodes WHERE airdate > ? AND showid = ?", [fromDate.toordinal(), show.indexerid]
+        )
 
         # check through the list of statuses to see if we want any
         for sql_result in sql_results:
@@ -132,6 +170,8 @@ class BacklogSearcher(object):
                 continue
 
             if cur_status != common.WANTED:
+                if not quality_airdate_allowed(sql_result["airdate"]):
+                    continue
                 if preferred_qualities:
                     if cur_quality in preferred_qualities:
                         continue

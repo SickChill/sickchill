@@ -6,13 +6,40 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5n
 {% block content %}{{ ensure("manage_backlogOverview.html") }}
 <div class="row">
     <div class="col-lg-8 col-md-7 col-sm-6 col-xs-12 pull-right">
-        <div class="pull-right">
-            {% if py("manage_backlogOverview.html", "total_wanted > 0") %} <span class="listing-key wanted">{{ out("manage_backlogOverview.html", "_('Wanted')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "total_wanted", [], False) }}</b></span>
-            {% endif %}
-            {% if py("manage_backlogOverview.html", "total_qual_snatched > 0") %} <span class="listing-key snatched">{{ out("manage_backlogOverview.html", "_('Snatched (Allowed)')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "total_qual_snatched", [], False) }}</b></span>
-            {% endif %}
-            {% if py("manage_backlogOverview.html", "total_qual > 0") %} <span class="listing-key qual">{{ out("manage_backlogOverview.html", "_('Allowed')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "total_qual", [], False) }}</b></span>
-            {% endif %} </div>
+        <div class="pull-right backlog-header-controls">
+            <label for="backlogQuality" class="backlog-toggle">
+                <input
+                    id="backlogQuality"
+                    type="checkbox"
+                    checked
+                    title="{{ out("manage_backlogOverview.html", "_('Quality')", [], False) }}"
+                >
+                {{ out("manage_backlogOverview.html", "_('Quality')", [], False) }}
+            </label>
+            <label for="backlogPaused" class="backlog-toggle">
+                <input
+                    id="backlogPaused"
+                    type="checkbox"
+                    title="{{ out("manage_backlogOverview.html", "_('Paused')", [], False) }}"
+                >
+                {{ out("manage_backlogOverview.html", "_('Paused')", [], False) }}
+            </label>
+            <span
+                id="backlogTotalWanted"
+                class="listing-key wanted"
+                {% if py("manage_backlogOverview.html", "total_wanted <= 0") %}hidden{% endif %}
+            >{{ out("manage_backlogOverview.html", "_('Wanted')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "total_wanted", [], False) }}</b></span>
+            <span
+                id="backlogTotalSnatched"
+                class="listing-key snatched"
+                {% if py("manage_backlogOverview.html", "total_qual_snatched <= 0") %}hidden{% endif %}
+            >{{ out("manage_backlogOverview.html", "_('Snatched (Allowed)')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "total_qual_snatched", [], False) }}</b></span>
+            <span
+                id="backlogTotalQual"
+                class="listing-key qual"
+                {% if py("manage_backlogOverview.html", "total_qual <= 0") %}hidden{% endif %}
+            >{{ out("manage_backlogOverview.html", "_('Allowed')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "total_qual", [], False) }}</b></span>
+        </div>
     </div>
     <div class="col-lg-4 col-md-5 col-sm-6 col-xs-12">
         {% if py("manage_backlogOverview.html", "not header is UNDEFINED") %}
@@ -26,30 +53,60 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5n
     <div class="col-md-12">
         <label for="pickShow">{{ out("manage_backlogOverview.html", "_('Jump to Show')", [], False) }}:</label>
         <select id="pickShow" class="form-control form-control-inline input-sm">
-            {% for cur_show in py("manage_backlogOverview.html", "backlog_shows") %}{{ push_frame() }}{{ loop_bind(loop, cur_show=cur_show) }}
+            {% for cur_show in py("manage_backlogOverview.html", "backlog_shows") %}{{ push_frame() }}{{ loop_bind(loop, cur_show=cur_show) }}{% if py("manage_backlogOverview.html", "cur_show.paused") %} {{ exec_py("manage_backlogOverview.html", "continue ") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
+            {% endif %}
             <option value="{{ out("manage_backlogOverview.html", "cur_show.indexerid", [], False) }}">{{ out("manage_backlogOverview.html", "cur_show.name", [], False) }}</option>
             {{ pop_frame() }}{% endfor %}
         </select>
     </div>
 </div>
+<div
+    id="backlogEmpty"
+    class="row"
+    {% if py("manage_backlogOverview.html", "total_wanted + total_qual + total_qual_snatched > 0") %}hidden{% endif %}
+>
+    <div class="col-md-12">
+        <p>{{ out("manage_backlogOverview.html", "_('No backlog episodes match the current display.')", [], False) }}</p>
+    </div>
+</div>
 
 {% for cur_show in py("manage_backlogOverview.html", "backlog_shows") %}{{ push_frame() }}{{ loop_bind(loop, cur_show=cur_show) }}{% if py("manage_backlogOverview.html", "not show_qual_snatched(cur_show) and not show_counts[cur_show.indexerid][Overview.WANTED] + show_counts[cur_show.indexerid][Overview.QUAL]") %} {{ exec_py("manage_backlogOverview.html", "continue ") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
 {% endif %}
+<div
+    class="backlog-show{% if py("manage_backlogOverview.html", "cur_show.paused") %} backlog-show-paused{% endif %}"
+    data-show-id="{{ out("manage_backlogOverview.html", "cur_show.indexerid", [], False) }}"
+    data-show-name="{{ out("manage_backlogOverview.html", "cur_show.name", [], False) }}"
+    data-paused="{{ out("manage_backlogOverview.html", "int(bool(cur_show.paused))", [], False) }}"
+    data-wanted="{{ out("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.WANTED]", [], False) }}"
+    data-qual="{{ out("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.QUAL]", [], False) }}"
+    data-snatched="{{ out("manage_backlogOverview.html", "(0, show_counts[cur_show.indexerid][Overview.SNATCHED])[bool(show_qual_snatched(cur_show))]", [], False) }}"
+    {% if py("manage_backlogOverview.html", "cur_show.paused") %}hidden{% endif %}
+>
 <div class="row">
     <div class="col-md-12">
+        <div class="backlog-show-heading">
         <div class="pull-right" style="margin-top: 30px;">
-            {% if py("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.WANTED] > 0") %} <span class="listing-key wanted">{{ out("manage_backlogOverview.html", "_('Wanted')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.WANTED]", [], False) }}</b></span>
-            {% endif %}
-            {% if py("manage_backlogOverview.html", "show_qual_snatched(cur_show) and show_counts[cur_show.indexerid][Overview.SNATCHED] > 0") %} <span class="listing-key snatched">{{ out("manage_backlogOverview.html", "_('Snatched (Allowed)')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.SNATCHED]", [], False) }}</b></span>
-            {% endif %}
-            {% if py("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.QUAL] > 0") %} <span class="listing-key qual">{{ out("manage_backlogOverview.html", "_('Allowed')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.QUAL]", [], False) }}</b></span>
-            {% endif %}
+            <span
+                class="listing-key wanted backlog-show-wanted"
+                {% if py("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.WANTED] <= 0") %}hidden{% endif %}
+            >{{ out("manage_backlogOverview.html", "_('Wanted')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.WANTED]", [], False) }}</b></span>
+            <span
+                class="listing-key snatched backlog-show-snatched"
+                {% if py("manage_backlogOverview.html", "not show_qual_snatched(cur_show) or show_counts[cur_show.indexerid][Overview.SNATCHED] <= 0") %}hidden{% endif %}
+            >{{ out("manage_backlogOverview.html", "_('Snatched (Allowed)')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.SNATCHED]", [], False) }}</b></span>
+            <span
+                class="listing-key qual backlog-show-qual"
+                {% if py("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.QUAL] <= 0") %}hidden{% endif %}
+            >{{ out("manage_backlogOverview.html", "_('Allowed')", [], False) }}: <b>{{ out("manage_backlogOverview.html", "show_counts[cur_show.indexerid][Overview.QUAL]", [], False) }}</b></span>
             <a class="btn btn-inline forceBacklog" href="{{ out("manage_backlogOverview.html", "scRoot", [], False) }}/manage/backlogShow?indexer_id={{ out("manage_backlogOverview.html", "cur_show.indexerid", [], False) }}"><i class="icon-play-circle icon-white"></i> {{ out("manage_backlogOverview.html", "_('Force Backlog')", [], False) }}</a>
         </div>
 
         <h2 style="display: inline-block;">
             <a href="{{ out("manage_backlogOverview.html", "scRoot", [], False) }}/home/displayShow?show={{ out("manage_backlogOverview.html", "cur_show.indexerid", [], False) }}">{{ out("manage_backlogOverview.html", "cur_show.name", [], False) }}</a>
+            {% if py("manage_backlogOverview.html", "cur_show.paused") %} <span class="backlog-paused-label">{{ out("manage_backlogOverview.html", "_('[paused]')", [], False) }}</span>
+            {% endif %}
         </h2>
+        </div>
     </div>
 </div>
 <div class="row">
@@ -70,7 +127,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5n
                 </tr>
 
                 {% for cur_result in py("manage_backlogOverview.html", "show_sql_results[cur_show.indexerid]") %}{{ push_frame() }}{{ loop_bind(loop, cur_result=cur_result) }} {{ exec_py("manage_backlogOverview.html", "\nwhich_str = episode_num(cur_result['season'], cur_result['episode']) or episode_num(cur_result['season'], cur_result['episode'], numbering='absolute')\nif which_str not in show_categories[cur_show.indexerid] or show_categories[cur_show.indexerid][which_str] not in (Overview.QUAL, Overview.WANTED, Overview.SNATCHED):\n    continue\n\nif not show_qual_snatched(cur_show) and show_categories[cur_show.indexerid][which_str] == Overview.SNATCHED:\n    continue\n") }}{% if loop_control() == 'continue' %}{{ pop_frame() }}{% continue %}{% endif %}
-                <tr class="seasonstyle {{ out("manage_backlogOverview.html", "Overview.overviewStrings[show_categories[cur_show.indexerid][which_str]]", [], False) }}">
+                <tr class="seasonstyle {{ out("manage_backlogOverview.html", "Overview.overviewStrings[show_categories[cur_show.indexerid][which_str]]", [], False) }}{% if py("manage_backlogOverview.html", "show_categories[cur_show.indexerid][which_str] in (Overview.QUAL, Overview.SNATCHED)") %} backlog-quality{% endif %}">
                     <td class="tableleft text-center">{{ out("manage_backlogOverview.html", "which_str", [], False) }}</td>
                     <td class="tableright text-center nowrap">
                         {{ out("manage_backlogOverview.html", "cur_result[\"name\"]", [], False) }}
@@ -82,5 +139,6 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5n
             </table>
         </div>
     </div>
+</div>
 </div>
 {{ pop_frame() }}{% endfor %}{% endblock %}

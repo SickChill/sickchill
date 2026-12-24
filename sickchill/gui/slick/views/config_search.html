@@ -453,6 +453,52 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
 
                         </div>
 
+                        <div id="content_backlog_quality_search">
+
+                            <div class="field-pair row">
+                                <div class="col-lg-3 col-md-4 col-sm-5 col-xs-12">
+                                    <label class="component-title">{{ out("config_search.html", "_('Backlog quality search')", [], False) }}</label>
+                                </div>
+                                <div class="col-lg-9 col-md-8 col-sm-7 col-xs-12 component-desc">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <input
+                                                id="backlog_quality_search"
+                                                type="number"
+                                                class="form-control input-sm input75 form-control-inline"
+                                                autocapitalize="off"
+                                                min="0"
+                                                name="backlog_quality_search"
+                                                step="1"
+                                                value="{{ out("config_search.html", "settings.BACKLOG_QUALITY_SEARCH", [], False) }}"
+                                            >
+                                            <select
+                                                id="backlog_quality_search_unit"
+                                                class="form-control input-sm input100 form-control-inline"
+                                                name="backlog_quality_search_unit"
+                                            >
+                                                {{ exec_py("config_search.html", "backlog_quality_search_unit_text = {'days': _('days'), 'months': _('months'), 'years': _('years')} ") }}
+                                                {% for curUnit in py("config_search.html", "('days', 'months', 'years')") %}{{ push_frame() }}{{ loop_bind(loop, curUnit=curUnit) }}
+                                                <option value="{{ out("config_search.html", "curUnit", [], False) }}" {{ out("config_search.html", "selected(settings.BACKLOG_QUALITY_SEARCH_UNIT == curUnit)", [], False) }}>{{ out("config_search.html", "backlog_quality_search_unit_text[curUnit]", [], False) }}</option>
+                                                {{ pop_frame() }}{% endfor %}
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label for="backlog_quality_search">{{ out("config_search.html", "_('how far back the quality backlog will look')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label><b>{{ out("config_search.html", "_('note')", [], False) }}:</b> {{ out("config_search.html", "_('set Zero(0) to search all aired quality mismatches, default: 1 year')", [], False) }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
                         <div id="show_skip_age">
 
                             <div class="field-pair row">

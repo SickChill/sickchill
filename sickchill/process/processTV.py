@@ -54,9 +54,10 @@ def delete_folder(folder, check_empty=True):
     """
 
     folder = Path(folder)
-    # resolve() follows a directory symlink. rmtree would then delete the other directory.
-    if folder.is_symlink():
-        logger.warning(f"Not deleting {folder}: refusing to follow a symlink")
+    # resolve() follows a directory symlink or a Windows junction. rmtree would then delete the other directory.
+    # Python 3.12 stopped reporting junctions as symlinks, so check both.
+    if folder.is_symlink() or bool(getattr(folder, "is_junction", lambda: False)()):
+        logger.warning(f"Not deleting {folder}: refusing to follow a directory link")
         return False
 
     try:

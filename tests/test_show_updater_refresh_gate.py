@@ -9,7 +9,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from sickchill.common import ARCHIVED, DOWNLOADED, Quality
 from sickchill.show import show_dir_mtime
+from sickchill.tv import TVEpisode, TVShow
+from tests import conftest
 
 
 def _show(indexer_id=1, location="/shows/Test"):
@@ -277,6 +280,32 @@ class TestShowUpdaterScheduling(unittest.TestCase):
 
         show_out.update.assert_not_called()
         show_out.refresh.assert_called_once_with(force=True)
+
+
+class RefreshArchivedEpisodeTests(conftest.SickChillTestDBCase):
+    def test_refresh_dir_restores_downloaded_when_archived_file_is_present(self):
+        with tempfile.TemporaryDirectory() as show_dir:
+            filename = os.path.join(show_dir, "Alaska.Daily.S01E01.Pilot.1080p.HDTV.x265.mkv")
+            with open(filename, "wb") as handle:
+                handle.write(b"episode")
+
+            show = TVShow(1, 420107, "en")
+            show.name = "Alaska Daily"
+            show._location = show_dir
+            show.save_to_db()
+
+            episode = show.get_episode(1, 1)
+            episode.name = "Pilot"
+            episode.location = filename
+            episode.status = Quality.compositeStatus(ARCHIVED, Quality.FULLHDTV)
+            episode.save_to_db()
+
+            show.refresh_dir()
+
+            restored = TVEpisode(show, 1, 1)
+            restored.load_from_db(1, 1)
+            self.assertEqual(restored.status, Quality.compositeStatus(DOWNLOADED, Quality.FULLHDTV))
+            self.assertEqual(os.path.normpath(restored.location), os.path.normpath(filename))
 
 
 if __name__ == "__main__":
