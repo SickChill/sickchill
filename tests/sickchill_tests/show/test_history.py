@@ -7,7 +7,10 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from sickchill.common import DOWNLOADED, Quality
+from sickchill.db import DBConnection
 from sickchill.show.History import History
+from sickchill.views.history import _posted_history_items
+from tests.conftest import SickChillTestDBCase
 
 
 class HistoryTests(unittest.TestCase):
@@ -104,6 +107,70 @@ class HistoryTests(unittest.TestCase):
         self.assertTrue(history.is_dead_url("http://indexer/dead"))
         self.assertFalse(history.is_dead_url("http://indexer/good"))
         self.assertFalse(history.has_failed("Show.S01E01"))
+
+
+class HistoryRemoveTests(SickChillTestDBCase):
+    def setUp(self):
+        super().setUp()
+        # The test database is reused between tests, and these checks count every history row.
+        DBConnection().action("DELETE FROM history")
+
+    def _insert(self, date, show_id, season, episode):
+        DBConnection().action(
+            "INSERT INTO history (action, date, showid, season, episode, quality, resource, provider) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [DOWNLOADED, date, show_id, season, episode, 1, "file.mkv", "provider"],
+        )
+
+    def _rows(self):
+        return DBConnection().select("SELECT date, showid, season, episode FROM history ORDER BY date")
+
+    def test_posted_jquery_rows_are_read(self):
+        posted = {
+            "items[0][]": ["20261207164214", "450094", "1", "1"],
+            "items[1][]": ["20261207164151$20261207164000", "415151", "3", "6"],
+        }
+
+        items = _posted_history_items(lambda name: posted.get(name, []))
+
+        self.assertEqual(
+            items,
+            [
+                {"dates": ["20261207164214"], "show_id": "450094", "season": "1", "episode": "1"},
+                {"dates": ["20261207164151", "20261207164000"], "show_id": "415151", "season": "3", "episode": "6"},
+            ],
+        )
+
+    def test_posted_comma_separated_items_are_read(self):
+        posted = {"items": ["20261207164214,450094,1,1"]}
+
+        items = _posted_history_items(lambda name: posted.get(name, []))
+
+        self.assertEqual(items, [{"dates": ["20261207164214"], "show_id": "450094", "season": "1", "episode": "1"}])
+
+    def test_remove_with_no_items_leaves_history(self):
+        self._insert(20261207164214, 450094, 1, 1)
+
+        with patch.object(History, "trim"):
+            History().remove([])
+
+        self.assertEqual(len(self._rows()), 1)
+
+    def test_remove_deletes_each_selected_date(self):
+        self._insert(20261207164214, 450094, 1, 1)
+        self._insert(20261207164151, 415151, 3, 6)
+        self._insert(20261207164000, 415151, 3, 6)
+        self._insert(20261207163000, 111111, 1, 2)
+
+        with patch.object(History, "trim"):
+            History().remove(
+                [
+                    {"dates": ["20261207164214"], "show_id": "450094", "season": "1", "episode": "1"},
+                    {"dates": ["20261207164151", "20261207164000"], "show_id": "415151", "season": "3", "episode": "6"},
+                ]
+            )
+
+        remaining = [(row["date"], row["showid"], row["season"], row["episode"]) for row in self._rows()]
+        self.assertEqual(remaining, [(20261207163000, 111111, 1, 2)])
 
 
 if __name__ == "__main__":
