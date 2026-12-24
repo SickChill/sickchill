@@ -1,3 +1,22 @@
+### 2026.12.24
+
+[full changelog](https://github.com/SickChill/SickChill/compare/2026.12.12...2026.12.24)
+
+* feat: optional SQLite WAL mode and database cache size, off by default, with a restart and a fallback if WAL files cannot be created (#9443)
+* feat: backlog overview Quality and Paused filters; paused shows are marked and hidden by default (#9445)
+* feat: quality backlog search lookback in days, months, or years; wanted episodes stay searchable regardless of age (#9445)
+* feat: log viewer line count, wrap, incremental live updates, and light/dark readability (#9441)
+* feat: show and movie ratings as percentages, start year and runtime, TMDB links, and separate TMDB lists and TVMaze premieres (#9425)
+* update: the configured cache size applies to the main and movie databases (#9444)
+* update: database backups take consistent snapshots, and restore retires existing files and rolls back if replacement fails (#9443)
+* fix: history removal handles selected entries with multiple dates and leaves history unchanged when no valid entries are selected (#9448)
+* fix: archived episodes return to downloaded when their files are found on re-scan (#9443)
+* fix: log viewer groups multi-line entries, keeps indentation, searches the whole entry, and serves live updates as plain text (#9424)
+* fix: the log pane fits the available window height (#9447)
+* fix: AniDB file downloads verify TLS certificates (#9447)
+* ci: lint and test Ubuntu Python 3.13 first, then Python 3.11, 3.12, and 3.14 on Ubuntu and Python 3.14 on Windows and macOS (#9447)
+* chore: dependency updates (#9414, #9415, #9416, #9417, #9418, #9419, #9420, #9421, #9422, #9423, #9442)
+
 ### 2026.12.12
 
 [full changelog](https://github.com/SickChill/SickChill/compare/2026.11.23...2026.12.12)
