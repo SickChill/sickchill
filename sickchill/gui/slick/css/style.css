@@ -389,6 +389,10 @@ inc_bottom.html
     text-align: center;
 }
 
+body[data-controller="errorlogs"][data-action="viewlogs"] .footer {
+    padding-bottom: 2px;
+}
+
 .footerhighlight {
     display: inline;
     color: #111111;
@@ -2706,7 +2710,8 @@ pre {
     color: #000000;
     white-space: normal;
     overflow: auto;
-    max-height: 75vh;
+    height: calc(100vh - 190px);
+    max-height: calc(100vh - 190px);
     padding: 0.5em;
     font-family: monospace;
 }
