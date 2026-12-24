@@ -140,9 +140,25 @@ window.SICKCHILL.errorlogs = {
             $('#log_data').toggleClass('log-nowrap', $('#log_wrap').val() === 'nowrap');
         }
 
+        function fitLogPane() {
+            const log = document.querySelector('#log_data');
+            const footer = document.querySelector('.footer');
+            if (!log || !footer) {
+                return;
+            }
+
+            const bottomGap = 0;
+            const available = window.innerHeight - log.getBoundingClientRect().top - footer.getBoundingClientRect().height - bottomGap;
+            const height = Math.max(160, Math.floor(available));
+            log.style.height = `${height}px`;
+            log.style.maxHeight = `${height}px`;
+        }
+
         newestTimestamp = timestampFromLines(displayedLines());
         shownQuery = currentQuery();
         applyWrap();
+        fitLogPane();
+        $(window).on('resize', fitLogPane);
         $('#log_wrap').on('change', applyWrap);
 
         $('#min_level,#log_filter,#log_search,#max_lines').on('keyup change', __.debounce(() => {
