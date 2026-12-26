@@ -122,7 +122,6 @@ class ApiHandler(BaseHandler):
         else:
             output_callback = output_callback_dict["default"]
 
-        # noinspection PyBroadException
         try:
             self.finish(output_callback(out_dict))
         except Exception:
@@ -709,7 +708,6 @@ class CMDEpisode(ApiCall):
             return _responds(RESULT_FAILURE, msg="Show not found")
 
         main_db_con = db.DBConnection(row_type="dict")
-        # noinspection PyPep8
         sql_results = main_db_con.select(
             "SELECT name, description, airdate, status, location, file_size, release_name, subtitles FROM tv_episodes WHERE showid = ? AND episode = ? AND season = ?",
             [self.indexerid, self.e, self.s],
@@ -939,7 +937,6 @@ class CMDEpisodeSetStatus(ApiCall):
 
                 # don't let them mess up UN-AIRED episodes
                 if episode_object.status == UNAIRED:
-                    # noinspection PyPep8
                     if (
                         self.e is not None
                     ):  # setting the status of an un-aired is only considered a failure if we directly wanted this episode, but is ignored on a season request
@@ -973,7 +970,6 @@ class CMDEpisodeSetStatus(ApiCall):
 
         extra_msg = ""
         if start_backlog:
-            # noinspection PyCompatibility
             for season, segment in segments.items():
                 cur_backlog_queue_item = search_queue.BacklogQueueItem(show_obj, segment)
                 settings.searchQueueScheduler.action.add_item(cur_backlog_queue_item)  # @UndefinedVariable
@@ -1018,7 +1014,6 @@ class CMDSubtitleSearch(ApiCall):
         if isinstance(episode_object, str):
             return _responds(RESULT_FAILURE, msg="Episode not found")
 
-        # noinspection PyBroadException
         try:
             new_subtitles = episode_object.download_subtitles()
         except Exception:
@@ -1182,15 +1177,20 @@ class CMDBacklog(ApiCall):
         shows = []
 
         main_db_con = db.DBConnection(row_type="dict")
+        rows_by_show = {curShow.indexerid: [] for curShow in settings.show_list}
+        show_ids = [curShow.indexerid for curShow in settings.show_list if not curShow.paused]
+        for chunk in db.iter_bind_chunks(show_ids):
+            placeholders = ",".join(["?"] * len(chunk))
+            for cur_result in main_db_con.select(
+                "SELECT tv_episodes.*, tv_shows.paused FROM tv_episodes INNER JOIN tv_shows ON tv_episodes.showid = tv_shows.indexer_id "
+                f"WHERE showid IN ({placeholders}) AND paused = 0 ORDER BY showid, season DESC, episode DESC",
+                chunk,
+            ):
+                rows_by_show.setdefault(cur_result["showid"], []).append(cur_result)
+
         for curShow in settings.show_list:
             show_eps = []
-
-            sql_results = main_db_con.select(
-                "SELECT tv_episodes.*, tv_shows.paused FROM tv_episodes INNER JOIN tv_shows ON tv_episodes.showid = tv_shows.indexer_id WHERE showid = ? AND paused = 0 ORDER BY season DESC, episode DESC",
-                [curShow.indexerid],
-            )
-
-            for cur_result in sql_results:
+            for cur_result in rows_by_show.get(curShow.indexerid, []):
                 cur_ep_cat = curShow.get_overview(cur_result["status"])
                 if cur_ep_cat and cur_ep_cat in (Overview.WANTED, Overview.QUAL):
                     show_eps.append(cur_result)

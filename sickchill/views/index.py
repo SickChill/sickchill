@@ -8,6 +8,7 @@ from mimetypes import guess_type
 import sickchill.start
 from sickchill import db, logger, settings
 from sickchill.helper import config, helpers, ui
+from sickchill.helper.common import try_int
 from sickchill.helper.network_timezones import sc_now, sc_timezone, sc_today
 from sickchill.init_helpers import check_installed, locale_dir
 from sickchill.services.ui.auth import request_is_allowed
@@ -183,21 +184,6 @@ class WebRoot(WebHandler):
         return "User-agent: *\nDisallow: /"
 
     def apibuilder(self):
-        main_db_con = db.DBConnection(row_type="dict")
-
-        episodes = {}
-
-        results = main_db_con.select("SELECT episode, season, showid FROM tv_episodes ORDER BY season, episode")
-
-        for result in results:
-            if result["showid"] not in episodes:
-                episodes[result["showid"]] = {}
-
-            if result["season"] not in episodes[result["showid"]]:
-                episodes[result["showid"]][result["season"]] = []
-
-            episodes[result["showid"]][result["season"]].append(result["episode"])
-
         if len(settings.API_KEY) == 32:
             apikey = settings.API_KEY
         else:
@@ -208,10 +194,27 @@ class WebRoot(WebHandler):
             title=_("API Builder"),
             header=_("API Builder"),
             shows=settings.show_list,
-            episodes=episodes,
+            episodes={},
             apikey=apikey,
             commands=function_mapper,
         )
+
+    def apibuilder_episodes(self, showid=None):
+        """Return season/episode lists for one show so API Builder can fill its dropdowns on demand."""
+        self.set_header("Content-Type", "application/json")
+        showid = try_int(showid if showid is not None else self.get_query_argument("showid", default=None), None)
+        episodes = {}
+        if showid:
+            results = db.DBConnection(row_type="dict").try_select(
+                "SELECT episode, season FROM tv_episodes WHERE showid = ? ORDER BY season, episode",
+                [showid],
+            )
+            if results is None:
+                self.set_status(503)
+                return json.dumps(episodes)
+            for result in results:
+                episodes.setdefault(result["season"], []).append(result["episode"])
+        return json.dumps(episodes)
 
     def setHomeLayout(self):
         layout = self.get_query_argument("layout")

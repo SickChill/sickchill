@@ -12,6 +12,7 @@ from sickchill.helper.common import try_int
 from sickchill.helper.network_timezones import sc_today
 from sickchill.show.ComingEpisodes import ComingEpisodes
 from sickchill.tv import TVShow
+from tests import conftest
 
 
 class ComingEpisodesSortTests(unittest.TestCase):
@@ -93,13 +94,17 @@ class ComingEpisodesQueryBoundTests(unittest.TestCase):
         today = sc_today()
         today_ord = today.toordinal()
         next_week = (today + timedelta(days=7)).toordinal()
+        recently = (today - timedelta(days=7)).toordinal()
 
         show = MagicMock()
         show.indexerid = 99
-        show.next_episode.return_value = today_ord  # stale today
+        show.next_airdate = today_ord  # stale today; batched lookup replaces this
 
         db = MagicMock()
-        db.select.return_value = []
+        db.select.side_effect = [
+            [{"showid": 99, "airdate": today_ord}],
+            [],
+        ]
         db_cls.return_value = db
 
         saved_list = settings.show_list
@@ -112,11 +117,70 @@ class ComingEpisodesQueryBoundTests(unittest.TestCase):
             settings.show_list = saved_list
             settings.COMING_EPS_MISSED_RANGE = saved_missed
 
-        self.assertTrue(db.select.called)
-        params = db.select.call_args[0][1]
-        # [indexerid, upper, recently, ...statuses]
-        self.assertEqual(params[0], 99)
-        self.assertEqual(params[1], next_week)
+        self.assertEqual(db.select.call_count, 2)
+        episode_query, episode_params = db.select.call_args_list[1][0]
+        self.assertIn("JOIN tv_shows", episode_query)
+        # [global_upper, recently, ...statuses]
+        self.assertEqual(episode_params[0], next_week)
+        self.assertEqual(episode_params[1], recently)
+
+
+class ComingEpisodesJoinedQueryTests(conftest.SickChillTestDBCase):
+    def setUp(self):
+        super().setUp()
+        self._missed = settings.COMING_EPS_MISSED_RANGE
+        settings.COMING_EPS_MISSED_RANGE = 7
+
+    def tearDown(self):
+        settings.COMING_EPS_MISSED_RANGE = self._missed
+        super().tearDown()
+
+    def _save_show(self, indexer_id, name, paused=False):
+        show = TVShow(1, indexer_id, "en")
+        show.name = name
+        show.paused = paused
+        show.network = "Network"
+        show.airs = "Monday 8:00 PM"
+        show.save_to_db()
+        settings.show_list.append(show)
+        return show
+
+    def _save_episode(self, show, season, episode, name, status, airdate):
+        episode_object = show.get_episode(season, episode)
+        episode_object.name = name
+        episode_object.status = status
+        episode_object.airdate = airdate
+        episode_object.save_to_db()
+        return episode_object
+
+    def test_joined_query_keeps_per_show_later_window_and_grouping(self):
+        today = sc_today()
+        near = self._save_show(9101, "Near Show")
+        far = self._save_show(9102, "Far Show")
+        paused = self._save_show(9103, "Paused Show", paused=True)
+
+        self._save_episode(near, 1, 1, "Today Near", WANTED, today)
+        self._save_episode(near, 1, 2, "Soon Near", UNAIRED, today + timedelta(days=3))
+        self._save_episode(near, 1, 3, "Beyond Near", UNAIRED, today + timedelta(days=20))
+        self._save_episode(far, 1, 1, "Later Far", UNAIRED, today + timedelta(days=20))
+        self._save_episode(paused, 1, 1, "Paused Today", WANTED, today)
+
+        grouped = ComingEpisodes.get_coming_episodes(ComingEpisodes.categories, "date", True, paused=False)
+        ungrouped = ComingEpisodes.get_coming_episodes(ComingEpisodes.categories, "date", False)
+
+        today_names = [row["name"] for row in grouped["today"]]
+        soon_names = [row["name"] for row in grouped["soon"]]
+        later_names = [row["name"] for row in grouped["later"]]
+        ungrouped_names = [row["name"] for row in ungrouped]
+
+        self.assertEqual(today_names, ["Today Near"])
+        self.assertEqual(soon_names, ["Soon Near"])
+        self.assertEqual(later_names, ["Later Far"])
+        self.assertNotIn("Beyond Near", later_names)
+        self.assertNotIn("Paused Today", today_names)
+        self.assertIn("Paused Today", ungrouped_names)
+        self.assertEqual(near.next_airdate, today.toordinal())
+        self.assertEqual(far.next_airdate, (today + timedelta(days=20)).toordinal())
 
 
 if __name__ == "__main__":

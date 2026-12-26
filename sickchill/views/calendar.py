@@ -28,11 +28,13 @@ class CalendarHandler(BaseHandler):
         logger.info(f"Receiving iCal request from {self.request.remote_ip}")
 
         # Create a iCal string
-        ical = "BEGIN:VCALENDAR\r\n"
-        ical += "VERSION:2.0\r\n"
-        ical += "X-WR-CALNAME:SickChill\r\n"
-        ical += "X-WR-CALDESC:SickChill\r\n"
-        ical += "PRODID://SickChill Upcoming Episodes//\r\n"
+        ical_parts = [
+            "BEGIN:VCALENDAR\r\n",
+            "VERSION:2.0\r\n",
+            "X-WR-CALNAME:SickChill\r\n",
+            "X-WR-CALDESC:SickChill\r\n",
+            "PRODID://SickChill Upcoming Episodes//\r\n",
+        ]
 
         future_weeks = try_int(self.get_argument("future", "52"), 52)
         past_weeks = try_int(self.get_argument("past", "52"), 52)
@@ -43,37 +45,37 @@ class CalendarHandler(BaseHandler):
 
         # Get all the shows that are not paused and are currently on air (from kjoconnor Fork)
         main_db_con = db.DBConnection()
-        # noinspection PyPep8
-        calendar_shows = main_db_con.select(
-            "SELECT show_name, indexer_id, network, airs, runtime FROM tv_shows WHERE "
-            "( status = 'Continuing' OR status = 'Returning Series' ) AND paused != '1'"
+        episode_list = main_db_con.select(
+            "SELECT s.show_name, s.indexer_id, s.network, s.airs, s.runtime, "
+            "e.indexerid, e.name, e.season, e.episode, e.description, e.airdate "
+            "FROM tv_shows s "
+            "JOIN tv_episodes e ON e.showid = s.indexer_id "
+            "WHERE (s.status = 'Continuing' OR s.status = 'Returning Series') "
+            "AND s.paused != '1' "
+            "AND e.airdate >= ? AND e.airdate < ? "
+            "ORDER BY s.indexer_id, e.season, e.episode",
+            (past_date, future_date),
         )
-        for show in calendar_shows:
-            # Get all episodes of this show airing between today and next month
-            episode_list = main_db_con.select(
-                "SELECT indexerid, name, season, episode, description, airdate FROM tv_episodes WHERE airdate >= ? AND airdate < ? AND showid = ?",
-                (past_date, future_date, int(show["indexer_id"])),
-            )
 
-            for episode in episode_list:
-                air_date_time = network_timezones.parse_date_time(episode["airdate"], show["airs"], show["network"]).astimezone(datetime.timezone.utc)
-                air_date_time_end = air_date_time + datetime.timedelta(minutes=try_int(show["runtime"], 60))
+        for episode in episode_list:
+            air_date_time = network_timezones.parse_date_time(episode["airdate"], episode["airs"], episode["network"]).astimezone(datetime.timezone.utc)
+            air_date_time_end = air_date_time + datetime.timedelta(minutes=try_int(episode["runtime"], 60))
 
-                # Create event for episode
-                ical += "BEGIN:VEVENT\r\n"
-                ical += f"DTSTART:{air_date_time.strftime('%Y%m%d')}T{air_date_time.strftime('%H%M%S')}Z\r\n"
-                ical += f"DTEND:{air_date_time_end.strftime('%Y%m%d')}T{air_date_time_end.strftime('%H%M%S')}Z\r\n"
-                if settings.CALENDAR_ICONS:
-                    ical += "X-GOOGLE-CALENDAR-CONTENT-ICON:https://sickchill.github.io/images/ico/favicon-16.png\r\n"
-                    ical += "X-GOOGLE-CALENDAR-CONTENT-DISPLAY:CHIP\r\n"
-                ical += f"SUMMARY: {show['show_name']} - {episode['season']}x{episode['episode']} - {episode['name']}\r\n"
-                ical += f"UID:SickChill-{sc_today().isoformat()}-{show['show_name'].replace(' ', '-')}-S{episode['season']}E{episode['episode']}\r\n"
-                ical += f"DESCRIPTION:{show['airs'] or '(Unknown airs)'} on {show['network'] or 'Unknown network'}"
-                if episode["description"]:
-                    ical += f" \\n\\n {episode['description'].splitlines()[0]}"
-                ical += "\r\nEND:VEVENT\r\n"
+            # Create event for episode
+            ical_parts.append("BEGIN:VEVENT\r\n")
+            ical_parts.append(f"DTSTART:{air_date_time.strftime('%Y%m%d')}T{air_date_time.strftime('%H%M%S')}Z\r\n")
+            ical_parts.append(f"DTEND:{air_date_time_end.strftime('%Y%m%d')}T{air_date_time_end.strftime('%H%M%S')}Z\r\n")
+            if settings.CALENDAR_ICONS:
+                ical_parts.append("X-GOOGLE-CALENDAR-CONTENT-ICON:https://sickchill.github.io/images/ico/favicon-16.png\r\n")
+                ical_parts.append("X-GOOGLE-CALENDAR-CONTENT-DISPLAY:CHIP\r\n")
+            ical_parts.append(f"SUMMARY: {episode['show_name']} - {episode['season']}x{episode['episode']} - {episode['name']}\r\n")
+            ical_parts.append(f"UID:SickChill-{sc_today().isoformat()}-{episode['show_name'].replace(' ', '-')}-S{episode['season']}E{episode['episode']}\r\n")
+            ical_parts.append(f"DESCRIPTION:{episode['airs'] or '(Unknown airs)'} on {episode['network'] or 'Unknown network'}")
+            if episode["description"]:
+                ical_parts.append(f" \\n\\n {episode['description'].splitlines()[0]}")
+            ical_parts.append("\r\nEND:VEVENT\r\n")
 
         # Ending the iCal
-        ical += "END:VCALENDAR"
+        ical_parts.append("END:VCALENDAR")
 
-        return ical
+        return "".join(ical_parts)

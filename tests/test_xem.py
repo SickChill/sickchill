@@ -25,7 +25,6 @@ class XEMBasicTests(conftest.SickChillTestDBCase):
         sql_results = test_main_db_con.select("SELECT * FROM tv_shows")
 
         for sql_show in sql_results:
-            # noinspection PyBroadException
             try:
                 cur_show = TVShow(int(sql_show["indexer"]), int(sql_show["indexer_id"]))
                 settings.show_list.append(cur_show)

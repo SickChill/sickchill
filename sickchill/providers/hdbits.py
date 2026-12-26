@@ -97,7 +97,6 @@ class Provider(TorrentProvider):
 
         return results
 
-    # noinspection PyTypedDict
     def make_post_data_json(self, show: "TVShow" = None, episode: "TVEpisode" = None, season=None, search_term=None):
         post_data = {
             "username": self.username,

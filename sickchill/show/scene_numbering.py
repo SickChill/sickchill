@@ -3,6 +3,7 @@
 # @author: Dermot Buckley <dermot@buckley.ie>
 # @copyright: Dermot Buckley
 #
+import threading
 import traceback
 
 import sickchill
@@ -10,6 +11,58 @@ from sickchill import db, logger, settings
 from sickchill.helper.network_timezones import sc_now
 from sickchill.show.scene_exceptions import get_xem_session
 from sickchill.show.Show import Show
+
+# (indexer, indexer_id) -> {"episodes": {(season, episode): (scene_season, scene_episode)}, "absolute": {absolute: scene_absolute}}
+_scene_numbering_cache = {}
+_scene_numbering_lock = threading.Lock()
+
+
+def invalidate_scene_numbering_cache(indexer_id=None, indexer=None):
+    """Drop cached scene-numbering rows after a write or show removal."""
+    with _scene_numbering_lock:
+        if indexer_id is None:
+            _scene_numbering_cache.clear()
+            return
+
+        indexer_id = int(indexer_id)
+        if indexer is None:
+            for key in [cached_key for cached_key in _scene_numbering_cache if cached_key[1] == indexer_id]:
+                _scene_numbering_cache.pop(key, None)
+            return
+
+        _scene_numbering_cache.pop((int(indexer), indexer_id), None)
+
+
+def _scene_numbering_maps(indexer_id, indexer):
+    """Return cached scene-numbering maps for one show, loading them once."""
+    key = (int(indexer), int(indexer_id))
+    with _scene_numbering_lock:
+        cached = _scene_numbering_cache.get(key)
+        if cached is not None:
+            return cached
+
+        main_db_con = db.DBConnection()
+        rows = main_db_con.try_select(
+            "SELECT season, episode, absolute_number, scene_season, scene_episode, scene_absolute_number FROM scene_numbering WHERE indexer = ? and indexer_id = ?",
+            [int(indexer), int(indexer_id)],
+        )
+        if rows is None:
+            return {"episodes": {}, "absolute": {}}
+
+        episodes = {}
+        absolute = {}
+        for row in rows:
+            scene_season = int(row["scene_season"] or 0)
+            scene_episode = int(row["scene_episode"] or 0)
+            if scene_season or scene_episode:
+                episodes[(int(row["season"]), int(row["episode"]))] = (scene_season, scene_episode)
+            scene_absolute = int(row["scene_absolute_number"] or 0)
+            if scene_absolute and row["absolute_number"] is not None:
+                absolute[int(row["absolute_number"])] = scene_absolute
+
+        cached = {"episodes": episodes, "absolute": absolute}
+        _scene_numbering_cache[key] = cached
+        return cached
 
 
 def get_scene_numbering(indexer_id, indexer, season, episode, fallback_to_xem=True):
@@ -54,14 +107,9 @@ def find_scene_numbering(indexer_id, indexer, season, episode):
     indexer_id = int(indexer_id)
     indexer = int(indexer)
 
-    main_db_con = db.DBConnection()
-    rows = main_db_con.select(
-        "SELECT scene_season, scene_episode FROM scene_numbering WHERE indexer = ? and indexer_id = ? and season = ? and episode = ? and (scene_season or scene_episode) != 0",
-        [indexer, indexer_id, season, episode],
-    )
-
-    if rows:
-        return int(rows[0]["scene_season"]), int(rows[0]["scene_episode"])
+    mapping = _scene_numbering_maps(indexer_id, indexer)["episodes"].get((int(season), int(episode)))
+    if mapping:
+        return mapping
 
 
 def get_scene_absolute_numbering(indexer_id, indexer, absolute_number, fallback_to_xem=True):
@@ -108,14 +156,9 @@ def find_scene_absolute_numbering(indexer_id, indexer, absolute_number):
     indexer_id = int(indexer_id)
     indexer = int(indexer)
 
-    main_db_con = db.DBConnection()
-    rows = main_db_con.select(
-        "SELECT scene_absolute_number FROM scene_numbering WHERE indexer = ? and indexer_id = ? and absolute_number = ? and scene_absolute_number != 0",
-        [indexer, indexer_id, absolute_number],
-    )
-
-    if rows:
-        return int(rows[0]["scene_absolute_number"])
+    mapping = _scene_numbering_maps(indexer_id, indexer)["absolute"].get(int(absolute_number))
+    if mapping:
+        return mapping
 
 
 def get_indexer_numbering(indexer_id, indexer, sceneSeason, sceneEpisode, fallback_to_xem=True):
@@ -204,6 +247,8 @@ def set_scene_numbering(indexer_id, indexer, season=None, episode=None, absolute
             "UPDATE scene_numbering SET scene_absolute_number = ? WHERE indexer = ? and indexer_id = ? and absolute_number = ?",
             [sceneAbsolute, indexer, indexer_id, absolute_number],
         )
+
+    invalidate_scene_numbering_cache(indexer_id, indexer)
 
     # Reload data from DB so that cache and db are in sync
     show = Show.find(settings.show_list, indexer_id)

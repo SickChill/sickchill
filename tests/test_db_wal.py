@@ -4,6 +4,7 @@ import os
 import shutil
 import sqlite3
 import tempfile
+import threading
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -35,10 +36,17 @@ class DatabaseWalTests(unittest.TestCase):
 
     def _disconnect(self):
         path = self._path()
+        sickchill_db.close_reader_connections()
         connection = sickchill_db.db_cons.pop(path, None)
         if connection is not None:
             connection.close()
         sickchill_db.db_locks.pop(path, None)
+        sickchill_db.db_wal_active.pop(path, None)
+        named = sickchill_db.db_cons.pop(self.filename, None)
+        if named is not None:
+            named.close()
+        sickchill_db.db_locks.pop(self.filename, None)
+        sickchill_db.db_wal_active.pop(self.filename, None)
 
     def _close(self):
         path = self._path()
@@ -451,6 +459,86 @@ class DatabaseWalTests(unittest.TestCase):
                 self.assertFalse(os.path.isfile(path + ".v44.9"))
             finally:
                 live.close()
+
+    def test_select_does_not_commit(self):
+        connection = self._open()
+        connection.action("CREATE TABLE IF NOT EXISTS wal_probe (id INTEGER)")
+        connection.action("INSERT INTO wal_probe VALUES (1)")
+
+        traced = []
+        connection.connection.set_trace_callback(traced.append)
+        try:
+            rows = connection.select("SELECT id FROM wal_probe")
+        finally:
+            connection.connection.set_trace_callback(None)
+
+        self.assertEqual([row[0] for row in rows], [1])
+        self.assertFalse(any(statement.strip().upper() == "COMMIT" for statement in traced))
+
+    def test_wal_reader_sees_committed_writes_from_another_thread(self):
+        settings.DB_ENABLE_WAL = True
+        connection = self._open()
+        connection.action("CREATE TABLE IF NOT EXISTS wal_probe (id INTEGER)")
+        connection.action("INSERT INTO wal_probe VALUES (7)")
+
+        seen = []
+
+        def read_from_thread():
+            seen.append([row[0] for row in db.DBConnection(self.filename).select("SELECT id FROM wal_probe")])
+
+        worker = threading.Thread(target=read_from_thread)
+        worker.start()
+        worker.join()
+
+        self.assertEqual(seen, [[7]])
+        self.assertTrue(sickchill_db.db_wal_active.get(connection.filename) or sickchill_db._reader_connections)
+
+    def test_finished_worker_readers_are_released(self):
+        settings.DB_ENABLE_WAL = True
+        connection = self._open()
+        connection.action("CREATE TABLE IF NOT EXISTS wal_probe (id INTEGER)")
+        connection.action("INSERT INTO wal_probe VALUES (3)")
+
+        def read_from_thread():
+            db.DBConnection(self.filename).select("SELECT id FROM wal_probe")
+
+        for _ in range(3):
+            worker = threading.Thread(target=read_from_thread)
+            worker.start()
+            worker.join()
+            connection.select("SELECT id FROM wal_probe")
+
+        readers = sickchill_db._reader_connections.get(connection.filename) or []
+        self.assertEqual(len(readers), 1)
+
+    def test_stop_database_connections_closes_wal_readers(self):
+        from SickChill import SickChill
+
+        settings.DB_ENABLE_WAL = True
+        connection = self._open()
+        connection.action("CREATE TABLE IF NOT EXISTS wal_probe (id INTEGER)")
+        connection.select("SELECT id FROM wal_probe")
+        self.assertTrue(sickchill_db._reader_connections.get(connection.filename))
+
+        held_cons = {name: handle for name, handle in sickchill_db.db_cons.items() if name != connection.filename}
+        held_locks = {name: lock for name, lock in sickchill_db.db_locks.items() if name != connection.filename}
+        held_wal = {name: active for name, active in sickchill_db.db_wal_active.items() if name != connection.filename}
+        for name in held_cons:
+            sickchill_db.db_cons.pop(name, None)
+            sickchill_db.db_locks.pop(name, None)
+            sickchill_db.db_wal_active.pop(name, None)
+        try:
+            SickChill.stop_database_connections()
+            self.assertFalse(sickchill_db.db_cons)
+            self.assertFalse(any(sickchill_db._reader_connections.values()))
+        finally:
+            sickchill_db.db_cons.update(held_cons)
+            sickchill_db.db_locks.update(held_locks)
+            sickchill_db.db_wal_active.update(held_wal)
+
+        moved = connection.full_path + ".moved"
+        os.replace(connection.full_path, moved)
+        os.replace(moved, connection.full_path)
 
     def test_delete_journal_setup_reports_when_wal_cannot_be_cleared(self):
         settings.DB_ENABLE_WAL = False

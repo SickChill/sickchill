@@ -79,6 +79,15 @@ We HIGHLY recommend starting out with no database files at all to make this a fr
   </table>
 </a>
 
+### Thanks to [CodeRabbit](https://www.coderabbit.ai/oss) for free AI code reviews of SickChill pull requests as part of their support of OSS.
+<a href="https://www.coderabbit.ai/oss">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://www.coderabbit.ai/content/assets/white-typemark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://www.coderabbit.ai/content/assets/orange-typemark.svg">
+    <img src="https://www.coderabbit.ai/content/assets/orange-typemark.svg" alt="CodeRabbit" height="45">
+  </picture>
+</a>
+
 ### Thanks to [JetBrains](https://jb.gg/OpenSourceSupport) for previous "All Products Pack" licenses free of charge for SickChill developers as part of their support of OSS.
 <a href="https://jb.gg/OpenSourceSupport"><img src="https://resources.jetbrains.com/storage/products/company/brand/logos/jb_beam.svg" alt="Jetbrains IDE and link" height="45"><img src="https://resources.jetbrains.com/storage/products/company/brand/logos/jb_square.svg" height="45"><img src="https://resources.jetbrains.com/storage/products/company/brand/logos/PyCharm_icon.svg" height="45"><img src="https://resources.jetbrains.com/storage/products/company/brand/logos/IntelliJ_IDEA_icon.svg" height="45"></a>
 

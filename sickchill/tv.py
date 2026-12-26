@@ -118,7 +118,6 @@ class TVShow(object):
     season_folders = DirtySetter(int(settings.SEASON_FOLDERS_DEFAULT))
     status = DirtySetter("Unknown")
     airs = DirtySetter("")
-    # noinspection SpellCheckingInspection
     startyear = DirtySetter(0)
     paused = DirtySetter(0)
     subtitles = DirtySetter(int(settings.SUBTITLES_DEFAULT))
@@ -135,7 +134,7 @@ class TVShow(object):
     custom_name = DirtySetter("")
     show_size = DirtySetter(0)
 
-    def __init__(self, indexer, indexerid: int, lang=""):
+    def __init__(self, indexer, indexerid: int, lang="", db_row=None, imdb_row=None, next_airdate=None):
         self.dirty = True
 
         self.lock = threading.Lock()
@@ -166,7 +165,12 @@ class TVShow(object):
         if other_show is not None:
             raise MultipleShowObjectsException("Can't create a show if it already exists")
 
-        self.load_from_db()
+        if db_row is None and imdb_row is None:
+            self.load_from_db()
+        else:
+            self.load_from_db(db_row=db_row, imdb_row=imdb_row)
+        if next_airdate is not None:
+            self.next_airdate = next_airdate
 
     def __refresh_if_changed(self, attribute: str, value) -> None:
         existing = getattr(self, f"_{attribute}")
@@ -507,41 +511,48 @@ class TVShow(object):
 
     def get_all_episodes(self, season=None, has_location=False):
         # detect multi-episodes
-        sql_selection = "SELECT season, episode, "
-        sql_selection += "(SELECT COUNT (*) FROM tv_episodes WHERE showid = tve.showid "
-        sql_selection += "AND season = tve.season AND location != '' AND location = tve.location "
-        sql_selection += "AND episode != tve.episode) AS share_location "
-        sql_selection += f"FROM tv_episodes tve WHERE showid = {self.indexerid} "
+        params = [self.indexerid]
+        sql_selection = "SELECT season, episode, location FROM tv_episodes WHERE showid = ?"
 
         if season is not None:
-            sql_selection += f"AND season = {season} "
+            sql_selection += " AND season = ?"
+            params.append(season)
 
         if has_location:
-            sql_selection += "AND location != '' "
+            sql_selection += " AND location != ''"
 
         # need ORDER episode ASC to rename multi-episodes in order S01E01-02
-        sql_selection += "ORDER BY season ASC, episode ASC "
+        sql_selection += " ORDER BY season ASC, episode ASC"
 
         main_db_con = db.DBConnection()
-        results = main_db_con.select(sql_selection)
+        results = main_db_con.select(sql_selection, params)
 
+        episodes_by_location = {}
+        for cur_result in results:
+            location = cur_result["location"]
+            if location:
+                episodes_by_location.setdefault((int(cur_result["season"]), os.path.normpath(location)), []).append(int(cur_result["episode"]))
+
+        episode_rows = self.episode_rows_by_season_episode()
         ep_list = []
         for cur_result in results:
-            cur_ep = self.get_episode(cur_result["season"], cur_result["episode"])
+            season_number = int(cur_result["season"])
+            episode_number = int(cur_result["episode"])
+            cur_ep = self.get_episode(season_number, episode_number, db_row=episode_rows.get((season_number, episode_number)))
             if not cur_ep:
                 continue
 
             cur_ep.related_episodes = []
-            if cur_ep.location and cur_result["share_location"] > 0:
-                # if there is a location, check if it's a multi-episode and put them in related_episodes
-                related_eps_result = main_db_con.select(
-                    "SELECT season, episode FROM tv_episodes WHERE showid = ? AND season = ? AND location = ? AND episode != ? ORDER BY episode",
-                    [self.indexerid, cur_ep.season, cur_ep.location, cur_ep.episode],
-                )
-                for cur_related_ep in related_eps_result:
-                    related_ep = self.get_episode(cur_related_ep["season"], cur_related_ep["episode"])
-                    if related_ep and related_ep not in cur_ep.related_episodes:
-                        cur_ep.related_episodes.append(related_ep)
+            if cur_ep.location:
+                related_episodes = episodes_by_location.get((cur_ep.season, os.path.normpath(cur_ep.location)), [])
+                if len(related_episodes) > 1:
+                    # if there is a location, check if it's a multi-episode and put them in related_episodes
+                    for related_episode in related_episodes:
+                        if related_episode == cur_ep.episode:
+                            continue
+                        related_ep = self.get_episode(cur_ep.season, related_episode, db_row=episode_rows.get((cur_ep.season, related_episode)))
+                        if related_ep and related_ep not in cur_ep.related_episodes:
+                            cur_ep.related_episodes.append(related_ep)
             ep_list.append(cur_ep)
 
         return ep_list
@@ -1088,11 +1099,15 @@ class TVShow(object):
 
         return root_episode
 
-    def load_from_db(self):
+    def load_from_db(self, db_row=None, imdb_row=None):
         """Get Indexer information from database"""
 
-        main_db_con = db.DBConnection(row_type="dict")
-        sql_results = main_db_con.select("SELECT * FROM tv_shows WHERE indexer_id = ?", [self.indexerid])
+        main_db_con = None
+        if db_row is None:
+            main_db_con = db.DBConnection(row_type="dict")
+            sql_results = main_db_con.select("SELECT * FROM tv_shows WHERE indexer_id = ?", [self.indexerid])
+        else:
+            sql_results = [db_row]
 
         if len(sql_results) > 1:
             raise MultipleShowsInDatabaseException()
@@ -1170,8 +1185,15 @@ class TVShow(object):
             except (KeyError, IndexError, TypeError):
                 self.show_size = 0
 
-        info_rows = main_db_con.select("SELECT * FROM imdb_info WHERE indexer_id = ?", [self.indexerid])
-        info = dict(info_rows[0]) if info_rows else {}
+        if imdb_row is None and db_row is None:
+            if main_db_con is None:
+                main_db_con = db.DBConnection(row_type="dict")
+            info_rows = main_db_con.select("SELECT * FROM imdb_info WHERE indexer_id = ?", [self.indexerid])
+            info = dict(info_rows[0]) if info_rows else {}
+        elif imdb_row is None:
+            info = {}
+        else:
+            info = dict(imdb_row)
         try:
             tmdb_id = int(info.get("tmdb_id") or 0)
         except (TypeError, ValueError):
@@ -1326,6 +1348,7 @@ class TVShow(object):
         ]
 
         main_db_con.mass_action(sql_l)
+        sickchill.show.scene_numbering.invalidate_scene_numbering_cache(self.indexerid, self.indexer)
 
         cache_db_con = db.DBConnection("cache.db")
         sql_l = [
@@ -1632,6 +1655,15 @@ class TVShow(object):
     @staticmethod
     def qualities_to_string(qualities=None):
         return ", ".join([Quality.qualityStrings[quality] for quality in qualities or [] if quality and quality in Quality.qualityStrings]) or "None"
+
+    def episode_rows_by_season_episode(self):
+        """Return ``{(season, episode): row}`` for this show, including joined tv_shows columns."""
+        main_db_con = db.DBConnection()
+        rows = main_db_con.select(
+            "SELECT * FROM tv_episodes JOIN tv_shows WHERE showid = indexer_id and showid = ?",
+            [self.indexerid],
+        )
+        return {(int(row["season"]), int(row["episode"])): row for row in rows}
 
     def load_episode_statuses(self, pairs):
         """Return ``{(season, episode): status}`` for pairs. Missing rows map to ``STATUS_NOT_IN_DB``."""
@@ -2053,12 +2085,8 @@ class TVEpisode(object):
             self.subtitles_searchcount = 0
             self.subtitles_lastsearch = str(datetime.datetime.min)
             existing_location = self._location
-            self.location = ""
+            self._location = existing_location or ""
             self.file_size = 0
-            if existing_location:
-                self._location = existing_location
-                if os.path.isfile(existing_location):
-                    self.file_size = os.path.getsize(existing_location)
             self.release_name = ""
             self.release_group = ""
             self._release_group = ""
@@ -2078,9 +2106,23 @@ class TVEpisode(object):
             self.status = int(sql_results[0]["status"] or -1)
             self.startyear = str(sql_results[0]["startyear"] or "")
 
-            # don't overwrite my location
-            if sql_results[0]["location"] and not self._location:
-                self.location = os.path.normpath(sql_results[0]["location"])
+            db_location = sql_results[0]["location"]
+            db_file_size = try_int(sql_results[0]["file_size"], 0)
+            normalized_db_location = os.path.normpath(db_location) if db_location else ""
+            normalized_existing = os.path.normpath(self._location) if self._location else ""
+
+            # Don't overwrite an in-memory location. Trust a recorded DB size when the path is unchanged.
+            if normalized_db_location and not normalized_existing:
+                self._location = normalized_db_location
+                if db_file_size:
+                    self.file_size = db_file_size
+                elif os.path.isfile(normalized_db_location):
+                    self.file_size = os.path.getsize(normalized_db_location)
+            elif normalized_existing:
+                if normalized_db_location and normalized_existing == normalized_db_location and db_file_size:
+                    self.file_size = db_file_size
+                elif os.path.isfile(self._location):
+                    self.file_size = os.path.getsize(self._location)
 
             self.indexerid = int(sql_results[0]["indexerid"])
             self.indexer = int(sql_results[0]["indexer"])
@@ -3165,7 +3207,6 @@ class TVEpisode(object):
         current_path = absolute_current_path_no_ext
 
         if absolute_current_path_no_ext.startswith(self.show.location):
-            # noinspection IncorrectFormatting
             current_path = absolute_current_path_no_ext[len(self.show.location) :]
 
         logger.debug(f"Renaming/moving episode from the base path {self.location} to {absolute_proper_path}")

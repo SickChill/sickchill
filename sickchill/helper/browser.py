@@ -92,7 +92,6 @@ def get_network_shares():
 
     servers, count, unknown = win32net.NetServerEnum(None, 100)
     for server in servers:
-        # noinspection PyBroadException
         try:
             shares, count, unknown2 = win32net.NetShareEnum(f"\\\\{server['name']}", 0)
             for share in shares:
@@ -132,7 +131,6 @@ def folders_at_path(path: Path, include_parent: bool = False, include_files: boo
             entries.append({"name": name, "path": f"\\\\{share['server']}\\{share['path']}"})
 
         if os.name == "nt":
-            # noinspection PyBroadException
             try:
                 for letter in get_windows_drives():
                     entries.append({"name": letter, "path": letter})
@@ -202,7 +200,6 @@ def folders_at_path(path: Path, include_parent: bool = False, include_files: boo
 
 def configure_com(start: bool = False) -> bool:
     if pythoncom:
-        # noinspection PyBroadException
         try:
             if start:
                 pythoncom.CoInitializeEx()

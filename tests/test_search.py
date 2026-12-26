@@ -5,7 +5,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import sickchill.providers
-from sickchill import common, settings
+from sickchill import common, db, settings
+from sickchill.helper.network_timezones import sc_today
 from sickchill.providers.GenericProvider import GenericProvider
 from sickchill.search.dailysearcher import DailySearcher
 from sickchill.search.search import (
@@ -17,8 +18,10 @@ from sickchill.search.search import (
     search_for_needed_episodes,
     search_providers,
     snatch_episode,
+    wanted_episodes,
 )
 from sickchill.search.search_queue import BacklogQueueItem, DailySearchQueueItem, FailedQueueItem, ManualSearchQueueItem
+from sickchill.search.searchBacklog import BacklogSearcher
 from sickchill.search.tvcache import TVCache
 from sickchill.tv import TVEpisode, TVShow
 from tests import conftest
@@ -1321,6 +1324,98 @@ class PreferredProperStatusTests(unittest.TestCase):
         status, _quality = common.Quality.splitCompositeStatus(episode.status)
         self.assertEqual(status, common.SNATCHED_BEST)
         self.assertFalse(plugin.send.call_args.kwargs["proper"])
+
+
+def _save_show(indexer_id, name):
+    show = TVShow(1, indexer_id, "en")
+    show.name = name
+    show.quality = common.HD1080p
+    show.save_to_db()
+    return show
+
+
+def _save_episode(show, season, episode, status, airdate):
+    episode_object = show.get_episode(season, episode)
+    episode_object.name = f"S{season:02}E{episode:02}"
+    episode_object.status = status
+    episode_object.airdate = airdate
+    episode_object.save_to_db()
+    return episode_object
+
+
+def _hydrate_episode_from_db_row(episode, season, episode_number, allow_indexer=True, db_row=None):
+    _ = allow_indexer
+    episode.load_from_db(season, episode_number, row=db_row)
+
+
+class SearchHydrationTests(conftest.SickChillTestDBCase):
+    def test_wanted_episodes_hydrates_from_preloaded_rows(self):
+        today = sc_today()
+        show = _save_show(9601, "Daily Hydration")
+        _save_episode(show, 1, 1, common.WANTED, today)
+        _save_episode(show, 0, 1, common.WANTED, today)
+        settings.show_list = [show]
+        show.flush_episodes()
+
+        seen_rows = []
+        original = show.get_episode
+
+        def tracking_get_episode(*args, **kwargs):
+            seen_rows.append(kwargs.get("db_row"))
+            return original(*args, **kwargs)
+
+        show.get_episode = tracking_get_episode
+        traced = []
+        original_select = db.DBConnection.select
+
+        def counting_select(self, query, args=None):
+            traced.append(query)
+            return original_select(self, query, args)
+
+        db.DBConnection.select = counting_select
+        try:
+            with patch.object(TVEpisode, "specify_episode", _hydrate_episode_from_db_row):
+                wanted = wanted_episodes(show, today - datetime.timedelta(days=1))
+        finally:
+            db.DBConnection.select = original_select
+
+        self.assertEqual([(episode.season, episode.episode) for episode in wanted], [(1, 1)])
+        self.assertEqual(wanted[0].name, "S01E01")
+        self.assertEqual(wanted[0].status, common.WANTED)
+        self.assertEqual(wanted[0].airdate, today)
+        self.assertTrue(seen_rows)
+        self.assertIsNotNone(seen_rows[0])
+        join_queries = [query for query in traced if "FROM tv_episodes JOIN tv_shows" in query]
+        self.assertEqual(len(join_queries), 1)
+
+    def test_backlog_segments_hydrate_from_preloaded_rows(self):
+        today = sc_today()
+        show = _save_show(9602, "Backlog Hydration")
+        _save_episode(show, 1, 1, common.WANTED, today)
+        _save_episode(show, 1, 2, common.WANTED, today)
+        settings.show_list = [show]
+        show.flush_episodes()
+
+        seen_rows = []
+        original = show.get_episode
+
+        def tracking_get_episode(*args, **kwargs):
+            seen_rows.append(kwargs.get("db_row"))
+            return original(*args, **kwargs)
+
+        show.get_episode = tracking_get_episode
+        with patch.object(TVEpisode, "specify_episode", _hydrate_episode_from_db_row):
+            segments = BacklogSearcher._get_segments(show, datetime.date.min)
+        hydrated = sorted(
+            ((episode.season, episode.episode, episode.name, episode.status, episode.airdate) for season in segments.values() for episode in season)
+        )
+
+        self.assertEqual(
+            hydrated,
+            [(1, 1, "S01E01", common.WANTED, today), (1, 2, "S01E02", common.WANTED, today)],
+        )
+        self.assertEqual(len(seen_rows), 2)
+        self.assertTrue(all(row is not None for row in seen_rows))
 
 
 if __name__ == "__main__":

@@ -10,7 +10,6 @@ from sickchill.views.routes import Route
 @Route("/news(/?.*)", name="news")
 class HomeNews(Home):
     def index(self):
-        # noinspection PyBroadException
         try:
             news = settings.versionCheckScheduler.action.check_for_new_news()
         except Exception:

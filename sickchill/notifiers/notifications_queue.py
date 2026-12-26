@@ -114,7 +114,6 @@ class DiscordTask(generic_queue.QueueItem):
         """
         super().run()
 
-        # noinspection PyBroadException
         try:
             logger.debug("Task for {} started".format(self.action_id))
             self.last_result = self._send_discord()

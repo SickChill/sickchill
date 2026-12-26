@@ -330,7 +330,6 @@ def _sickchill_exceptions_generator() -> Generator[tuple[int, str, int], None, N
     logger.info("Checking for scene exception updates from sickchill.github.io")
     url = "https://sickchill.github.io/scene_exceptions/scene_exceptions.json"
 
-    # noinspection PyBroadException
     try:
         session = _get_github_session()
         raw = helpers.getURL(url, session=session, returns="json")

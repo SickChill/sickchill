@@ -154,13 +154,14 @@ class BacklogSearcher(object):
 
         logger.debug(f"Seeing if we need anything from {show.name}")
 
-        con = db.DBConnection()
-        sql_results = con.select(
-            "SELECT status, season, episode, airdate FROM tv_episodes WHERE airdate > ? AND showid = ?", [fromDate.toordinal(), show.indexerid]
-        )
+        episode_rows = show.episode_rows_by_season_episode()
+        from_ordinal = fromDate.toordinal()
 
         # check through the list of statuses to see if we want any
-        for sql_result in sql_results:
+        for sql_result in episode_rows.values():
+            if int(sql_result["airdate"] or 0) <= from_ordinal:
+                continue
+
             cur_status, cur_quality = common.Quality.splitCompositeStatus(int(sql_result["status"] or -1))
 
             if cur_status not in {common.WANTED, common.DOWNLOADED, common.SNATCHED, common.SNATCHED_PROPER}:
@@ -178,7 +179,7 @@ class BacklogSearcher(object):
                 elif cur_quality in allowed_qualities:
                     continue
 
-            episode_object = show.get_episode(sql_result["season"], sql_result["episode"])
+            episode_object = show.get_episode(sql_result["season"], sql_result["episode"], db_row=sql_result)
 
             if episode_object.season not in wanted:
                 wanted[episode_object.season] = [episode_object]

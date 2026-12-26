@@ -58,6 +58,61 @@ $(document).ready(() => {
         $($(this).data('target')).html('').parents('.result-wrapper').addClass('hidden');
     });
 
+    function loadShowEpisodes(show, callback) {
+        if (!show) {
+            callback({});
+            return;
+        }
+
+        if (Object.hasOwn(episodes, show)) { // eslint-disable-line no-undef
+            callback(episodes[show]); // eslint-disable-line no-undef
+            return;
+        }
+
+        $.getJSON(scRoot + '/apibuilder_episodes/', {showid: show})
+            .done(data => {
+                episodes[show] = data || {}; // eslint-disable-line no-undef
+                callback(episodes[show]); // eslint-disable-line no-undef
+            })
+            .fail(() => {
+                callback({});
+            });
+    }
+
+    function clearSelectOptions(select) {
+        if (!select || select.length === 0) {
+            return;
+        }
+
+        select.find('option:gt(0)').remove();
+        select.prop('selectedIndex', 0);
+    }
+
+    function fillEpisodeOptions(select, showEpisodes, season) {
+        select.removeClass('hidden');
+        select.find('option:gt(0)').remove();
+
+        const seasonEpisodes = (showEpisodes && showEpisodes[season]) || [];
+        for (const episode of seasonEpisodes) {
+            select.append($('<option>', {
+                value: episode,
+                label: 'Episode ' + episode,
+            }));
+        }
+    }
+
+    function fillSeasonOptions(select, showEpisodes) {
+        select.removeClass('hidden');
+        select.find('option:gt(0)').remove();
+
+        for (const season of Object.keys(showEpisodes || {})) {
+            select.append($('<option>', {
+                value: season,
+                label: (season === '0') ? 'Specials' : 'Season ' + season,
+            }));
+        }
+    }
+
     // Update the list of episodes
     $('[data-action="update-episodes"]').on('change', function () {
         const command = $(this).data('command');
@@ -69,16 +124,17 @@ $(document).ready(() => {
 
         const season = $(this).val();
         const show = $('[data-command="' + command + '"][name="indexerid"]').val();
+        clearSelectOptions(select);
 
-        select.removeClass('hidden');
-        select.find('option:gt(0)').remove();
+        loadShowEpisodes(show, showEpisodes => {
+            const currentShow = $('[data-command="' + command + '"][name="indexerid"]').val();
+            const currentSeason = $('[data-command="' + command + '"][name="season"]').val();
+            if (currentShow !== show || currentSeason !== season) {
+                return;
+            }
 
-        for (const episode in episodes[show][season]) { // eslint-disable-line no-undef,guard-for-in
-            select.append($('<option>', {
-                value: episodes[show][season][episode], // eslint-disable-line no-undef
-                label: 'Episode ' + episodes[show][season][episode], // eslint-disable-line no-undef
-            }));
-        }
+            fillEpisodeOptions(select, showEpisodes, season);
+        });
     });
 
     // Update the list of seasons
@@ -91,16 +147,18 @@ $(document).ready(() => {
         }
 
         const show = $(this).val();
+        const episodeSelect = $('[data-command="' + command + '"][name="episode"]');
+        clearSelectOptions(select);
+        clearSelectOptions(episodeSelect);
 
-        select.removeClass('hidden');
-        select.find('option:gt(0)').remove();
+        loadShowEpisodes(show, showEpisodes => {
+            const currentShow = $('[data-command="' + command + '"][name="indexerid"]').val();
+            if (currentShow !== show) {
+                return;
+            }
 
-        for (const season in episodes[show]) { // eslint-disable-line no-undef,guard-for-in
-            select.append($('<option>', {
-                value: season,
-                label: (season === 0) ? 'Specials' : 'Season ' + season,
-            }));
-        }
+            fillSeasonOptions(select, showEpisodes);
+        });
     });
 
     // Enable command search

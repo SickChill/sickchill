@@ -1008,7 +1008,6 @@ class Home(WebRoot):
                 host=host, database=settings.NMJ_DATABASE, mount=settings.NMJ_MOUNT
             )
 
-        # noinspection PyPep8
         return '{"message": _("Failed! Make sure your Popcorn is on and NMJ is running. (see Log & Errors -> Debug for detailed info)"), "database": "", "mount": ""}'
 
     def testNMJv2(self):
@@ -1027,7 +1026,6 @@ class Home(WebRoot):
         if result:
             return '{{"message": _("NMJ Database found at: {host}"), "database": "{database}"}}'.format(host=host, database=settings.NMJv2_DATABASE)
 
-        # noinspection PyPep8
         return '{{"message": _("Unable to find NMJ Database at location: {dbloc}. Is the right location selected and PCH running?"), "database": ""}}'.format(
             dbloc=dbloc
         )
@@ -1378,7 +1376,6 @@ class Home(WebRoot):
             else:
                 submenu.append({"title": _("Pause"), "path": f"home/togglePause?show={show_obj.indexerid}", "icon": "fa fa-pause"})
 
-            # noinspection PyPep8
             submenu.append(
                 {
                     "title": _("Remove"),
@@ -1389,9 +1386,7 @@ class Home(WebRoot):
                 }
             )
             submenu.append({"title": _("Re-scan files"), "path": f"home/refreshShow?show={show_obj.indexerid}&force=1", "icon": "fa fa-refresh"})
-            # noinspection PyPep8
             submenu.append({"title": _("Force Full Update"), "path": f"home/updateShow?show={show_obj.indexerid}&force=1", "icon": "fa fa-exchange"})
-            # noinspection PyPep8
             submenu.append(
                 {
                     "title": _("Update show in KODI"),
@@ -1400,7 +1395,6 @@ class Home(WebRoot):
                     "icon": "menu-icon-kodi",
                 }
             )
-            # noinspection PyPep8
             submenu.append(
                 {
                     "title": _("Update show in Emby"),
@@ -1409,7 +1403,6 @@ class Home(WebRoot):
                     "icon": "menu-icon-emby",
                 }
             )
-            # noinspection PyPep8
             submenu.append(
                 {
                     "title": _("Update show in Jellyfin"),
@@ -1420,7 +1413,6 @@ class Home(WebRoot):
             )
             if season_results and int(season_results[-1]["season"]) == 0:
                 if settings.DISPLAY_SHOW_SPECIALS:
-                    # noinspection PyPep8
                     submenu.append(
                         {
                             "title": _("Hide specials"),
@@ -1430,7 +1422,6 @@ class Home(WebRoot):
                         }
                     )
                 else:
-                    # noinspection PyPep8
                     submenu.append(
                         {
                             "title": _("Show specials"),
@@ -1451,7 +1442,6 @@ class Home(WebRoot):
             submenu.append({"title": _("Preview Rename"), "path": f"home/testRename?show={show_obj.indexerid}", "icon": "fa fa-tag"})
 
             if settings.USE_SUBTITLES and show_obj.subtitles and not settings.showQueueScheduler.action.is_being_subtitled(show_obj):
-                # noinspection PyPep8
                 submenu.append({"title": _("Download Subtitles"), "path": f"home/subtitleShow?show={show_obj.indexerid}", "icon": "fa fa-language"})
 
         displayable, episode_categories, ep_counts = collect_display_show_rows(show_obj, sql_results)
@@ -1626,7 +1616,6 @@ class Home(WebRoot):
             out.append("S" + str(season) + ": " + ", ".join(exceptions.names))
         return "<br>".join(out)
 
-    # noinspection PyUnboundLocalVariable
     def editShow(self, direct_call=False):
         """Edit show settings"""
 
@@ -2002,7 +1991,6 @@ class Home(WebRoot):
 
             location = os.path.normpath(location)
 
-            # noinspection PyProtectedMember
             old_location = os.path.normpath(show_obj.get_location)
             # if we change location clear the db of episodes, change it, write to db, and rescan
             if old_location != location:
@@ -2580,17 +2568,14 @@ class Home(WebRoot):
                 logger.warning(f"No Show Object found for show with indexerID: {search_thread.show.indexerid}")
                 return results
 
-            # noinspection PyProtectedMember
             def relative_ep_location(ep_loc, show_loc):
                 """Returns the relative location compared to the show's location"""
                 if ep_loc and show_loc and ep_loc.lower().startswith(show_loc.lower()):
-                    # noinspection IncorrectFormatting
                     return ep_loc[len(show_loc) + 1 :]
 
                 return ep_loc
 
             if isinstance(search_thread, sickchill.search.search_queue.ManualSearchQueueItem):
-                # noinspection PyProtectedMember
                 results.append(
                     {
                         "show": search_thread.show.indexerid,

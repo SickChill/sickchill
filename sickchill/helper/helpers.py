@@ -204,7 +204,6 @@ def remove_file_failed(failed_file):
         failed_file: File to remove
     """
 
-    # noinspection PyBroadException
     try:
         os.remove(failed_file)
     except Exception:
@@ -852,7 +851,6 @@ def create_https_certificates(ssl_cert, ssl_key):
     cert = createCertificate(**params)
 
     # Save the key and certificate to disk
-    # noinspection PyBroadException
     try:
         # Module has no member
         Path(ssl_key).write_bytes(
@@ -950,7 +948,6 @@ def backupVersionedFile(old_file, version):
 def get_lan_ip():
     """Returns IP of system"""
 
-    # noinspection PyBroadException
     try:
         return next(ip for ip in socket.gethostbyname_ex(socket.gethostname())[2] if not ip.startswith("127."))
     except Exception:

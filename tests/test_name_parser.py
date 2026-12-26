@@ -147,7 +147,6 @@ COMBINATION_TEST_CASES = [
     ("Season 02\\03-04-05 - Ep Name.ext", parser.ParseResult(None, None, 2, [3, 4, 5], extra_info="Ep Name"), ["no_season", "season_only"]),
 ]
 
-# noinspection SpellCheckingInspection
 UNICODE_TEST_CASES = [
     (
         "The.Big.Bang.Theory.2x07.The.Panty.Piñata.Polarization.720p.HDTV.x264.AC3-SHELDON.mkv",
@@ -159,7 +158,6 @@ UNICODE_TEST_CASES = [
     ),
 ]
 
-# noinspection SpellCheckingInspection
 FAILURE_CASES = ["7sins-jfcs01e09-720p-bluray-x264"]
 
 # nameQuality must stay equal to scene_quality for these release shapes.
