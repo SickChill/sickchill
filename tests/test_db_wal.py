@@ -493,6 +493,24 @@ class DatabaseWalTests(unittest.TestCase):
         self.assertEqual(seen, [[7]])
         self.assertTrue(sickchill_db.db_wal_active.get(connection.filename) or sickchill_db._reader_connections)
 
+    def test_finished_worker_readers_are_released(self):
+        settings.DB_ENABLE_WAL = True
+        connection = self._open()
+        connection.action("CREATE TABLE IF NOT EXISTS wal_probe (id INTEGER)")
+        connection.action("INSERT INTO wal_probe VALUES (3)")
+
+        def read_from_thread():
+            db.DBConnection(self.filename).select("SELECT id FROM wal_probe")
+
+        for _ in range(3):
+            worker = threading.Thread(target=read_from_thread)
+            worker.start()
+            worker.join()
+            connection.select("SELECT id FROM wal_probe")
+
+        readers = sickchill_db._reader_connections.get(connection.filename) or []
+        self.assertEqual(len(readers), 1)
+
     def test_stop_database_connections_closes_wal_readers(self):
         from SickChill import SickChill
 

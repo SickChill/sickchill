@@ -185,18 +185,45 @@ def _readonly_sqlite_uri(path):
     return Path(path).resolve().as_uri() + "?mode=ro"
 
 
+def _reader_handle(entry):
+    """Return the SQLite connection stored in the reader registry."""
+    if isinstance(entry, tuple):
+        return entry[1]
+    return entry
+
+
+def _close_registered_reader(connection, name):
+    closer = getattr(connection, "close", None)
+    if callable(closer):
+        try:
+            closer()
+        except Exception as error:
+            sys.stderr.write(f"Restore: unable to close database connection {name}: {error}\n")
+
+
+def _discard_finished_readers_locked(filename):
+    """Close readers whose worker threads have already exited. Caller holds the registry lock."""
+    kept = []
+    for entry in _reader_connections.get(filename, []):
+        owner = entry[0] if isinstance(entry, tuple) else None
+        connection = _reader_handle(entry)
+        if owner is not None and owner.is_alive():
+            kept.append(entry if isinstance(entry, tuple) else (owner, connection))
+            continue
+        _close_registered_reader(connection, filename)
+    if kept:
+        _reader_connections[filename] = kept
+    else:
+        _reader_connections.pop(filename, None)
+
+
 def close_reader_connections(filename=None):
     """Close WAL reader connections so restore can replace database files."""
     with _reader_registry_lock:
         names = [filename] if filename is not None else list(_reader_connections)
         for name in names:
-            for connection in _reader_connections.pop(name, []):
-                closer = getattr(connection, "close", None)
-                if callable(closer):
-                    try:
-                        closer()
-                    except Exception as error:
-                        sys.stderr.write(f"Restore: unable to close database connection {name}: {error}\n")
+            for entry in _reader_connections.pop(name, []):
+                _close_registered_reader(_reader_handle(entry), name)
             _reader_generation[name] = _reader_generation.get(name, 0) + 1
             if filename is None:
                 db_wal_active.pop(name, None)
@@ -358,6 +385,9 @@ class DBConnection(object):
         if not db_cons.get(self.filename):
             return None
 
+        with _reader_registry_lock:
+            _discard_finished_readers_locked(self.filename)
+
         generation = _reader_generation.get(self.filename, 0)
         local_map = getattr(_reader_local, "connections", None)
         if local_map is None:
@@ -384,7 +414,7 @@ class DBConnection(object):
             if _reader_generation.get(self.filename, 0) != generation or not db_wal_active.get(self.filename):
                 reader.close()
                 return None
-            _reader_connections.setdefault(self.filename, []).append(reader)
+            _reader_connections.setdefault(self.filename, []).append((threading.current_thread(), reader))
         local_map[self.filename] = (generation, reader)
         return reader
 
@@ -826,11 +856,12 @@ class DBConnection(object):
                             if not self._incoming_release_wins(values, release_state.get(identity, [])):
                                 continue
                             self._remember_release_write(release_state, values)
-                            if identity in winner_index:
-                                pending[winner_index[identity]] = (values, control, True)
-                            else:
-                                winner_index[identity] = len(pending)
-                                pending.append((values, control, True))
+                            previous = winner_index.pop(identity, None)
+                            if previous is not None:
+                                pending.pop(previous)
+                                winner_index = {key: index - 1 if index > previous else index for key, index in winner_index.items()}
+                            winner_index[identity] = len(pending)
+                            pending.append((values, control, True))
                             continue
                         pending.append((values, control, False))
 

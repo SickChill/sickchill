@@ -2,6 +2,7 @@
 
 import os
 import tempfile
+import threading
 from unittest.mock import patch
 
 from sickchill import db, settings
@@ -100,6 +101,45 @@ class EpisodeLoadHydrationTests(conftest.SickChillTestDBCase):
 
         scene_numbering.set_scene_numbering(self.show.indexerid, self.show.indexer, season=1, episode=4, sceneSeason=7, sceneEpisode=8)
         self.assertEqual(scene_numbering.find_scene_numbering(self.show.indexerid, self.show.indexer, 1, 4), (7, 8))
+
+    def test_scene_numbering_cache_does_not_keep_rows_fetched_before_invalidation(self):
+        db.DBConnection().action(
+            "INSERT OR REPLACE INTO scene_numbering (indexer, indexer_id, season, episode, scene_season, scene_episode, absolute_number, scene_absolute_number) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [1, self.show.indexerid, 1, 5, 1, 5, 5, 5],
+        )
+        scene_numbering.invalidate_scene_numbering_cache(self.show.indexerid, self.show.indexer)
+
+        started = threading.Event()
+        release = threading.Event()
+        original_select = db.DBConnection.select
+
+        def blocking_select(self, query, args=None):
+            rows = original_select(self, query, args)
+            if "FROM scene_numbering" in query:
+                started.set()
+                release.wait(2)
+            return rows
+
+        db.DBConnection.select = blocking_select
+        try:
+            worker = threading.Thread(target=scene_numbering.find_scene_numbering, args=(self.show.indexerid, self.show.indexer, 1, 5))
+            worker.start()
+            self.assertTrue(started.wait(2))
+            db.DBConnection().action(
+                "UPDATE scene_numbering SET scene_season = ?, scene_episode = ? WHERE indexer = ? AND indexer_id = ? AND season = ? AND episode = ?",
+                [2, 9, 1, self.show.indexerid, 1, 5],
+            )
+            invalidator = threading.Thread(target=scene_numbering.invalidate_scene_numbering_cache, args=(self.show.indexerid, self.show.indexer))
+            invalidator.start()
+            release.set()
+            worker.join(2)
+            invalidator.join(2)
+        finally:
+            db.DBConnection.select = original_select
+            release.set()
+
+        self.assertEqual(scene_numbering.find_scene_numbering(self.show.indexerid, self.show.indexer, 1, 5), (2, 9))
 
 
 class GetAllEpisodesTests(conftest.SickChillTestDBCase):

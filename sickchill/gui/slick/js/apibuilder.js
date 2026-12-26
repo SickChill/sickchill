@@ -69,10 +69,23 @@ $(document).ready(() => {
             return;
         }
 
-        $.getJSON(scRoot + '/apibuilder_episodes/', {showid: show}, data => {
-            episodes[show] = data || {}; // eslint-disable-line no-undef
-            callback(episodes[show]); // eslint-disable-line no-undef
-        });
+        $.getJSON(scRoot + '/apibuilder_episodes/', {showid: show})
+            .done(data => {
+                episodes[show] = data || {}; // eslint-disable-line no-undef
+                callback(episodes[show]); // eslint-disable-line no-undef
+            })
+            .fail(() => {
+                callback({});
+            });
+    }
+
+    function clearSelectOptions(select) {
+        if (!select || select.length === 0) {
+            return;
+        }
+
+        select.find('option:gt(0)').remove();
+        select.prop('selectedIndex', 0);
     }
 
     function fillEpisodeOptions(select, showEpisodes, season) {
@@ -111,8 +124,15 @@ $(document).ready(() => {
 
         const season = $(this).val();
         const show = $('[data-command="' + command + '"][name="indexerid"]').val();
+        clearSelectOptions(select);
 
         loadShowEpisodes(show, showEpisodes => {
+            const currentShow = $('[data-command="' + command + '"][name="indexerid"]').val();
+            const currentSeason = $('[data-command="' + command + '"][name="season"]').val();
+            if (currentShow !== show || currentSeason !== season) {
+                return;
+            }
+
             fillEpisodeOptions(select, showEpisodes, season);
         });
     });
@@ -127,8 +147,16 @@ $(document).ready(() => {
         }
 
         const show = $(this).val();
+        const episodeSelect = $('[data-command="' + command + '"][name="episode"]');
+        clearSelectOptions(select);
+        clearSelectOptions(episodeSelect);
 
         loadShowEpisodes(show, showEpisodes => {
+            const currentShow = $('[data-command="' + command + '"][name="indexerid"]').val();
+            if (currentShow !== show) {
+                return;
+            }
+
             fillSeasonOptions(select, showEpisodes);
         });
     });

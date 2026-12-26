@@ -274,6 +274,25 @@ class CacheDBTests(conftest.SickChillTestDBCase):
             ("name", "path-b"),
         ]
 
+    def test_mass_upsert_replace_same_release_repeated_url_keeps_last_identity(self):
+        self.cache_db_con.action("UPDATE results SET time = 50 WHERE url = ?", ["url"])
+        first = (dict(self.record[0]), {"url": "old"})
+        first[0]["url"] = "old"
+        first[0]["time"] = 100
+        second = (dict(self.record[0]), {"url": "shared"})
+        second[0]["name"] = "Other.Show.S01E02"
+        second[0]["episodes"] = "|2|"
+        second[0]["url"] = "shared"
+        second[0]["time"] = 110
+        third = (dict(self.record[0]), {"url": "shared"})
+        third[0]["url"] = "shared"
+        third[0]["time"] = 120
+
+        assert self.cache_db_con.mass_upsert("results", [first, second, third], replace_same_release=True)
+
+        rows = self.cache_db_con.select("SELECT name, url FROM results")
+        assert [(row["name"], row["url"]) for row in rows] == [("name", "shared")]
+
 
 if __name__ == "__main__":
     print("==================")

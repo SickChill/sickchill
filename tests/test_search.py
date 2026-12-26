@@ -1343,6 +1343,11 @@ def _save_episode(show, season, episode, status, airdate):
     return episode_object
 
 
+def _hydrate_episode_from_db_row(episode, season, episode_number, allow_indexer=True, db_row=None):
+    _ = allow_indexer
+    episode.load_from_db(season, episode_number, row=db_row)
+
+
 class SearchHydrationTests(conftest.SickChillTestDBCase):
     def test_wanted_episodes_hydrates_from_preloaded_rows(self):
         today = sc_today()
@@ -1369,11 +1374,15 @@ class SearchHydrationTests(conftest.SickChillTestDBCase):
 
         db.DBConnection.select = counting_select
         try:
-            wanted = wanted_episodes(show, today - datetime.timedelta(days=1))
+            with patch.object(TVEpisode, "specify_episode", _hydrate_episode_from_db_row):
+                wanted = wanted_episodes(show, today - datetime.timedelta(days=1))
         finally:
             db.DBConnection.select = original_select
 
         self.assertEqual([(episode.season, episode.episode) for episode in wanted], [(1, 1)])
+        self.assertEqual(wanted[0].name, "S01E01")
+        self.assertEqual(wanted[0].status, common.WANTED)
+        self.assertEqual(wanted[0].airdate, today)
         self.assertTrue(seen_rows)
         self.assertIsNotNone(seen_rows[0])
         join_queries = [query for query in traced if "FROM tv_episodes JOIN tv_shows" in query]
@@ -1395,10 +1404,16 @@ class SearchHydrationTests(conftest.SickChillTestDBCase):
             return original(*args, **kwargs)
 
         show.get_episode = tracking_get_episode
-        segments = BacklogSearcher._get_segments(show, datetime.date.min)
-        episodes = sorted((episode.season, episode.episode) for season in segments.values() for episode in season)
+        with patch.object(TVEpisode, "specify_episode", _hydrate_episode_from_db_row):
+            segments = BacklogSearcher._get_segments(show, datetime.date.min)
+        hydrated = sorted(
+            ((episode.season, episode.episode, episode.name, episode.status, episode.airdate) for season in segments.values() for episode in season)
+        )
 
-        self.assertEqual(episodes, [(1, 1), (1, 2)])
+        self.assertEqual(
+            hydrated,
+            [(1, 1, "S01E01", common.WANTED, today), (1, 2, "S01E02", common.WANTED, today)],
+        )
         self.assertEqual(len(seen_rows), 2)
         self.assertTrue(all(row is not None for row in seen_rows))
 
