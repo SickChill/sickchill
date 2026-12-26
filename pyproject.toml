@@ -199,7 +199,6 @@ lint = [
 
 # --- Tests ---
 pytest = { cmd = "pytest", help = "Run Python tests" }
-test-providers = { cmd = "pytest tests/sickchill_tests/providers/torrent/test_parsing.py", help = "Run provider parsing tests" }
 yarn-test = { cmd = "yarn test", help = "Run frontend tests" }
 
 # Wipe leftover test DBs so scene-exception / cache tests stay deterministic
