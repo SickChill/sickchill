@@ -180,7 +180,6 @@ class TIVOMetadata(generic.GenericMetadata):
                 data.append(f"title : {indexer_show.seriesName}")
                 data.append(f"seriesTitle : {indexer_show.seriesName}")
 
-            # noinspection PyProtectedMember
             data.append(f"episodeTitle : {self.episode_pretty_title(curEpToWrite)}")
 
             # This should be entered for episodic shows and omitted for movies. The standard tivo format is to enter

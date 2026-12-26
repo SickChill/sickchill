@@ -28,6 +28,17 @@ def collect_backlog_overview(shows, connection, backlog_missing_only=False):
     show_counts = {}
     show_categories = {}
     show_sql_results = {}
+    rows_by_show = {current_show.indexerid: [] for current_show in shows}
+
+    show_ids = [current_show.indexerid for current_show in shows]
+    for chunk in db.iter_bind_chunks(show_ids):
+        placeholders = ",".join(["?"] * len(chunk))
+        for row in connection.select(
+            "SELECT showid, status, season, episode, name, airdate FROM tv_episodes WHERE tv_episodes.season IS NOT NULL "
+            f"AND tv_episodes.showid IN ({placeholders}) ORDER BY tv_episodes.showid, tv_episodes.season DESC, tv_episodes.episode DESC",
+            chunk,
+        ):
+            rows_by_show.setdefault(row["showid"], []).append(row)
 
     for current_show in shows:
         episode_counts = {
@@ -42,11 +53,7 @@ def collect_backlog_overview(shows, connection, backlog_missing_only=False):
         }
         episode_categories = {}
 
-        sql_results = connection.select(
-            "SELECT status, season, episode, name, airdate FROM tv_episodes WHERE tv_episodes.season IS NOT NULL "
-            "AND tv_episodes.showid = ? ORDER BY tv_episodes.season DESC, tv_episodes.episode DESC",
-            [current_show.indexerid],
-        )
+        sql_results = rows_by_show.get(current_show.indexerid, [])
 
         for result in sql_results:
             cur_ep_cat = current_show.get_overview(result["status"], backlog=backlog_missing_only)
@@ -503,7 +510,6 @@ class Manage(Home, WebRoot):
 
         return result
 
-    # noinspection PyProtectedMember
     def massEdit(self):
         """
         Render the mass edit page for shows.
@@ -649,7 +655,6 @@ class Manage(Home, WebRoot):
             require_words_value=require_words_value,
         )
 
-    # noinspection PyProtectedMember, PyUnusedLocal
     def massEditSubmit(self):
         """
         Process mass edit form submission for shows.

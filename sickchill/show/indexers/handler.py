@@ -109,7 +109,6 @@ class ShowIndexer(object):
                     result = self.indexers[indexer_num].get_series_by_name(name_query, indexerid, language)
 
                 try:
-                    # noinspection PyUnusedLocal
                     garbage = result.seriesName, result.id  # noqa: F841
                 except AttributeError:
                     logger.debug("Failed to find {} on {}".format(search, self.name(indexer_num)))

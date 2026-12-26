@@ -220,7 +220,6 @@ class PostProcessorTask(generic_queue.QueueItem):
         """
         super().run()
 
-        # noinspection PyBroadException
         try:
             logger.info("Beginning {mode} post processing task: {info}".format(mode=self.mode, info=self.filename or self.directory))
             self.last_result = process_dir(

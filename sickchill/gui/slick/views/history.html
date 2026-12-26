@@ -70,7 +70,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3MucGF0aFxuaW1wb3J0IGRhdGV0aW1lXG5cbmZyb20gc2lja2No
                     {% for hItem in py("history.html", "historyResults") %}{{ push_frame() }}{{ loop_bind(loop, hItem=hItem) }} {{ exec_py("history.html", "curStatus, curQuality = Quality.splitCompositeStatus(int(hItem['action'])) ") }}
                     <tr>
                         <td class="text-center align-middle">
-                            {{ exec_py("history.html", "\n# noinspection PyCallByClass\nair_date = scdatetime.scdatetime.scfdatetime(datetime.datetime.strptime(str(hItem['date']), History.date_format), show_seconds=True)\nisoDate = datetime.datetime.strptime(str(hItem['date']), History.date_format).isoformat()\n") }}
+                            {{ exec_py("history.html", "\nair_date = scdatetime.scdatetime.scfdatetime(datetime.datetime.strptime(str(hItem['date']), History.date_format), show_seconds=True)\nisoDate = datetime.datetime.strptime(str(hItem['date']), History.date_format).isoformat()\n") }}
                             <time class="date" datetime="{{ out("history.html", "isoDate", [], False) }}">{{ out("history.html", "air_date", [], False) }}</time>
                         </td>
                         <td class="tvShow text-center align-middle col-md-3"><a href="{{ out("history.html", "scRoot", [], False) }}/home/displayShow?show={{ out("history.html", "hItem['show_id']", [], False) }}#S{{ out("history.html", "hItem['season']", [], False) }}E{{ out("history.html", "hItem['episode']", [], False) }}">
@@ -161,7 +161,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgb3MucGF0aFxuaW1wb3J0IGRhdGV0aW1lXG5cbmZyb20gc2lja2No
                     {% for hItem in py("history.html", "compactResults") %}{{ push_frame() }}{{ loop_bind(loop, hItem=hItem) }}
                     <tr>
                         <td class="text-center align-middle">
-                            {{ exec_py("history.html", "\n# noinspection PyCallByClass\nair_date = scdatetime.scdatetime.scfdatetime(datetime.datetime.strptime(str(hItem['actions'][0]['time']), History.date_format), show_seconds=True)\nisoDate = datetime.datetime.strptime(str(hItem['actions'][0]['time']), History.date_format).isoformat('T')\n") }}
+                            {{ exec_py("history.html", "\nair_date = scdatetime.scdatetime.scfdatetime(datetime.datetime.strptime(str(hItem['actions'][0]['time']), History.date_format), show_seconds=True)\nisoDate = datetime.datetime.strptime(str(hItem['actions'][0]['time']), History.date_format).isoformat('T')\n") }}
                             <time class="date" datetime="{{ out("history.html", "isoDate", [], False) }}">{{ out("history.html", "air_date", [], False) }}</time>
                         </td>
                         <td class="tvShow align-middle text-center col-md-3">

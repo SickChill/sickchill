@@ -9,6 +9,7 @@ from sickchill.common import DOWNLOADED, SNATCHED, WANTED, HD1080p, Overview, Qu
 from sickchill.helper.network_timezones import sc_today
 from sickchill.search.searchBacklog import BacklogSearcher, normalize_quality_backlog_unit, quality_airdate_allowed, quality_backlog_cutoff
 from sickchill.tv import TVShow
+from sickchill.views.api.webapi import CMDBacklog
 from sickchill.views.manage.index import collect_backlog_overview
 from tests import conftest
 
@@ -100,6 +101,76 @@ class BacklogOverviewCollectTests(conftest.SickChillTestDBCase):
         self.assertEqual(categories["S01E01"], Overview.WANTED)
         self.assertNotIn("S01E02", categories)
         self.assertEqual(categories["S01E03"], Overview.QUAL)
+
+    def test_collects_multiple_shows_from_one_batched_query(self):
+        first = _save_show(8105, "First Show")
+        second = _save_show(8106, "Second Show")
+        _save_episode(first, 1, 2, "First Wanted", WANTED)
+        _save_episode(first, 1, 1, "First Later", WANTED)
+        _save_episode(second, 2, 1, "Second Wanted", WANTED)
+
+        connection = db.DBConnection()
+        traced = []
+        original_select = connection.select
+
+        def counting_select(query, args=None):
+            traced.append(query)
+            return original_select(query, args)
+
+        connection.select = counting_select
+        overview = collect_backlog_overview([first, second], connection)
+
+        episode_queries = [query for query in traced if "FROM tv_episodes" in query]
+        self.assertEqual(len(episode_queries), 1)
+        self.assertEqual(overview["show_counts"][first.indexerid][Overview.WANTED], 2)
+        self.assertEqual(overview["show_counts"][second.indexerid][Overview.WANTED], 1)
+        self.assertEqual([row["episode"] for row in overview["show_sql_results"][first.indexerid]], [2, 1])
+
+    def test_batched_query_chunks_when_show_count_exceeds_bind_limit(self):
+        shows = []
+        for index in range(3):
+            show = _save_show(8110 + index, f"Chunk Show {index}")
+            _save_episode(show, 1, 1, "Wanted Ep", WANTED)
+            shows.append(show)
+
+        connection = db.DBConnection()
+        traced = []
+        original_select = connection.select
+
+        def counting_select(query, args=None):
+            traced.append((query, args))
+            return original_select(query, args)
+
+        connection.select = counting_select
+        original_chunk = db.SQLITE_BIND_CHUNK
+        db.SQLITE_BIND_CHUNK = 2
+        try:
+            overview = collect_backlog_overview(shows, connection)
+        finally:
+            db.SQLITE_BIND_CHUNK = original_chunk
+
+        episode_queries = [query for query, _args in traced if "FROM tv_episodes" in query]
+        self.assertEqual(len(episode_queries), 2)
+
+        self.assertEqual(sum(overview["show_counts"][show.indexerid][Overview.WANTED] for show in shows), 3)
+
+
+class ApiBacklogBatchTests(conftest.SickChillTestDBCase):
+    def test_cmd_backlog_groups_wanted_episodes_and_skips_paused_shows(self):
+        active = _save_show(8301, "API Active")
+        paused = _save_show(8302, "API Paused", paused=True)
+        _save_episode(active, 1, 2, "Wanted Two", WANTED)
+        _save_episode(active, 1, 1, "Wanted One", WANTED)
+        _save_episode(paused, 1, 1, "Paused Wanted", WANTED)
+        settings.show_list = [active, paused]
+
+        payload = CMDBacklog([], {}).run()
+        data = payload["data"]
+
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["indexerid"], active.indexerid)
+        self.assertEqual([episode["episode"] for episode in data[0]["episodes"]], [2, 1])
+        self.assertEqual(data[0]["episodes"][0]["paused"], 0)
 
 
 class QualityBacklogLookbackTests(conftest.SickChillTestDBCase):

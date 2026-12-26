@@ -29,7 +29,6 @@ from sickchill.tv import TVShow
 class ShowQueue(generic_queue.GenericQueue):
     def __init__(self):
         super(ShowQueue, self).__init__()
-        # noinspection SpellCheckingInspection
         self.queue_name = "SHOWQUEUE"
 
     def _is_in_queue(self, show: "TVShow", actions) -> bool:
@@ -289,7 +288,6 @@ class ShowQueueActions(object):
     REFRESH = 1
     ADD = 2
     UPDATE = 3
-    # noinspection SpellCheckingInspection
     FORCEUPDATE = 4
     RENAME = 5
     SUBTITLE = 6
@@ -337,7 +335,6 @@ class ShowQueueItem(generic_queue.QueueItem):
 
 
 class QueueItemAdd(ShowQueueItem):
-    # noinspection PyPep8Naming
     def __init__(
         self,
         indexer,
@@ -509,7 +506,6 @@ class QueueItemAdd(ShowQueueItem):
             except MultipleShowObjectsException as error:
                 # If we have the show in our list, but the location is wrong, lets fix it and refresh!
                 existing_show = Show.find(settings.show_list, self.indexer_id)
-                # noinspection PyProtectedMember
                 if existing_show and not os.path.isdir(existing_show.get_location):
                     new_show = existing_show
                 else:
@@ -892,7 +888,6 @@ class QueueItemRemove(ShowQueueItem):
     def __init__(self, show: "TVShow" = None, full: bool = False):
         super(QueueItemRemove, self).__init__(ShowQueueActions.REMOVE, show)
 
-        # noinspection IncorrectFormatting
         self.priority = generic_queue.QueuePriorities.HIGH**2
         self.full = full
 
@@ -908,7 +903,6 @@ class QueueItemRemove(ShowQueueItem):
                 logger.warning(_("Unable to delete show from Trakt: {show_name}. Error: {error}").format(show_name=self.show.name, error=error))
 
         # If any notification fails, don't stop removal
-        # noinspection PyBroadException
         try:
             notifiers.kodi_notifier.update_library(self.show.name)
             notifiers.plex_notifier.update_library(self.show)

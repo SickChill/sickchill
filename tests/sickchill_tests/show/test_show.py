@@ -119,10 +119,11 @@ class TestTVShow(TVShow):
     def __init__(self, indexer, indexer_id):
         super().__init__(indexer, indexer_id)
 
-    def load_from_db(self):
+    def load_from_db(self, db_row=None, imdb_row=None):
         """
         Override TVShow.loadFromDB to avoid DB access during testing
         """
+        _ = db_row, imdb_row
 
 
 if __name__ == "__main__":

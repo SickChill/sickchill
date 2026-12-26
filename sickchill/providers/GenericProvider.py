@@ -595,7 +595,6 @@ class GenericProvider(object):
 
     @staticmethod
     def hash_from_magnet(magnet):
-        # noinspection PyBroadException
         try:
             torrent_hash = re.findall(r"urn:btih:(\w{32,40})", magnet)[0].upper()
             if len(torrent_hash) == 32:
@@ -619,7 +618,6 @@ class GenericProvider(object):
             if not torrent_hash:
                 return urls, filename
 
-            # noinspection PyBroadException
             try:
                 torrent_name = re.findall("dn=([^&]+)", result.url)[0]
             except Exception:

@@ -181,7 +181,6 @@ def snatch_episode(result: "SearchResult", end_status=SNATCHED):
             sql_l.append(current_episode.get_sql())
 
         if current_episode.status not in Quality.DOWNLOADED:
-            # noinspection PyBroadException
             try:
                 notifiers.notify_snatch(f"{current_episode.naming_pattern('%SN - %Sx%0E - %EN - %QN')} from {result.provider.name}")
             except Exception:
@@ -344,14 +343,14 @@ def wanted_episodes(show, from_date):
     allowed_qualities, preferred_qualities = common.Quality.splitQuality(show.quality)
     all_qualities = list(set(allowed_qualities + preferred_qualities))
 
-    con = db.DBConnection()
-
-    sql_results = con.select(
-        "SELECT status, season, episode FROM tv_episodes WHERE showid = ? AND season > 0 and airdate > ?", [show.indexerid, from_date.toordinal()]
-    )
+    episode_rows = show.episode_rows_by_season_episode()
+    from_ordinal = from_date.toordinal()
 
     # check through the list of statuses to see if we want any
-    for result in sql_results:
+    for result in episode_rows.values():
+        if int(result["season"] or 0) <= 0 or int(result["airdate"] or 0) <= from_ordinal:
+            continue
+
         status, quality = common.Quality.splitCompositeStatus(int(result["status"] or -1))
         if status not in {common.WANTED, common.DOWNLOADED, common.SNATCHED, common.SNATCHED_PROPER}:
             continue
@@ -363,7 +362,7 @@ def wanted_episodes(show, from_date):
             elif quality in allowed_qualities:
                 continue
 
-        episode_object = show.get_episode(result["season"], result["episode"])
+        episode_object = show.get_episode(result["season"], result["episode"], db_row=result)
         episode_object.wantedQuality = [i for i in all_qualities if i > quality and i != common.Quality.UNKNOWN]
         wanted.append(episode_object)
 
@@ -614,7 +613,6 @@ def _search_results_cover_requested(search_results, episodes, search_mode, show)
     return {episode.episode for episode in episodes} <= covered_episodes
 
 
-# noinspection PyPep8Naming
 def search_providers(show, episodes, manual=False, downCurQuality=False):
     """
     Walk providers for information on shows
@@ -630,7 +628,6 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
 
     did_search = False
 
-    # noinspection DuplicatedCode
     original_thread_name = threading.current_thread().name
 
     providers = [x for x in sickchill.providers.sorted_provider_list(settings.RANDOMIZE_PROVIDERS) if x.is_active and x.can_backlog and x.enable_backlog]

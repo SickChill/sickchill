@@ -35,7 +35,6 @@ class SickChillService(win32serviceutil.ServiceFramework):
 
 
 if __name__ == "__main__":
-    # noinspection PyBroadException
     try:
         if len(sys.argv) == 1:
             servicemanager.Initialize()

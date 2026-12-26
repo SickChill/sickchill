@@ -1,20 +1,31 @@
 import os.path
 import re
 import sqlite3
+import sys
 import textwrap
 import threading
 import time
 import traceback
 import warnings
+from contextlib import nullcontext
+from pathlib import Path
 from sqlite3 import OperationalError
 
 from sickchill import logger, settings
 
 db_cons = {}
 db_locks = {}
+db_wal_active = {}
 
 DEFAULT_DB_CACHE_MB = 8
 WAL_MMAP_SIZE = 268435456
+# Stay under SQLite's default SQLITE_MAX_VARIABLE_NUMBER (999).
+SQLITE_BIND_CHUNK = 400
+
+_reader_registry_lock = threading.Lock()
+_reader_connections = {}
+_reader_generation = {}
+_reader_local = threading.local()
 
 
 def db_cache_kib():
@@ -169,6 +180,54 @@ def _log_sql(query):
     return textwrap.dedent(query).strip() if isinstance(query, str) else query
 
 
+def _readonly_sqlite_uri(path):
+    """Return a SQLite URI that opens ``path`` read-only."""
+    return Path(path).resolve().as_uri() + "?mode=ro"
+
+
+def close_reader_connections(filename=None):
+    """Close WAL reader connections so restore can replace database files."""
+    with _reader_registry_lock:
+        names = [filename] if filename is not None else list(_reader_connections)
+        for name in names:
+            for connection in _reader_connections.pop(name, []):
+                closer = getattr(connection, "close", None)
+                if callable(closer):
+                    try:
+                        closer()
+                    except Exception as error:
+                        sys.stderr.write(f"Restore: unable to close database connection {name}: {error}\n")
+            _reader_generation[name] = _reader_generation.get(name, 0) + 1
+            if filename is None:
+                db_wal_active.pop(name, None)
+        if filename is None:
+            db_wal_active.clear()
+
+
+def iter_bind_chunks(values, chunk_size=None):
+    """Yield slices of ``values`` that stay under SQLite's bind-parameter limit."""
+    if chunk_size is None:
+        chunk_size = SQLITE_BIND_CHUNK
+    values = list(values)
+    for start in range(0, len(values), chunk_size):
+        yield values[start : start + chunk_size]
+
+
+def close_all_database_connections():
+    """Close cached writer handles and WAL readers."""
+    close_reader_connections()
+    for filename, connection in list(db_cons.items()):
+        closer = getattr(connection, "close", None)
+        if callable(closer):
+            try:
+                closer()
+            except Exception as error:
+                sys.stderr.write(f"Restore: unable to close database connection {filename}: {error}\n")
+        db_cons.pop(filename, None)
+        db_locks.pop(filename, None)
+        db_wal_active.pop(filename, None)
+
+
 def db_full_path(filename="sickchill.db", suffix=None):
     """
     @param filename: The sqlite database filename to use. If not specified,
@@ -203,10 +262,12 @@ class DBConnection(object):
         try:
             if self.filename not in db_cons or not db_cons[self.filename]:
                 db_locks[self.filename] = threading.Lock()
+                close_reader_connections(self.filename)
 
                 self.connection = sqlite3.connect(self.full_path, timeout=20, check_same_thread=False)
                 configure_sqlite_connection(self.connection, self.full_path, self.filename)
                 db_cons[self.filename] = self.connection
+                db_wal_active[self.filename] = _journal_mode(self.connection) == "wal"
             else:
                 self.connection = db_cons[self.filename]
 
@@ -253,17 +314,18 @@ class DBConnection(object):
             or "database is locked" in exception.args[0]
         )
 
-    def _set_row_factory(self):
+    def _set_row_factory(self, connection=None):
         """
         once lock is acquired we can configure the connection for
         this particular instance of DBConnection
         """
+        target = self.connection if connection is None else connection
         if self.row_type == "dict":
-            self.connection.row_factory = DBConnection._dict_factory
+            target.row_factory = DBConnection._dict_factory
         else:
-            self.connection.row_factory = sqlite3.Row
+            target.row_factory = sqlite3.Row
 
-    def _execute(self, query, args=None, fetchall=False, fetchone=False):
+    def _execute(self, query, args=None, fetchall=False, fetchone=False, connection=None):
         """
         Executes DB query
 
@@ -271,13 +333,15 @@ class DBConnection(object):
         :param args: Arguments in query
         :param fetchall: Boolean to indicate all results must be fetched
         :param fetchone: Boolean to indicate one result must be fetched (to walk results for instance)
+        :param connection: Optional SQLite connection; defaults to the shared writer
         :return: query results
         """
+        target = self.connection if connection is None else connection
         try:
             if not args:
-                sql_results = self.connection.cursor().execute(query)
+                sql_results = target.cursor().execute(query)
             else:
-                sql_results = self.connection.cursor().execute(query, args)
+                sql_results = target.cursor().execute(query, args)
             if fetchall:
                 return sql_results.fetchall()
             elif fetchone:
@@ -286,6 +350,104 @@ class DBConnection(object):
                 return sql_results
         except Exception:
             raise
+
+    def _wal_reader_connection(self):
+        """Return a thread-local read-only WAL connection, or None when readers are unavailable."""
+        if not db_wal_active.get(self.filename):
+            return None
+        if not db_cons.get(self.filename):
+            return None
+
+        generation = _reader_generation.get(self.filename, 0)
+        local_map = getattr(_reader_local, "connections", None)
+        if local_map is None:
+            local_map = {}
+            _reader_local.connections = local_map
+
+        cached = local_map.get(self.filename)
+        if cached and cached[0] == generation:
+            return cached[1]
+
+        try:
+            reader = sqlite3.connect(_readonly_sqlite_uri(self.full_path), uri=True, timeout=20, check_same_thread=False)
+            reader.execute("PRAGMA query_only=ON")
+            reader.execute("PRAGMA busy_timeout=20000")
+            basename = os.path.basename(str(self.filename))
+            if basename in ("sickchill.db", "movies.db"):
+                reader.execute(f"PRAGMA cache_size=-{db_cache_kib()}")
+            reader.execute(f"PRAGMA mmap_size={WAL_MMAP_SIZE}")
+        except Exception as error:
+            logger.debug("WAL reader unavailable for %s (%s); using the writer connection", self.filename, error)
+            return None
+
+        with _reader_registry_lock:
+            if _reader_generation.get(self.filename, 0) != generation or not db_wal_active.get(self.filename):
+                reader.close()
+                return None
+            _reader_connections.setdefault(self.filename, []).append(reader)
+        local_map[self.filename] = (generation, reader)
+        return reader
+
+    def _end_read_transaction(self, connection, started_transaction):
+        """Release a snapshot opened by this read without committing a write."""
+        if started_transaction and connection is not None and getattr(connection, "in_transaction", False):
+            connection.rollback()
+
+    def _read(self, query, args=None, fetchall=False, fetchone=False):
+        """
+        Execute a read-only query without committing.
+
+        WAL databases use a thread-local reader so selects can run beside writes.
+        Other connections keep the shared writer lock and end the read snapshot
+        with rollback instead of commit.
+        """
+        if query is None:
+            return
+
+        assert not (fetchall and fetchone), _("Cannot fetch all and only one at the same time!")
+
+        sql_results = []
+        attempt = 0
+        reader = self._wal_reader_connection()
+
+        while attempt < self.MAX_ATTEMPTS:
+            connection = reader if reader is not None else self.connection
+            lock = nullcontext() if reader is not None else db_locks[self.filename]
+            started_transaction = False
+            try:
+                with lock:
+                    try:
+                        self._set_row_factory(connection)
+                        started_transaction = not bool(getattr(connection, "in_transaction", False))
+                        if settings.DBDEBUG:
+                            if args is None:
+                                logger.log(logger.DB, self.filename + ": " + _log_sql(query))
+                            else:
+                                logger.log(logger.DB, "{filename}: {query} with args {args}".format(filename=self.filename, query=_log_sql(query), args=args))
+
+                        sql_results = self._execute(query, args, fetchall=fetchall, fetchone=fetchone, connection=connection)
+                        self._end_read_transaction(connection, started_transaction)
+                    except Exception:
+                        self._end_read_transaction(connection, started_transaction)
+                        raise
+                break
+            except (sqlite3.OperationalError, sqlite3.DatabaseError) as error:
+                sql_results = []
+                severity = (logger.ERROR, logger.WARNING)[self._is_locked_or_denied(error) and attempt < self.MAX_ATTEMPTS]
+                self._error_log_helper(error, severity, locals(), attempt, "db.select")
+                if severity == logger.ERROR:
+                    raise
+                time.sleep(1)
+                if reader is not None:
+                    reader = self._wal_reader_connection()
+            except Exception as error:
+                sql_results = []
+                self._error_log_helper(error, logger.ERROR, locals(), attempt, "db.select")
+                raise
+
+            attempt += 1
+
+        return sql_results
 
     @staticmethod
     def _write_succeeded(result) -> bool:
@@ -313,7 +475,6 @@ class DBConnection(object):
 
         :return: Integer indicating current DB version
         """
-        # noinspection PyBroadException
         try:
             result = int(self.select_one("SELECT db_version FROM db_version")[0])
             return result
@@ -326,7 +487,6 @@ class DBConnection(object):
 
         :return: Integer indicating current DB major version
         """
-        # noinspection PyBroadException
         try:
             result = int(self.select_one("SELECT db_minor_version FROM db_version")[0])
             return result
@@ -461,7 +621,7 @@ class DBConnection(object):
         :return: query results
         """
 
-        sql_results = self.action(query, args, fetchall=True)
+        sql_results = self._read(query, args, fetchall=True)
 
         if sql_results is None:
             return []
@@ -476,7 +636,7 @@ class DBConnection(object):
         :param args: arguments to query string
         :return: query results
         """
-        sql_results = self.action(query, args, fetchone=True)
+        sql_results = self._read(query, args, fetchone=True)
 
         if sql_results is None:
             return []
@@ -529,8 +689,27 @@ class DBConnection(object):
 
         return as_int(cls._cache_value(row, "time"))
 
+    @staticmethod
+    def _normalize_release_identity(provider, name, indexerid, season, episodes):
+        try:
+            indexerid = int(indexerid)
+        except (TypeError, ValueError):
+            pass
+        try:
+            season = int(season)
+        except (TypeError, ValueError):
+            pass
+        return (provider, name, indexerid, season, episodes)
+
     @classmethod
-    def _incoming_release_wins(cls, value_dict, execute):
+    def _release_identity(cls, value_dict):
+        fields = ("provider", "name", "indexerid", "season", "episodes")
+        if any(value_dict.get(field) is None for field in fields) or value_dict.get("url") is None:
+            return None
+        return cls._normalize_release_identity(*(value_dict[field] for field in fields))
+
+    @classmethod
+    def _incoming_release_wins(cls, value_dict, stored_rows):
         """True when this row should be written.
 
         A new download URL replaces stored copies when its timestamp is at least as new.
@@ -538,17 +717,48 @@ class DBConnection(object):
         seeders. An older timestamp leaves the stored release alone. Rows without a
         release identity fall through to a normal upsert.
         """
-        fields = ("provider", "name", "indexerid", "season", "episodes")
-        if any(value_dict.get(field) is None for field in fields) or value_dict.get("url") is None:
+        if cls._release_identity(value_dict) is None:
             return True
 
-        stored = execute(
-            "SELECT time FROM results WHERE provider = ? AND name = ? AND indexerid = ? AND season = ? AND episodes = ?",
-            [value_dict[field] for field in fields],
-            fetchall=True,
-        )
         incoming = cls._release_rank(value_dict)
-        return all(incoming >= cls._release_rank(row) for row in stored or [])
+        return all(incoming >= cls._release_rank(row) for row in stored_rows or [])
+
+    def _load_release_state(self, query_list):
+        """Load cached release rows for the providers in ``query_list`` once."""
+        providers = []
+        seen = set()
+        for values, _control in query_list:
+            provider = values.get("provider")
+            if provider is None or provider in seen:
+                continue
+            seen.add(provider)
+            providers.append(provider)
+
+        state = {}
+        for chunk in iter_bind_chunks(providers):
+            placeholders = ",".join(["?"] * len(chunk))
+            rows = self._execute(
+                "SELECT provider, name, indexerid, season, episodes, url, time FROM results WHERE provider IN ({0})".format(placeholders),
+                chunk,
+                fetchall=True,
+            )
+            for row in rows or []:
+                key = self._normalize_release_identity(
+                    self._cache_value(row, "provider"),
+                    self._cache_value(row, "name"),
+                    self._cache_value(row, "indexerid"),
+                    self._cache_value(row, "season"),
+                    self._cache_value(row, "episodes"),
+                )
+                state.setdefault(key, []).append(row)
+        return state
+
+    @staticmethod
+    def _remember_release_write(state, value_dict):
+        key = DBConnection._release_identity(value_dict)
+        if key is None:
+            return
+        state[key] = [{"url": value_dict.get("url"), "time": value_dict.get("time")}]
 
     @staticmethod
     def _stale_release_delete(value_dict):
@@ -606,11 +816,26 @@ class DBConnection(object):
             while attempt <= self.MAX_ATTEMPTS:
                 succeeded = True
                 try:
+                    release_state = self._load_release_state(query_list) if replace_same_release else {}
+                    pending = []
+                    winner_index = {}
                     for values, control in query_list:
                         logger.log(log_level, _("{filename}: {query} [{control}]").format(filename=self.filename, query=values, control=control))
-                        if replace_same_release and not self._incoming_release_wins(values, self._execute):
+                        identity = self._release_identity(values) if replace_same_release else None
+                        if identity is not None:
+                            if not self._incoming_release_wins(values, release_state.get(identity, [])):
+                                continue
+                            self._remember_release_write(release_state, values)
+                            if identity in winner_index:
+                                pending[winner_index[identity]] = (values, control, True)
+                            else:
+                                winner_index[identity] = len(pending)
+                                pending.append((values, control, True))
                             continue
-                        if replace_same_release:
+                        pending.append((values, control, False))
+
+                    for values, control, replace_release in pending:
+                        if replace_release:
                             stale = self._stale_release_delete(values)
                             if stale:
                                 self._execute(stale[0], stale[1])

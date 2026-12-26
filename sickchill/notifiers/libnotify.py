@@ -92,7 +92,6 @@ class Notifier(object):
 
         if self.notify_initialized and settings.USE_LIBNOTIFY | force:
             icon = os.path.join(settings.PROG_DIR, "gui", settings.GUI_NAME, "images", "ico", "favicon-120.png")
-            # noinspection PyBroadException
             try:
                 n = Notify.Notification.new(title, message, icon)
                 return n.show()

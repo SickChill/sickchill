@@ -241,6 +241,39 @@ class CacheDBTests(conftest.SickChillTestDBCase):
         assert "idx_results_release" in detail
         assert self.cache_db_con.select("SELECT url FROM results WHERE url = ?", ["url"])
 
+    def test_mass_upsert_replace_same_release_loads_provider_rows_once(self):
+        self.cache_db_con.action("UPDATE results SET time = 50 WHERE url = ?", ["url"])
+        first = (dict(self.record[0]), {"url": "path-a"})
+        first[0]["url"] = "path-a"
+        first[0]["time"] = 100
+        second = (dict(self.record[0]), {"url": "path-b"})
+        second[0]["url"] = "path-b"
+        second[0]["time"] = 120
+        other = (dict(self.record[0]), {"url": "other-b"})
+        other[0]["name"] = "Other.Show.S01E02"
+        other[0]["episodes"] = "|2|"
+        other[0]["url"] = "other-b"
+        other[0]["time"] = 90
+
+        traced = []
+        self.cache_db_con.connection.set_trace_callback(traced.append)
+        try:
+            assert self.cache_db_con.mass_upsert("results", [first, second, other], replace_same_release=True)
+        finally:
+            self.cache_db_con.connection.set_trace_callback(None)
+
+        release_selects = [
+            statement
+            for statement in traced
+            if statement.lstrip().upper().startswith("SELECT") and "FROM RESULTS" in statement.upper() and "PROVIDER" in statement.upper()
+        ]
+        assert len(release_selects) == 1
+        rows = self.cache_db_con.select("SELECT name, url FROM results")
+        assert sorted((row["name"], row["url"]) for row in rows) == [
+            ("Other.Show.S01E02", "other-b"),
+            ("name", "path-b"),
+        ]
+
 
 if __name__ == "__main__":
     print("==================")

@@ -58,6 +58,48 @@ $(document).ready(() => {
         $($(this).data('target')).html('').parents('.result-wrapper').addClass('hidden');
     });
 
+    function loadShowEpisodes(show, callback) {
+        if (!show) {
+            callback({});
+            return;
+        }
+
+        if (Object.hasOwn(episodes, show)) { // eslint-disable-line no-undef
+            callback(episodes[show]); // eslint-disable-line no-undef
+            return;
+        }
+
+        $.getJSON(scRoot + '/apibuilder_episodes/', {showid: show}, data => {
+            episodes[show] = data || {}; // eslint-disable-line no-undef
+            callback(episodes[show]); // eslint-disable-line no-undef
+        });
+    }
+
+    function fillEpisodeOptions(select, showEpisodes, season) {
+        select.removeClass('hidden');
+        select.find('option:gt(0)').remove();
+
+        const seasonEpisodes = (showEpisodes && showEpisodes[season]) || [];
+        for (const episode of seasonEpisodes) {
+            select.append($('<option>', {
+                value: episode,
+                label: 'Episode ' + episode,
+            }));
+        }
+    }
+
+    function fillSeasonOptions(select, showEpisodes) {
+        select.removeClass('hidden');
+        select.find('option:gt(0)').remove();
+
+        for (const season of Object.keys(showEpisodes || {})) {
+            select.append($('<option>', {
+                value: season,
+                label: (season === '0') ? 'Specials' : 'Season ' + season,
+            }));
+        }
+    }
+
     // Update the list of episodes
     $('[data-action="update-episodes"]').on('change', function () {
         const command = $(this).data('command');
@@ -70,15 +112,9 @@ $(document).ready(() => {
         const season = $(this).val();
         const show = $('[data-command="' + command + '"][name="indexerid"]').val();
 
-        select.removeClass('hidden');
-        select.find('option:gt(0)').remove();
-
-        for (const episode in episodes[show][season]) { // eslint-disable-line no-undef,guard-for-in
-            select.append($('<option>', {
-                value: episodes[show][season][episode], // eslint-disable-line no-undef
-                label: 'Episode ' + episodes[show][season][episode], // eslint-disable-line no-undef
-            }));
-        }
+        loadShowEpisodes(show, showEpisodes => {
+            fillEpisodeOptions(select, showEpisodes, season);
+        });
     });
 
     // Update the list of seasons
@@ -92,15 +128,9 @@ $(document).ready(() => {
 
         const show = $(this).val();
 
-        select.removeClass('hidden');
-        select.find('option:gt(0)').remove();
-
-        for (const season in episodes[show]) { // eslint-disable-line no-undef,guard-for-in
-            select.append($('<option>', {
-                value: season,
-                label: (season === 0) ? 'Specials' : 'Season ' + season,
-            }));
-        }
+        loadShowEpisodes(show, showEpisodes => {
+            fillSeasonOptions(select, showEpisodes);
+        });
     });
 
     // Enable command search

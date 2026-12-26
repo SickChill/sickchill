@@ -146,7 +146,6 @@ class AddShows(Home):
                 )
             )
             for term in search_terms:
-                # noinspection PyBroadException
                 try:
                     indexer_results = indexer_object.search(term, language=lang, exact=exact)
                 except Exception:
@@ -229,20 +228,17 @@ class AddShows(Home):
 
         main_db_con = db.DBConnection()
         for root_dir in root_dirs:
-            # noinspection PyBroadException
             try:
                 file_list = os.listdir(root_dir)
             except Exception:  # noqa: S112
                 continue
 
             for cur_file in file_list:
-                # noinspection PyBroadException
                 try:
                     cur_path = os.path.normpath(os.path.join(root_dir, cur_file))
                     if not os.path.isdir(cur_path):
                         continue
                     # ignore Synology folders
-                    # noinspection SpellCheckingInspection
                     if cur_file.lower() in ["#recycle", "@eadir"]:
                         continue
                 except Exception:  # noqa: S112

@@ -17,8 +17,9 @@ from typing import List, Union
 
 import sickchill.start
 from sickchill import logger, settings
+from sickchill.common import UNAIRED, WANTED
 from sickchill.helper.common import choose_data_dir
-from sickchill.helper.network_timezones import sc_now
+from sickchill.helper.network_timezones import sc_now, sc_today
 from sickchill.init_helpers import check_installed, format_git_revision, get_current_version, remove_pid_file, setup_gettext
 from sickchill.movies import MovieList
 from sickchill.process.name_parser.parser import NameParser, ParseResult
@@ -26,9 +27,7 @@ from sickchill.process.name_parser.parser import NameParser, ParseResult
 setup_gettext()
 
 mimetypes.add_type("text/css", ".css")
-# noinspection SpellCheckingInspection
 mimetypes.add_type("application/sfont", ".otf")
-# noinspection SpellCheckingInspection
 mimetypes.add_type("application/sfont", ".ttf")
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("application/font-woff", ".woff")
@@ -74,7 +73,6 @@ class SickChill:
         """
         Remove the old template cache directory.
         """
-        # noinspection PyBroadException
         try:
             cache_folder = os.path.join(settings.CACHE_DIR, "mako")
             if os.path.isdir(cache_folder):
@@ -266,7 +264,15 @@ class SickChill:
         logger.debug("Loading initial show list")
 
         main_db_con = db.DBConnection()
-        sql_results = main_db_con.select("SELECT indexer, indexer_id, location FROM tv_shows;")
+        sql_results = main_db_con.select("SELECT * FROM tv_shows;")
+        imdb_rows = {int(row["indexer_id"]): row for row in main_db_con.select("SELECT * FROM imdb_info")}
+        next_airdates = {
+            int(row["showid"]): row["airdate"]
+            for row in main_db_con.select(
+                "SELECT showid, MIN(airdate) AS airdate FROM tv_episodes WHERE airdate >= ? AND status IN (?, ?) GROUP BY showid",
+                [sc_today().toordinal(), UNAIRED, WANTED],
+            )
+        }
 
         settings.show_list = []
         for sql_show in sql_results:
@@ -274,8 +280,14 @@ class SickChill:
                 break
 
             try:
-                cur_show = TVShow(sql_show["indexer"], sql_show["indexer_id"])
-                cur_show.next_episode()
+                indexer_id = int(sql_show["indexer_id"])
+                cur_show = TVShow(
+                    sql_show["indexer"],
+                    indexer_id,
+                    db_row=sql_show,
+                    imdb_row=imdb_rows.get(indexer_id),
+                    next_airdate=next_airdates.get(indexer_id, ""),
+                )
                 settings.show_list.append(cur_show)
             except Exception as error:
                 logger.exception("There was an error creating the show in {}: Error {}".format(sql_show["location"], error))
@@ -289,15 +301,7 @@ class SickChill:
     @staticmethod
     def stop_database_connections():
         """Close cached SQLite handles so restore can replace the database files."""
-        for filename, connection in list(db.db_cons.items()):
-            closer = getattr(connection, "close", None)
-            if callable(closer):
-                try:
-                    closer()
-                except Exception as error:
-                    sys.stderr.write(f"Restore: unable to close database connection {filename}: {error}\n")
-            db.db_cons.pop(filename, None)
-            db.db_locks.pop(filename, None)
+        db.close_all_database_connections()
 
     @staticmethod
     def _put_back_retired_files(moved):
@@ -353,7 +357,6 @@ class SickChill:
         :param dst_dir: Directory to restore to
         :return:
         """
-        # noinspection PyBroadException
         installed = []
         current_file = None
         try:
@@ -423,7 +426,6 @@ class SickChill:
                 logger.info("Shutting down web server")
                 self.web_server.shutdown()
 
-                # noinspection PyBroadException
                 try:
                     self.web_server.join(10)
                 except Exception:
@@ -442,9 +444,7 @@ class SickChill:
                         logger.warning("Web server did not stop; not spawning a new process. Start SickChill again manually.")
                     else:
                         popen_list += settings.MY_ARGS
-                        # noinspection SpellCheckingInspection
                         if "--nolaunch" not in popen_list:
-                            # noinspection SpellCheckingInspection
                             popen_list += ["--nolaunch"]
                         logger.info("Restarting SickChill with {options}".format(options=popen_list))
                         # shutdown the logger to make sure it's released the logfile BEFORE it restarts SC.

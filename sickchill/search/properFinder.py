@@ -23,7 +23,6 @@ class ProperFinder(object):
     def __init__(self):
         self.amActive = False
 
-    # noinspection PyUnusedLocal
     def run(self, force=False):
         """
         Schedule a proper search on the SearchQueue (low priority) so it does not
@@ -489,7 +488,6 @@ class ProperFinder(object):
 
         last_proper_search = datetime.date.min
 
-        # noinspection PyBroadException
         try:
             last_proper_search = datetime.date.fromordinal(int(sql_results[0]["last_proper_search"]))
         except Exception:
