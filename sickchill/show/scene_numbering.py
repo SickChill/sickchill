@@ -42,10 +42,13 @@ def _scene_numbering_maps(indexer_id, indexer):
             return cached
 
         main_db_con = db.DBConnection()
-        rows = main_db_con.select(
+        rows = main_db_con.try_select(
             "SELECT season, episode, absolute_number, scene_season, scene_episode, scene_absolute_number FROM scene_numbering WHERE indexer = ? and indexer_id = ?",
             [int(indexer), int(indexer_id)],
         )
+        if rows is None:
+            return {"episodes": {}, "absolute": {}}
+
         episodes = {}
         absolute = {}
         for row in rows:

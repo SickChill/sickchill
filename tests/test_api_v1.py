@@ -73,6 +73,23 @@ class ApiBuilderEpisodeLoadTests(conftest.SickChillTestDBCase):
         self.assertEqual(payload["1"], [1, 2])
         self.assertNotIn("2", payload)
 
+    def test_apibuilder_episodes_reports_a_failed_read(self):
+        show = _save_show(9803, "Builder Show C")
+        _save_episode(show, 1, 1)
+
+        handler = self._handler()
+        statuses = []
+        handler.set_status = lambda status_code, reason=None: statuses.append(status_code)
+
+        with patch("sickchill.views.index.db.DBConnection.try_select", return_value=None):
+            payload = json.loads(handler.apibuilder_episodes(show.indexerid))
+
+        self.assertEqual(payload, {})
+        self.assertEqual(statuses, [503])
+
+        recovered = json.loads(handler.apibuilder_episodes(show.indexerid))
+        self.assertEqual(recovered["1"], [1])
+
 
 class APITestEpisodes(unittest.TestCase):
     """

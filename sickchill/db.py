@@ -439,6 +439,7 @@ class DBConnection(object):
         sql_results = []
         attempt = 0
         reader = self._wal_reader_connection()
+        succeeded = False
 
         while attempt < self.MAX_ATTEMPTS:
             connection = reader if reader is not None else self.connection
@@ -460,6 +461,7 @@ class DBConnection(object):
                     except Exception:
                         self._end_read_transaction(connection, started_transaction)
                         raise
+                succeeded = True
                 break
             except (sqlite3.OperationalError, sqlite3.DatabaseError) as error:
                 sql_results = []
@@ -476,6 +478,9 @@ class DBConnection(object):
                 raise
 
             attempt += 1
+
+        if not succeeded:
+            return None
 
         return sql_results
 
@@ -657,6 +662,10 @@ class DBConnection(object):
             return []
 
         return sql_results
+
+    def try_select(self, query, args=None):
+        """Return select rows, or None when the read failed after retries."""
+        return self._read(query, args, fetchall=True)
 
     def select_one(self, query, args=None):
         """
@@ -856,16 +865,18 @@ class DBConnection(object):
                             if not self._incoming_release_wins(values, release_state.get(identity, [])):
                                 continue
                             self._remember_release_write(release_state, values)
-                            previous = winner_index.pop(identity, None)
+                            previous = winner_index.get(identity)
                             if previous is not None:
-                                pending.pop(previous)
-                                winner_index = {key: index - 1 if index > previous else index for key, index in winner_index.items()}
+                                pending[previous] = None
                             winner_index[identity] = len(pending)
                             pending.append((values, control, True))
                             continue
                         pending.append((values, control, False))
 
-                    for values, control, replace_release in pending:
+                    for entry in pending:
+                        if entry is None:
+                            continue
+                        values, control, replace_release = entry
                         if replace_release:
                             stale = self._stale_release_delete(values)
                             if stale:

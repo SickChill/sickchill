@@ -205,10 +205,13 @@ class WebRoot(WebHandler):
         showid = try_int(showid if showid is not None else self.get_query_argument("showid", default=None), None)
         episodes = {}
         if showid:
-            results = db.DBConnection(row_type="dict").select(
+            results = db.DBConnection(row_type="dict").try_select(
                 "SELECT episode, season FROM tv_episodes WHERE showid = ? ORDER BY season, episode",
                 [showid],
             )
+            if results is None:
+                self.set_status(503)
+                return json.dumps(episodes)
             for result in results:
                 episodes.setdefault(result["season"], []).append(result["episode"])
         return json.dumps(episodes)

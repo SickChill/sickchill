@@ -75,19 +75,19 @@ class EpisodeLoadHydrationTests(conftest.SickChillTestDBCase):
         scene_numbering.invalidate_scene_numbering_cache(self.show.indexerid, self.show.indexer)
 
         traced = []
-        original_select = db.DBConnection.select
+        original_select = db.DBConnection.try_select
 
         def counting_select(self, query, args=None):
             traced.append(query)
             return original_select(self, query, args)
 
-        db.DBConnection.select = counting_select
+        db.DBConnection.try_select = counting_select
         try:
             first = scene_numbering.find_scene_numbering(self.show.indexerid, self.show.indexer, 1, 1)
             second = scene_numbering.find_scene_numbering(self.show.indexerid, self.show.indexer, 1, 1)
             absolute = scene_numbering.find_scene_absolute_numbering(self.show.indexerid, self.show.indexer, 1)
         finally:
-            db.DBConnection.select = original_select
+            db.DBConnection.try_select = original_select
 
         self.assertEqual(first, (2, 3))
         self.assertEqual(second, (2, 3))
@@ -112,7 +112,7 @@ class EpisodeLoadHydrationTests(conftest.SickChillTestDBCase):
 
         started = threading.Event()
         release = threading.Event()
-        original_select = db.DBConnection.select
+        original_select = db.DBConnection.try_select
 
         def blocking_select(self, query, args=None):
             rows = original_select(self, query, args)
@@ -121,7 +121,7 @@ class EpisodeLoadHydrationTests(conftest.SickChillTestDBCase):
                 release.wait(2)
             return rows
 
-        db.DBConnection.select = blocking_select
+        db.DBConnection.try_select = blocking_select
         try:
             worker = threading.Thread(target=scene_numbering.find_scene_numbering, args=(self.show.indexerid, self.show.indexer, 1, 5))
             worker.start()
@@ -136,10 +136,34 @@ class EpisodeLoadHydrationTests(conftest.SickChillTestDBCase):
             worker.join(2)
             invalidator.join(2)
         finally:
-            db.DBConnection.select = original_select
+            db.DBConnection.try_select = original_select
             release.set()
 
         self.assertEqual(scene_numbering.find_scene_numbering(self.show.indexerid, self.show.indexer, 1, 5), (2, 9))
+
+    def test_scene_numbering_cache_does_not_keep_a_failed_read(self):
+        db.DBConnection().action(
+            "INSERT OR REPLACE INTO scene_numbering (indexer, indexer_id, season, episode, scene_season, scene_episode, absolute_number, scene_absolute_number) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [1, self.show.indexerid, 1, 6, 3, 4, 6, 6],
+        )
+        scene_numbering.invalidate_scene_numbering_cache(self.show.indexerid, self.show.indexer)
+
+        original_select = db.DBConnection.try_select
+        failed = {"done": False}
+
+        def fail_once(self, query, args=None):
+            if "FROM scene_numbering" in query and not failed["done"]:
+                failed["done"] = True
+                return None
+            return original_select(self, query, args)
+
+        db.DBConnection.try_select = fail_once
+        try:
+            self.assertIsNone(scene_numbering.find_scene_numbering(self.show.indexerid, self.show.indexer, 1, 6))
+            self.assertEqual(scene_numbering.find_scene_numbering(self.show.indexerid, self.show.indexer, 1, 6), (3, 4))
+        finally:
+            db.DBConnection.try_select = original_select
 
 
 class GetAllEpisodesTests(conftest.SickChillTestDBCase):
