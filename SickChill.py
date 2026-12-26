@@ -294,8 +294,8 @@ class SickChill:
             if callable(closer):
                 try:
                     closer()
-                except Exception:
-                    pass
+                except Exception as error:
+                    sys.stderr.write(f"Restore: unable to close database connection {filename}: {error}\n")
             db.db_cons.pop(filename, None)
             db.db_locks.pop(filename, None)
 
@@ -388,6 +388,7 @@ class SickChill:
                 logger.error(restore_message)
                 logger.error(traceback.format_exc())
             except Exception:
+                # Restore runs before sickchill.start.initialize() sets up logging; the same message and traceback were already written to stderr.
                 pass
             for moved, dst_file in reversed(installed):
                 try:
@@ -402,6 +403,7 @@ class SickChill:
                         logger.error(rollback_message)
                         logger.error(traceback.format_exc())
                     except Exception:
+                        # Restore runs before sickchill.start.initialize() sets up logging; the same message and traceback were already written to stderr.
                         pass
             sys.stderr.write("Restore: original files were put back where possible.\n")
             return False

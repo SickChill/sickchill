@@ -922,8 +922,8 @@ def backupVersionedFile(old_file, version):
             if is_sqlite and os.path.isfile(new_file):
                 try:
                     os.remove(new_file)
-                except OSError:
-                    pass
+                except OSError as remove_error:
+                    logger.debug(_("Unable to remove failed backup {new_file}: {error}").format(new_file=new_file, error=remove_error))
             logger.warning(
                 _("There was a problem while trying to back up {old_file} to {new_file}. Error: {error}").format(
                     old_file=old_file, new_file=new_file, error=error
