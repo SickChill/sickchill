@@ -792,6 +792,28 @@ class DBConnection(object):
                 state.setdefault(key, []).append(row)
         return state
 
+    @classmethod
+    def _release_url_identities(cls, state):
+        identities = {}
+        for key, rows in (state or {}).items():
+            for row in rows or []:
+                url = cls._cache_value(row, "url")
+                if url is None:
+                    continue
+                identities.setdefault(url, set()).add(key)
+        return identities
+
+    @staticmethod
+    def _remember_url_identity(url_identities, value_dict, identity):
+        url = value_dict.get("url")
+        if url is None or identity is None:
+            return
+        url_identities.setdefault(url, set()).add(identity)
+
+    @staticmethod
+    def _url_used_by_other_release(url_identities, url, identity):
+        return bool(url_identities.get(url, set()) - {identity})
+
     @staticmethod
     def _remember_release_write(state, value_dict):
         key = DBConnection._release_identity(value_dict)
@@ -856,6 +878,7 @@ class DBConnection(object):
                 succeeded = True
                 try:
                     release_state = self._load_release_state(query_list) if replace_same_release else {}
+                    url_identities = self._release_url_identities(release_state)
                     pending = []
                     winner_index = {}
                     for values, control in query_list:
@@ -865,9 +888,15 @@ class DBConnection(object):
                             if not self._incoming_release_wins(values, release_state.get(identity, [])):
                                 continue
                             self._remember_release_write(release_state, values)
+                            self._remember_url_identity(url_identities, values, identity)
                             previous = winner_index.get(identity)
                             if previous is not None:
-                                pending[previous] = None
+                                previous_url = pending[previous][0].get("url")
+                                # Keep a transfer write when another release owns or wrote that URL.
+                                # Dropping it would leave the shared URL under the earlier release
+                                # after this release rotates to a replacement URL.
+                                if not self._url_used_by_other_release(url_identities, previous_url, identity):
+                                    pending[previous] = None
                             winner_index[identity] = len(pending)
                             pending.append((values, control, True))
                             continue

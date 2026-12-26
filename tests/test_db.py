@@ -293,6 +293,43 @@ class CacheDBTests(conftest.SickChillTestDBCase):
         rows = self.cache_db_con.select("SELECT name, url FROM results")
         assert [(row["name"], row["url"]) for row in rows] == [("name", "shared")]
 
+    def test_mass_upsert_replace_same_release_keeps_url_transfer_before_replacement(self):
+        self.cache_db_con.action("UPDATE results SET time = 50 WHERE url = ?", ["url"])
+        first = (dict(self.record[0]), {"url": "shared"})
+        first[0]["url"] = "shared"
+        first[0]["time"] = 100
+        second = (dict(self.record[0]), {"url": "shared"})
+        second[0]["name"] = "Other.Show.S01E02"
+        second[0]["episodes"] = "|2|"
+        second[0]["url"] = "shared"
+        second[0]["time"] = 110
+        third = (dict(self.record[0]), {"url": "replacement"})
+        third[0]["name"] = "Other.Show.S01E02"
+        third[0]["episodes"] = "|2|"
+        third[0]["url"] = "replacement"
+        third[0]["time"] = 120
+
+        assert self.cache_db_con.mass_upsert("results", [first, second, third], replace_same_release=True)
+        rows = self.cache_db_con.select("SELECT name, url FROM results")
+        assert [(row["name"], row["url"]) for row in rows] == [("Other.Show.S01E02", "replacement")]
+
+    def test_mass_upsert_replace_same_release_transfers_stored_url_before_replacement(self):
+        self.cache_db_con.action("UPDATE results SET url = ?, time = 50 WHERE url = ?", ["shared", "url"])
+        transfer = (dict(self.record[0]), {"url": "shared"})
+        transfer[0]["name"] = "Other.Show.S01E02"
+        transfer[0]["episodes"] = "|2|"
+        transfer[0]["url"] = "shared"
+        transfer[0]["time"] = 110
+        replacement = (dict(self.record[0]), {"url": "replacement"})
+        replacement[0]["name"] = "Other.Show.S01E02"
+        replacement[0]["episodes"] = "|2|"
+        replacement[0]["url"] = "replacement"
+        replacement[0]["time"] = 120
+
+        assert self.cache_db_con.mass_upsert("results", [transfer, replacement], replace_same_release=True)
+        rows = self.cache_db_con.select("SELECT name, url FROM results")
+        assert [(row["name"], row["url"]) for row in rows] == [("Other.Show.S01E02", "replacement")]
+
 
 if __name__ == "__main__":
     print("==================")
