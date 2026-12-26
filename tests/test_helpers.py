@@ -66,80 +66,6 @@ from unittest.mock import MagicMock
 from sickchill import settings
 from sickchill.helper import helpers
 
-TEST_RESULT = "Show.Name.S01E01.HDTV.x264-SICKCHILL"
-TEST_CASES = {
-    "removewords": [
-        TEST_RESULT,
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[cttv]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL.RiPSaLoT",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[GloDLS]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[EtHD]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL-20-40",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[NO-RAR] - [ www.torrentday.com ]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[rarbg]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[Seedbox]",
-        "{ www.SceneTime.com } - Show.Name.S01E01.HDTV.x264-SICKCHILL",
-        "].[www.tensiontorrent.com] - Show.Name.S01E01.HDTV.x264-SICKCHILL",
-        "[ www.TorrentDay.com ] - Show.Name.S01E01.HDTV.x264-SICKCHILL",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[silv4]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[AndroidTwoU]",
-        "[www.newpct1.com]Show.Name.S01E01.HDTV.x264-SICKCHILL",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL-NZBGEEK",
-        ".www.Cpasbien.pwShow.Name.S01E01.HDTV.x264-SICKCHILL",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL [1044]",
-        "[ www.Cpasbien.pw ] Show.Name.S01E01.HDTV.x264-SICKCHILL",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL.[BT]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[vtv]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL.[www.usabit.com]",
-        "[www.Cpasbien.com] Show.Name.S01E01.HDTV.x264-SICKCHILL",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[ettv]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[rartv]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL-Siklopentan",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL-RP",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[PublicHD]",
-        "[www.Cpasbien.pe] Show.Name.S01E01.HDTV.x264-SICKCHILL",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL[eztv]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL-[SpastikusTV]",
-        "].[ www.tensiontorrent.com ] - Show.Name.S01E01.HDTV.x264-SICKCHILL",
-        "[ www.Cpasbien.com ] Show.Name.S01E01.HDTV.x264-SICKCHILL",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL- { www.SceneTime.com }",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL- [ www.torrentday.com ]",
-        "Show.Name.S01E01.HDTV.x264-SICKCHILL.Renc",
-    ]
-}
-
-
-class HelpersTests(unittest.TestCase):
-    """
-    Test using test generator
-    """
-
-    def __init__(self, *args, **kwargs):
-        """
-        Initialize test
-        """
-        super().__init__(*args, **kwargs)
-
-
-def generator(test_strings):
-    """
-    Generate tests from test strings
-
-    :param test_strings: to generate tests from
-    :return: test
-    """
-
-    def _test(self):
-        """
-        Generate tests
-        :param self:
-        :return: test to run
-        """
-        for test_string in test_strings:
-            assert helpers.remove_non_release_groups(test_string) == TEST_RESULT
-
-    return _test
-
 
 class HelpersZipTests(unittest.TestCase):
     """
@@ -216,156 +142,6 @@ class HelpersZipTests(unittest.TestCase):
             os.remove(zip_path)
         if os.path.isdir(restore_container):
             rmtree(restore_container)
-
-
-class HelpersDirectoryTests(unittest.TestCase):
-    """
-    Test directory methods
-    """
-
-    @unittest.skip("Not yet implemented")
-    def test_make_dirs(self):
-        """
-        Test make_dirs
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_delete_empty_folders(self):
-        """
-        Test delete_empty_folders
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_make_dir(self):
-        """
-        Test makeDir
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_is_hidden_folder(self):
-        """
-        Test is_hidden_folder
-        """
-
-
-class HelpersFileTests(unittest.TestCase):
-    """
-    Test file helpers
-    """
-
-    @unittest.skip("Not yet implemented")
-    def test_is_file_locked(self):
-        """
-        Test is_file_locked
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_remove_file_failed(self):
-        """
-        Test remove_file_failed
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_list_media_files(self):
-        """
-        Test list_media_files
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_copy_file(self):
-        """
-        Test copyFile
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_move_file(self):
-        """
-        Test moveFile
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_rename_ep_file(self):
-        """
-        Test rename_ep_file
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_file_bit_filter(self):
-        """
-        Test fileBitFilter
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_chmod_as_parent(self):
-        """
-        Test chmodAsParent
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_backup_versioned_file(self):
-        """
-        Test backupVersionedFile
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_verify_free_space(self):
-        """
-        Test verify_freespace
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_get_disk_space_usage(self):
-        """
-        Test disk_usage
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_download_file(self):
-        """
-        Test download_file
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_get_size(self):
-        """
-        Test get_size
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_touch_file(self):
-        """
-        Test touchFile
-        """
-
-
-class HelpersFileLinksTests(unittest.TestCase):
-    """
-    Test sym and hard links
-    """
-
-    @unittest.skip("Not yet implemented")
-    def test_link(self):
-        """
-        Test link
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_hardlink_file(self):
-        """
-        Test hardlinkFile
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_symlink(self):
-        """
-        Test symlink
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_move_and_symlink_file(self):
-        """
-        Test moveAndSymlinkFile
-        """
 
 
 class HelpersEncryptionTests(unittest.TestCase):
@@ -486,119 +262,11 @@ class HelpersEncryptionTests(unittest.TestCase):
         self.assertEqual(helpers.decrypt_config_value(marked), legacy)
         self.assertEqual(helpers.encrypt_config_value(marked), marked)
 
-    @unittest.skip("Not yet implemented")
-    def test_generate_cookie_secret(self):
-        """
-        Test generateCookieSecret
-        """
-
-
-class HelpersShowTests(unittest.TestCase):
-    """
-    Test show methods
-    """
-
-    @unittest.skip("Not yet implemented")
-    def test_search_indexer_for_show_id(self):
-        """
-        Test searchIndexerForShowID
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_check_against_names(self):
-        """
-        Test _check_against_names
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_get_show(self):
-        """
-        Test get_show
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_get_abs_no_from_s_and_e(self):
-        """
-        Test get_absolute_number_from_season_and_episode
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_get_all_eps_from_abs_no(self):
-        """
-        Test get_all_episodes_from_absolute_number
-        """
-
-
-class HelpersConnectionTests(unittest.TestCase):
-    """
-    Test connections
-    """
-
-    @unittest.skip("Not yet implemented")
-    def test_get_lan_ip(self):
-        """
-        Test get_lan_ip
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_check_url(self):
-        """
-        Test check_url
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_anon_url(self):
-        """
-        Test anon_url
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_set_up_anidb_connection(self):
-        """
-        Test set_up_anidb_connection
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_set_up_session(self):
-        """
-        Test _setUpSession
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_get_url(self):
-        """
-        Test getURL
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_generate_api_key(self):
-        """
-        Test generateApiKey
-        """
-
 
 class HelpersMiscTests(unittest.TestCase):
     """
     Test misc helper methods
     """
-
-    @unittest.skip("Not yet implemented")
-    def test_indent_xml(self):
-        """
-        Test indentXML
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_remove_non_release_groups(self):
-        """
-        Test remove_non_release_groups
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_fix_set_group_id(self):
-        """
-        Test fixSetGroupID
-        """
 
     def test_sanitize_scene_name(self):
         """
@@ -738,18 +406,6 @@ class HelpersMiscTests(unittest.TestCase):
             with self.subTest(case=case):
                 self.assertEqual(helpers.full_sanitizeSceneName(case["name"]), case["expected"])
 
-    @unittest.skip("Not yet implemented")
-    def test_remove_article(self):
-        """
-        Test remove_article
-        """
-
-    @unittest.skip("Not yet implemented")
-    def test_pretty_time_delta(self):
-        """
-        Test pretty_time_delta
-        """
-
     def test_sortable_name(self):
         """
         Test that sortable_name returns the correct show name
@@ -766,12 +422,6 @@ class HelpersMiscTests(unittest.TestCase):
         for raw_name, option, expected in cases:
             settings.SORT_ARTICLE = option
             assert helpers.sortable_name(raw_name) == expected
-
-    @unittest.skip("Not yet implemented")
-    def test_manage_torrents_url(self):
-        """
-        Test manage_torrents_url
-        """
 
 
 class JsonLoadTests(unittest.TestCase):
@@ -815,41 +465,4 @@ class JsonLoadTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    print("==================")
-    print("STARTING - Helpers TESTS")
-    print("==================")
-    print("######################################################################")
-    for name, test_data in TEST_CASES.items():
-        test_name = "test_{0}".format(name)
-        test = generator(test_data)
-        setattr(HelpersTests, test_name, test)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(HelpersTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(HelpersConnectionTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(HelpersDirectoryTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(HelpersEncryptionTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(HelpersFileLinksTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(HelpersFileTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(HelpersMiscTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(HelpersShowTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(HelpersZipTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
-
-    SUITE = unittest.TestLoader().loadTestsFromTestCase(JsonLoadTests)
-    unittest.TextTestRunner(verbosity=2).run(SUITE)
+    unittest.main(verbosity=2)

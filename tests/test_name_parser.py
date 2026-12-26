@@ -629,12 +629,6 @@ class BasicFailedTests(conftest.SickChillTestDBCase):
         name_parser = parser.NameParser()
         self._test_names(name_parser, "bare", lambda x: x + ".avi")
 
-    @unittest.skip("Not yet implemented")
-    def test_combination_names(self):
-        """
-        Test combination names
-        """
-
     @unittest.skip("Not trying indexer")
     def test_scene_date_fmt_names(self):
         """
