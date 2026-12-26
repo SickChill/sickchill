@@ -792,6 +792,39 @@ class DBConnection(object):
                 state.setdefault(key, []).append(row)
         return state
 
+    def _load_url_owners(self, query_list):
+        """Load current owners of incoming URLs across every provider."""
+        urls = []
+        seen = set()
+        for values, _control in query_list:
+            url = values.get("url")
+            if url is None or url in seen:
+                continue
+            seen.add(url)
+            urls.append(url)
+
+        identities = {}
+        for chunk in iter_bind_chunks(urls):
+            placeholders = ",".join(["?"] * len(chunk))
+            rows = self._execute(
+                "SELECT provider, name, indexerid, season, episodes, url FROM results WHERE url IN ({0})".format(placeholders),
+                chunk,
+                fetchall=True,
+            )
+            for row in rows or []:
+                url = self._cache_value(row, "url")
+                if url is None:
+                    continue
+                key = self._normalize_release_identity(
+                    self._cache_value(row, "provider"),
+                    self._cache_value(row, "name"),
+                    self._cache_value(row, "indexerid"),
+                    self._cache_value(row, "season"),
+                    self._cache_value(row, "episodes"),
+                )
+                identities.setdefault(url, set()).add(key)
+        return identities
+
     @classmethod
     def _release_url_identities(cls, state):
         identities = {}
@@ -812,7 +845,24 @@ class DBConnection(object):
 
     @staticmethod
     def _url_used_by_other_release(url_identities, url, identity):
-        return bool(url_identities.get(url, set()) - {identity})
+        for owner in url_identities.get(url, ()):
+            if owner != identity:
+                return True
+        return False
+
+    @classmethod
+    def _forget_displaced_release_url(cls, state, url, identity):
+        """Drop a transferred URL from the prior owner's cached rank."""
+        if url is None:
+            return
+        for key in list(state):
+            if key == identity:
+                continue
+            remaining = [row for row in state.get(key) or [] if cls._cache_value(row, "url") != url]
+            if remaining:
+                state[key] = remaining
+            else:
+                state.pop(key, None)
 
     @staticmethod
     def _remember_release_write(state, value_dict):
@@ -879,6 +929,9 @@ class DBConnection(object):
                 try:
                     release_state = self._load_release_state(query_list) if replace_same_release else {}
                     url_identities = self._release_url_identities(release_state)
+                    if replace_same_release:
+                        for url, owners in self._load_url_owners(query_list).items():
+                            url_identities.setdefault(url, set()).update(owners)
                     pending = []
                     winner_index = {}
                     for values, control in query_list:
@@ -887,6 +940,7 @@ class DBConnection(object):
                         if identity is not None:
                             if not self._incoming_release_wins(values, release_state.get(identity, [])):
                                 continue
+                            self._forget_displaced_release_url(release_state, values.get("url"), identity)
                             self._remember_release_write(release_state, values)
                             self._remember_url_identity(url_identities, values, identity)
                             previous = winner_index.get(identity)

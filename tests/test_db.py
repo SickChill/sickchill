@@ -265,7 +265,7 @@ class CacheDBTests(conftest.SickChillTestDBCase):
         release_selects = [
             statement
             for statement in traced
-            if statement.lstrip().upper().startswith("SELECT") and "FROM RESULTS" in statement.upper() and "PROVIDER" in statement.upper()
+            if statement.lstrip().upper().startswith("SELECT") and "FROM RESULTS" in statement.upper() and "PROVIDER IN" in statement.upper()
         ]
         assert len(release_selects) == 1
         rows = self.cache_db_con.select("SELECT name, url FROM results")
@@ -329,6 +329,78 @@ class CacheDBTests(conftest.SickChillTestDBCase):
         assert self.cache_db_con.mass_upsert("results", [transfer, replacement], replace_same_release=True)
         rows = self.cache_db_con.select("SELECT name, url FROM results")
         assert [(row["name"], row["url"]) for row in rows] == [("Other.Show.S01E02", "replacement")]
+
+    def test_mass_upsert_replace_same_release_accepts_former_owner_after_url_transfer(self):
+        self.cache_db_con.action("UPDATE results SET url = ?, time = 100 WHERE url = ?", ["shared", "url"])
+        transfer = (dict(self.record[0]), {"url": "shared"})
+        transfer[0]["name"] = "Other.Show.S01E02"
+        transfer[0]["episodes"] = "|2|"
+        transfer[0]["url"] = "shared"
+        transfer[0]["time"] = 110
+        later = (dict(self.record[0]), {"url": "later"})
+        later[0]["url"] = "later"
+        later[0]["time"] = 90
+
+        assert self.cache_db_con.mass_upsert("results", [transfer, later], replace_same_release=True)
+        rows = self.cache_db_con.select("SELECT name, url FROM results")
+        assert sorted((row["name"], row["url"]) for row in rows) == [
+            ("Other.Show.S01E02", "shared"),
+            ("name", "later"),
+        ]
+
+        self.cache_db_con.action("DELETE FROM results")
+        query = "INSERT OR IGNORE INTO results ({col}) VALUES ({rep})".format(col=", ".join(self.record[0].keys()), rep=", ".join(["?"] * len(self.record[0])))
+        fixture = dict(self.record[0])
+        fixture["url"] = "url"
+        fixture["time"] = 50
+        self.cache_db_con.action(query, list(fixture.values()))
+        first = (dict(self.record[0]), {"url": "shared"})
+        first[0]["url"] = "shared"
+        first[0]["time"] = 100
+        second = (dict(transfer[0]), {"url": "shared"})
+        later_after_batch = (dict(later[0]), {"url": "later"})
+        assert self.cache_db_con.mass_upsert("results", [first, second, later_after_batch], replace_same_release=True)
+        rows = self.cache_db_con.select("SELECT name, url FROM results")
+        assert sorted((row["name"], row["url"]) for row in rows) == [
+            ("Other.Show.S01E02", "shared"),
+            ("name", "later"),
+        ]
+
+    def test_mass_upsert_replace_same_release_rejects_older_url_while_release_exists(self):
+        self.cache_db_con.action("UPDATE results SET url = ?, time = 100 WHERE url = ?", ["shared", "url"])
+        older = (dict(self.record[0]), {"url": "later"})
+        older[0]["url"] = "later"
+        older[0]["time"] = 90
+
+        assert self.cache_db_con.mass_upsert("results", [older], replace_same_release=True)
+        rows = self.cache_db_con.select("SELECT name, url FROM results")
+        assert [(row["name"], row["url"]) for row in rows] == [("name", "shared")]
+
+    def test_mass_upsert_replace_same_release_keeps_cross_provider_url_transfer(self):
+        self.cache_db_con.action("UPDATE results SET time = 50 WHERE url = ?", ["url"])
+        foreign = dict(self.record[0])
+        foreign["provider"] = "other-provider"
+        foreign["url"] = "shared"
+        foreign["time"] = 80
+        query = "INSERT INTO results ({col}) VALUES ({rep})".format(col=", ".join(foreign.keys()), rep=", ".join(["?"] * len(foreign)))
+        self.cache_db_con.action(query, list(foreign.values()))
+        transfer = (dict(self.record[0]), {"url": "shared"})
+        transfer[0]["name"] = "Other.Show.S01E02"
+        transfer[0]["episodes"] = "|2|"
+        transfer[0]["url"] = "shared"
+        transfer[0]["time"] = 110
+        replacement = (dict(self.record[0]), {"url": "replacement"})
+        replacement[0]["name"] = "Other.Show.S01E02"
+        replacement[0]["episodes"] = "|2|"
+        replacement[0]["url"] = "replacement"
+        replacement[0]["time"] = 120
+
+        assert self.cache_db_con.mass_upsert("results", [transfer, replacement], replace_same_release=True)
+        rows = self.cache_db_con.select("SELECT provider, name, url FROM results")
+        assert sorted((row["provider"], row["name"], row["url"]) for row in rows) == [
+            ("provider", "Other.Show.S01E02", "replacement"),
+            ("provider", "name", "url"),
+        ]
 
 
 if __name__ == "__main__":
