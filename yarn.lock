@@ -8533,13 +8533,15 @@ smob@^1.0.0:
   resolved "https://registry.yarnpkg.com/smob/-/smob-1.6.2.tgz#190b94c25530c631a7ccc63de0d4c0087222d21d"
   integrity sha512-RQsvleCbF8cVHEv+xuDGaA4pOizFqJ0GgjtMSRo6oP8pnN7WsigHgVGey6aILRBKv4W2YOMHLqbKdnB6hpB9fw==
 
-snyk@^1.1309.1:
-  version "1.1309.1"
-  resolved "https://registry.yarnpkg.com/snyk/-/snyk-1.1309.1.tgz#19c609cded61de9e5bb8bfec31bd821344d842f3"
-  integrity sha512-KeACBorVagKtjxOvYMYY8EMIfQJ9hdqRpzJrd9DH3BSFX3DVlzOP8VY+LyMiZTIzJAO1fkYXRhvIb+6fdVQ14w==
+snyk@^1.1310.0:
+  version "1.1310.0"
+  resolved "https://registry.yarnpkg.com/snyk/-/snyk-1.1310.0.tgz#130447bda884f72c4714c844ed57ae4b2cc7224f"
+  integrity sha512-+tB1622EgWaTO+Ea6N90CKpH7KyxZuA4ugJ8C54RgXON42hUkHOFfvUc/HNNhQ1Jx3vr/VS6XsfDFigJ4DJOaw==
   dependencies:
     "@sentry/node" "^7.120.4"
+    boolean "*"
     global-agent "^3.0.0"
+    roarr "*"
 
 sort-keys-length@^1.0.0:
   version "1.0.1"
