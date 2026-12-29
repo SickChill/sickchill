@@ -8,7 +8,7 @@ import traceback
 from guessit import guessit
 
 from sickchill import db, logger, settings
-from sickchill.common import DOWNLOADED, SNATCHED, SNATCHED_PROPER, Quality, cpu_presets
+from sickchill.common import DOWNLOADED, SNATCHED, SNATCHED_BEST, SNATCHED_PROPER, Quality, cpu_presets
 from sickchill.helper import helpers
 from sickchill.helper.exceptions import AuthException
 from sickchill.helper.network_timezones import sc_now
@@ -249,7 +249,7 @@ class ProperFinder(object):
                 status_episodes = set()
                 for row in sql_results or []:
                     old_status, old_quality = Quality.splitCompositeStatus(int(row["status"]))
-                    if old_status in (DOWNLOADED, SNATCHED) and old_quality == best_result.quality:
+                    if old_status in (DOWNLOADED, SNATCHED, SNATCHED_BEST, SNATCHED_PROPER) and old_quality == best_result.quality:
                         status_episodes.add(int(row["episode"]))
                 if len(status_episodes) < 2:
                     continue
@@ -263,7 +263,7 @@ class ProperFinder(object):
 
                 # only keep the proper if we have already retrieved the same quality ep (don't get better/worse ones)
                 old_status, old_quality = Quality.splitCompositeStatus(int(sql_results[0]["status"]))
-                if old_status not in (DOWNLOADED, SNATCHED) or old_quality != best_result.quality:
+                if old_status not in (DOWNLOADED, SNATCHED, SNATCHED_BEST, SNATCHED_PROPER) or old_quality != best_result.quality:
                     continue
 
             # check if we actually want this proper (if it's the right release group and a higher version)
@@ -359,7 +359,6 @@ class ProperFinder(object):
         for proper in proper_list:
             history_age = sc_now() - datetime.timedelta(days=30)
             is_season_pack = proper.episode < 1
-            clean_proper_name = self._generic_name(helpers.remove_non_release_groups(proper.name))
             latest_resources = getattr(proper, "history_resources", None)
             if not isinstance(latest_resources, dict):
                 latest_resources = self._latest_history_resources(
@@ -371,20 +370,25 @@ class ProperFinder(object):
                 )
 
             if not latest_resources:
-                logger.info(_("Unable to find an original history entry for proper {name} so I'm not downloading it.").format(name=proper.name))
-                continue
+                prior_name, prior_group = self._episode_release_info(proper.indexerid, proper.season, proper.episode)
+                if not is_season_pack and helpers.proper_matches_prior_release(
+                    proper.name, prior_name, prior_group=prior_group, quality=proper.quality, prior_quality=proper.quality
+                ):
+                    latest_resources = {(proper.season, proper.episode): prior_name}
+                else:
+                    logger.info(_("Unable to find an original history entry for proper {name} so I'm not downloading it.").format(name=proper.name))
+                    continue
 
-            if any(self._generic_name(helpers.remove_non_release_groups(resource)) == clean_proper_name for resource in latest_resources.values()):
+            if any(helpers.release_names_are_identical(resource, proper.name) for resource in latest_resources.values()):
                 logger.debug(_("This proper is already in history, skipping it"))
                 continue
 
             episode_objects = []
-            anime = bool(getattr(proper.show, "is_anime", False))
             for (season, episode), resource in latest_resources.items():
-                if re.search(r"\b(proper|repack|real)\b", resource, re.IGNORECASE):
-                    continue
-                fingerprint = helpers.split_release_fingerprint(resource, anime=anime)
-                if not helpers.release_matches_fingerprint(proper.name, fingerprint, require_episode=not is_season_pack, anime=anime):
+                prior_name = resource or self._episode_release_name(proper.indexerid, season, episode)
+                if not helpers.proper_matches_prior_release(
+                    proper.name, prior_name, require_episode=not is_season_pack, quality=proper.quality, prior_quality=proper.quality
+                ):
                     continue
                 episode_object = proper.show.get_episode(season, episode)
                 if episode_object:
@@ -412,7 +416,7 @@ class ProperFinder(object):
     def _latest_history_resources(indexerid, season, episode, quality, since):
         """Latest snatch/download resource per episode in the history window."""
         main_db_con = db.DBConnection()
-        actions = ",".join(str(action) for action in Quality.SNATCHED + Quality.DOWNLOADED)
+        actions = ",".join(str(action) for action in Quality.SNATCHED + Quality.SNATCHED_BEST + Quality.SNATCHED_PROPER + Quality.DOWNLOADED)
         since_stamp = since.strftime(History.date_format)
         if episode is None or episode < 1:
             rows = main_db_con.select(
@@ -445,15 +449,37 @@ class ProperFinder(object):
                 proper.quality,
                 since,
             )
-        anime = bool(getattr(proper.show, "is_anime", False))
         matched = {}
         for key, resource in latest.items():
-            if re.search(r"\b(proper|repack|real)\b", resource, re.IGNORECASE):
-                continue
-            fingerprint = helpers.split_release_fingerprint(resource, anime=anime)
-            if helpers.release_matches_fingerprint(proper.name, fingerprint, require_episode=not is_season_pack, anime=anime):
-                matched[key] = resource
+            prior_name = resource or self._episode_release_name(proper.indexerid, key[0], key[1])
+            if helpers.proper_matches_prior_release(
+                proper.name, prior_name, require_episode=not is_season_pack, quality=proper.quality, prior_quality=proper.quality
+            ):
+                matched[key] = prior_name
+        if not matched and not latest and not is_season_pack:
+            prior_name, prior_group = self._episode_release_info(proper.indexerid, proper.season, proper.episode)
+            if helpers.proper_matches_prior_release(
+                proper.name,
+                prior_name,
+                prior_group=prior_group,
+                quality=proper.quality,
+                prior_quality=proper.quality,
+            ):
+                matched[(proper.season, proper.episode)] = prior_name or proper.name
         return matched
+
+    @staticmethod
+    def _episode_release_info(indexerid, season, episode):
+        rows = db.DBConnection().select(
+            "SELECT release_name, release_group FROM tv_episodes WHERE showid = ? AND season = ? AND episode = ?",
+            [indexerid, season, episode],
+        )
+        if not rows:
+            return "", ""
+        return rows[0]["release_name"] or "", rows[0]["release_group"] or ""
+
+    def _episode_release_name(self, indexerid, season, episode):
+        return self._episode_release_info(indexerid, season, episode)[0]
 
     @staticmethod
     def _generic_name(name):

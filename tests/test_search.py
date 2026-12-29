@@ -948,16 +948,18 @@ class FinalQualityTests(unittest.TestCase):
         episode = SimpleNamespace(show=show)
         return SimpleNamespace(name="Show.S01E01", quality=quality, episodes=[episode])
 
-    def test_allowed_list_stops_only_at_the_highest_quality(self):
+    def test_allowed_list_stops_at_any_allowed_quality(self):
         allowed = common.Quality.HDTV | common.Quality.FULLHDTV
-        self.assertFalse(is_final_result(self._result(common.Quality.HDTV, allowed)))
+        self.assertTrue(is_final_result(self._result(common.Quality.HDTV, allowed)))
         self.assertTrue(is_final_result(self._result(common.Quality.FULLHDTV, allowed)))
         self.assertTrue(is_final_result(self._result(common.Quality.HDTV, common.Quality.HDTV)))
+        self.assertFalse(is_final_result(self._result(common.Quality.SDTV, allowed)))
 
-    def test_preferred_quality_still_ends_the_search(self):
-        quality = common.Quality.combineQualities([common.Quality.HDTV, common.Quality.FULLHDTV], [common.Quality.FULLHDTV])
+    def test_any_preferred_quality_ends_the_search(self):
+        quality = common.Quality.combineQualities([common.Quality.HDTV], [common.Quality.FULLHDTV, common.Quality.FULLHDBLURAY])
         self.assertFalse(is_final_result(self._result(common.Quality.HDTV, quality)))
         self.assertTrue(is_final_result(self._result(common.Quality.FULLHDTV, quality)))
+        self.assertTrue(is_final_result(self._result(common.Quality.FULLHDBLURAY, quality)))
 
 
 class CandidateMergeTests(unittest.TestCase):
@@ -986,7 +988,8 @@ class SearchProviderCoverageTests(unittest.TestCase):
 
     def test_better_single_keeps_the_rest_of_a_multi_result(self):
         show = _show()
-        show.quality = common.Quality.ANYHDTV
+        # 720p is Allowed and 1080p is Preferred, so the first provider is not final and the second is still searched.
+        show.quality = common.Quality.combineQualities([common.Quality.HDTV], [common.Quality.FULLHDTV])
 
         class Episode(object):
             def __init__(self, number):

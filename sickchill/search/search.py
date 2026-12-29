@@ -280,7 +280,7 @@ def is_final_result(result: "SearchResult"):
     Checks if the given result is good enough quality that we can stop searching for other ones.
 
     :param result: quality to check
-    :return: True if the result is the highest quality in both of the quality lists else False
+    :return: True if the result is a Preferred quality, or any Allowed quality when Preferred is empty
     """
 
     logger.debug(f"Checking if we should keep searching after we've found {result.name}")
@@ -289,26 +289,14 @@ def is_final_result(result: "SearchResult"):
 
     any_qualities, best_qualities = Quality.splitQuality(show_obj.quality)
 
-    # ruff: disable [SIM103, SIM114] show the long style ifs
-    # if there is a re-download that's higher than this then we definitely need to keep looking
-    if best_qualities and result.quality < max(best_qualities):
-        return False
-
     # if it does not match the shows black and white list its no good
-    elif show_obj.is_anime and show_obj.release_groups.is_valid(result):
+    if show_obj.is_anime and show_obj.release_groups.is_valid(result):
         return False
 
-    # No preferred list: only the highest allowed quality ends the search.
-    elif not best_qualities and any_qualities and result.quality == max(any_qualities):
-        return True
-
-    elif best_qualities and result.quality == max(best_qualities):
-        return True
-
-    # if we got here than it's either not on the lists, they're empty, or it's lower than the highest required
-    else:
-        return False
-    # ruff: enable [SIM103, SIM114]
+    # Any Preferred quality ends the search. With no Preferred list, any Allowed quality does.
+    if best_qualities:
+        return result.quality in best_qualities
+    return bool(any_qualities) and result.quality in any_qualities
 
 
 def is_first_best_match(result: "SearchResult"):
@@ -323,9 +311,11 @@ def is_first_best_match(result: "SearchResult"):
 
     show_obj = result.episodes[0].show
 
-    any_qualities_, best_qualities = Quality.splitQuality(show_obj.quality)
+    any_qualities, best_qualities = Quality.splitQuality(show_obj.quality)
 
-    return result.quality in best_qualities if best_qualities else False
+    if best_qualities:
+        return result.quality in best_qualities
+    return result.quality in any_qualities
 
 
 def wanted_episodes(show, from_date):
@@ -740,7 +730,7 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
             all_wanted = True
             some_wanted = False
             for season, episode_number, status in pairs:
-                if not show.want_episode(season, episode_number, season_quality, downCurQuality, known_status=status):
+                if not show.want_episode(season, episode_number, season_quality, manual, downCurQuality, known_status=status):
                     all_wanted = False
                 else:
                     some_wanted = True

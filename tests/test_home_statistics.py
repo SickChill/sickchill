@@ -16,6 +16,7 @@ from sickchill.views.home import (
     EPISODE_PAGE_SIZE,
     Home,
     _batch_cursor,
+    cache_busted_image_url,
     clear_show_statistics_cache,
     collect_display_show_rows,
     display_show_episodes,
@@ -349,6 +350,20 @@ def test_display_episode_location_stays_text(monkeypatch):
     assert str(jinja_pages._format_value(marked[0]["episode_text"], (), False)) == (
         '<span title="Season 1/room &#34;a&#34; &lt;b&gt;.mkv" class="addQTip">2</span>'
     )
+
+
+def test_edit_show_image_url_joins_timestamp_onto_versioned_url():
+    show = SimpleNamespace(show_image_url=lambda which: f"cache/images/{which}.jpg")
+    versioned = cache_busted_image_url(lambda path: f"/{path}?v=digest", show, "poster", True)
+    assert versioned.startswith("/cache/images/poster.jpg?v=digest&t=")
+    assert versioned.count("?") == 1
+
+    plain = cache_busted_image_url(lambda path: f"/{path}", show, "banner", True)
+    assert plain.startswith("/cache/images/banner.jpg?t=")
+    assert "&" not in plain
+
+    unchanged = cache_busted_image_url(lambda path: f"/{path}?v=digest", show, "fanart", False)
+    assert unchanged == "/cache/images/fanart.jpg?v=digest"
 
 
 def test_edited_show_image_urls_reload_replaced_files():

@@ -76,6 +76,7 @@ function checkNotifications() {
         .fail(() => {
             displayPNotify(notificationDown.type, notificationDown.title, notificationDown.message, 'offline-notice');
             clearTimeout(notificationTimer);
+            notificationTimer = setTimeout(checkNotifications, 3000);
         });
 }
 

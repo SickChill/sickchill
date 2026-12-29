@@ -498,6 +498,21 @@ def display_show_episode_query(show_obj):
     )
 
 
+def cache_busted_image_url(static_url, show, which: str, bust: bool, stamp: int | None = None) -> str:
+    """Return one cached artwork URL.
+
+    ``static_url`` already adds ``?v=<digest>`` when the file exists, so a replaced
+    file is a new URL. ``bust`` joins ``t`` with ``&`` when that query is present.
+    """
+    url = static_url(show.show_image_url(which))
+    if not bust:
+        return url
+    joiner = "&" if "?" in url else "?"
+    if stamp is None:
+        stamp = int(time.time())
+    return f"{url}{joiner}t={stamp}"
+
+
 def show_image_urls(static_url, show, bust: bool) -> dict:
     """Poster, banner, and fanart URLs for displayShow.
 
@@ -508,11 +523,7 @@ def show_image_urls(static_url, show, bust: bool) -> dict:
     stamp = int(time.time())
     urls = {}
     for key, which in (("fanart_url", "fanart"), ("poster_url", "poster_thumb"), ("banner_url", "banner")):
-        url = static_url(show.show_image_url(which))
-        if bust:
-            joiner = "&" if "?" in url else "?"
-            url = f"{url}{joiner}t={stamp}"
-        urls[key] = url
+        urls[key] = cache_busted_image_url(static_url, show, which, bust, stamp)
     return urls
 
 
@@ -1603,19 +1614,6 @@ class Home(WebRoot):
         )
         return result["description"] if result else "Episode not found."
 
-    def sceneExceptions(self):
-        show = try_int(self.get_query_argument("show"))
-        exeptions_list = sickchill.show.scene_exceptions.get_all_scene_exceptions(show)
-        if not exeptions_list:
-            return _("No scene exceptions")
-
-        out = []
-        for season, exceptions in iter(sorted(exeptions_list.items())):
-            if season == -1:
-                season = "*"
-            out.append("S" + str(season) + ": " + ", ".join(exceptions.names))
-        return "<br>".join(out)
-
     def editShow(self, direct_call=False):
         """Edit show settings"""
 
@@ -1734,6 +1732,7 @@ class Home(WebRoot):
                     {"slug": "dvd", "name": "DVD Order"},
                 ]
 
+            image_stamp = int(time.time())
             return t.render(
                 show=show_obj,
                 scene_exceptions=show_obj.exceptions,
@@ -1742,6 +1741,9 @@ class Home(WebRoot):
                 whitelist=whitelist,
                 blacklist=blacklist,
                 season_order_types=season_order_types,
+                poster_url=cache_busted_image_url(self.static_url, show_obj, "poster", True, image_stamp),
+                banner_url=cache_busted_image_url(self.static_url, show_obj, "banner", True, image_stamp),
+                fanart_url=cache_busted_image_url(self.static_url, show_obj, "fanart", True, image_stamp),
                 title=_("Edit Show"),
                 header=_("Edit Show"),
                 controller="home",

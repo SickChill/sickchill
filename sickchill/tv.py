@@ -1697,7 +1697,7 @@ class TVShow(object):
 
         return {key: found.get(key, STATUS_NOT_IN_DB) for key in unique}
 
-    def want_episode(self, season, episode, quality, manual_search=False, down_cur_quality=False, known_status=None):
+    def want_episode(self, season, episode, quality, manual_search=False, down_cur_quality=False, known_status=None, release_name=None):
         allowed_qualities, preferred_qualities = Quality.splitQuality(self.quality)
         logger.debug(
             f"Any,Best = [ {self.qualities_to_string(allowed_qualities)} ] [ {self.qualities_to_string(preferred_qualities)} ]"
@@ -1755,11 +1755,30 @@ class TVShow(object):
             )
             return True
 
-        if (
-            ep_status in Quality.DOWNLOADED + Quality.SNATCHED + Quality.SNATCHED_PROPER
-            and quality in preferred_qualities
-            and (quality > cur_quality or cur_quality not in preferred_qualities)
-        ):
+        snatched_or_downloaded = Quality.DOWNLOADED + Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST
+        # Preferred qualities are final. With no Preferred list, any Allowed quality is final.
+        final_qualities = preferred_qualities or allowed_qualities
+        if ep_status in snatched_or_downloaded and cur_quality in final_qualities:
+            if release_name and quality == cur_quality and self._matching_proper_wanted(season, episode, quality, release_name):
+                logger.debug(
+                    "Found a matching proper for final quality {existing_quality}, getting found result for {name} {ep}".format(
+                        existing_quality=Quality.qualityStrings[cur_quality],
+                        name=self.name,
+                        ep=episode_num(season, episode),
+                    )
+                )
+                return True
+            logger.debug(
+                "Episode already exists with final quality {existing_quality}, ignoring found result for {name} {ep} with quality {new_quality}".format(
+                    existing_quality=Quality.qualityStrings[cur_quality],
+                    name=self.name,
+                    ep=episode_num(season, episode),
+                    new_quality=Quality.qualityStrings[quality],
+                )
+            )
+            return False
+
+        if ep_status in snatched_or_downloaded and quality in preferred_qualities and cur_quality not in preferred_qualities:
             logger.debug(
                 "Episode already exists with quality {existing_quality} but the found result"
                 " quality {new_quality} is wanted more, getting found result for {name} {ep}".format(
@@ -1770,12 +1789,7 @@ class TVShow(object):
                 )
             )
             return True
-        elif (
-            ep_status in Quality.DOWNLOADED + Quality.SNATCHED + Quality.SNATCHED_PROPER
-            and not preferred_qualities
-            and quality in allowed_qualities
-            and cur_quality not in allowed_qualities
-        ):
+        elif ep_status in snatched_or_downloaded and not preferred_qualities and quality in allowed_qualities and cur_quality not in allowed_qualities:
             logger.debug(
                 "Episode already exists with quality {existing_quality}, which is not allowed,"
                 " getting found result for {name} {ep} with quality {new_quality}".format(
@@ -1804,6 +1818,27 @@ class TVShow(object):
                 )
             )
         return False
+
+    def _matching_proper_wanted(self, season, episode, quality, release_name):
+        """Accept a PROPER/REPACK of the current final release when proper searching is enabled."""
+        if not getattr(settings, "DOWNLOAD_PROPERS", False):
+            return False
+        from sickchill.helper import helpers
+
+        main_db_con = db.DBConnection()
+        rows = main_db_con.select(
+            "SELECT release_name, release_group FROM tv_episodes WHERE showid = ? AND season = ? AND episode = ?",
+            [self.indexerid, season, episode],
+        )
+        prior_name = (rows[0]["release_name"] if rows else "") or ""
+        prior_group = (rows[0]["release_group"] if rows else "") or ""
+        if not prior_name:
+            history = main_db_con.select(
+                "SELECT resource FROM history WHERE showid = ? AND season = ? AND episode = ? AND quality = ? ORDER BY date DESC LIMIT 1",
+                [self.indexerid, season, episode, quality],
+            )
+            prior_name = (history[0]["resource"] if history else "") or ""
+        return helpers.proper_matches_prior_release(release_name, prior_name, prior_group=prior_group, quality=quality, prior_quality=quality)
 
     def get_overview(self, episode_status, backlog=False):
         """

@@ -790,6 +790,59 @@ def split_release_fingerprint(name, anime=False, guess=None):
     )
 
 
+_PROPER_TOKEN = re.compile(r"^(proper|repack|real)\d*$", re.IGNORECASE)
+_EPISODE_TOKEN = re.compile(r"^s(\d{1,2})e\d{1,3}$", re.IGNORECASE)
+
+
+def release_name_has_proper_token(name):
+    """True when the release name contains PROPER, REPACK, or REAL."""
+    return bool(re.search(r"\b(proper|repack|real)\b", name or "", re.IGNORECASE))
+
+
+def normalized_release_tokens(name, drop_proper=False, require_episode=True):
+    """Case-insensitive release tokens, ignoring separators and an optional file extension."""
+    base = remove_extension(Path(str(name or "")).name)
+    tokens = [token.lower() for token in _release_tokens(base)]
+    if drop_proper:
+        tokens = [token for token in tokens if not _PROPER_TOKEN.match(token)]
+    if not require_episode:
+        normalized = []
+        for token in tokens:
+            match = _EPISODE_TOKEN.match(token)
+            normalized.append(f"s{int(match.group(1)):02d}" if match else token)
+        tokens = normalized
+    return tokens
+
+
+def release_names_are_identical(left, right):
+    """True when two release names are the same after separator and case normalization."""
+    return bool(left) and bool(right) and normalized_release_tokens(left) == normalized_release_tokens(right)
+
+
+def proper_matches_prior_release(proper_name, prior_name, require_episode=True, prior_group="", quality=None, prior_quality=None):
+    """True when a PROPER/REPACK/REAL is the same release as the prior download.
+
+    With a prior release name, the names must match after PROPER/REPACK/REAL tokens
+    are removed. Without a prior name, the fallback is same quality plus the same
+    release group when that group is known. If the group is also unknown, same
+    quality is enough.
+    """
+    if not release_name_has_proper_token(proper_name):
+        return False
+    if quality not in (None, Quality.UNKNOWN) and prior_quality not in (None, Quality.UNKNOWN) and int(quality) != int(prior_quality):
+        return False
+    if prior_name:
+        if release_names_are_identical(proper_name, prior_name):
+            return False
+        return normalized_release_tokens(proper_name, drop_proper=True, require_episode=require_episode) == normalized_release_tokens(
+            prior_name, drop_proper=True, require_episode=require_episode
+        )
+    if prior_group:
+        proper_tokens = set(normalized_release_tokens(proper_name, drop_proper=True, require_episode=require_episode))
+        return str(prior_group).lower() in proper_tokens
+    return quality not in (None, Quality.UNKNOWN) and prior_quality not in (None, Quality.UNKNOWN)
+
+
 def release_matches_fingerprint(title, fingerprint, require_episode=True, anime=False):
     """True when title is a proper of the same show/episode, Quality, and remainder."""
     if not title or fingerprint is None:

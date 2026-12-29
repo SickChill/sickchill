@@ -513,25 +513,29 @@ window.SICKCHILL.home = {
                 disableLink(selectedEpisode);
                 playModal.modal('hide');
 
-                const img = selectedEpisode.children('img');
-                img.hide();
+                const kodiIcon = selectedEpisode.children('.displayshow-play-icon-kodi');
+                kodiIcon.hide();
+                selectedEpisode.children('.kodi-play-spinner').remove();
+                const spinner = $('<span/>').addClass('loading-spinner16 kodi-play-spinner').attr({title: 'Playing'});
+                selectedEpisode.append(spinner);
 
-                selectedEpisode.append($('<span/>').attr({class: 'loading-spinner16', title: 'Playing'}));
-                const icon = selectedEpisode.children('span');
+                const restoreKodiIcon = title => {
+                    spinner.remove();
+                    kodiIcon.prop('title', title);
+                    selectedEpisode.attr('title', title);
+                    kodiIcon.show();
+                    enableLink(selectedEpisode);
+                };
 
                 const host = $('#kodi-play-host').val();
-                $.getJSON(selectedEpisode.prop('href') + '&host=' + host, data => {
-                    if (data.result.toLowerCase() === 'failure') {
-                        icon.prop('class', 'displayshow-icon-disable');
-                        icon.prop('title', 'Failed');
-                    } else {
-                        img.prop('title', 'Success');
-                        img.prop('alt', 'Success');
-                        icon.hide();
-                        img.show();
-                    }
-                });
-                enableLink(selectedEpisode);
+                $.getJSON(selectedEpisode.prop('href') + '&host=' + host)
+                    .done(data => {
+                        const failed = !data || !data.result || data.result.toLowerCase() === 'failure';
+                        restoreKodiIcon(failed ? 'Failed' : 'Success');
+                    })
+                    .fail(() => {
+                        restoreKodiIcon('Failed');
+                    });
                 return false;
             });
             playModal.modal('show');

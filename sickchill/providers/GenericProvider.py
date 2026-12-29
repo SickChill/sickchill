@@ -334,7 +334,7 @@ class GenericProvider(object):
                 continue
 
             for episode_number in actual_episodes:
-                if not show_object.want_episode(actual_season, episode_number, quality, manual_search, download_current_quality):
+                if not show_object.want_episode(actual_season, episode_number, quality, manual_search, download_current_quality, release_name=title):
                     skip_release = True
                     break
 

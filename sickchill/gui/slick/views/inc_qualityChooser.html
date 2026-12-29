@@ -28,7 +28,7 @@ eyJtb2R1bGUiOiAiXG5mcm9tIHNpY2tjaGlsbCBpbXBvcnQgc2V0dGluZ3NcbmZyb20gc2lja2NoaWxs
     <div class="col-md-12">
         <div id="customQualityWrapper">
             <div id="customQuality" style="padding-left: 0;">
-                {{ out("inc_qualityChooser.html", "_('<p><b><u>Preferred</u></b> qualities will replace those in <b><u>allowed</u></b>, even if they are lower.</p>')", [], True) }}
+                {{ out("inc_qualityChooser.html", "_('<p><b><u>Preferred</u></b> qualities will replace those in <b><u>allowed</u></b>, even if they are lower. The first Preferred match is final. If Preferred is empty, the first Allowed match is final.</p>')", [], True) }}
 
                 <div style="padding-right: 40px; text-align: left; float: left;">
                     <h5>{{ out("inc_qualityChooser.html", "_('Allowed')", [], False) }}</h5>
