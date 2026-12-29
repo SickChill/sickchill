@@ -577,6 +577,9 @@ class PostProcessor(object):
         ):
             if not self.release_name:
                 self.release_name = helpers.remove_non_release_groups(remove_extension(os.path.basename(parse_result.original_name)))
+            tagged_name = self._proper_release_name()
+            if tagged_name and helpers.release_name_has_proper_token(tagged_name) and not helpers.release_name_has_proper_token(self.release_name or ""):
+                self.release_name = tagged_name
 
         else:
             logger.debug("Parse result not sufficient (all following have to be set). will not save release name")
@@ -1286,7 +1289,10 @@ class PostProcessor(object):
         except Exception:
             logger.info(_("Could not create/update meta files. Continuing with postProcessing..."))
 
-        self.history.log_download(episode_object, self.directory, new_ep_quality, self.release_group, new_ep_version)
+        history_resource = self.directory
+        if self.is_proper and self.release_name and helpers.release_name_has_proper_token(self.release_name):
+            history_resource = self.release_name
+        self.history.log_download(episode_object, history_resource, new_ep_quality, self.release_group, new_ep_version)
 
         # If any notification fails, don't stop postProcessor
         try:

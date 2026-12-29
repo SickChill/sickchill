@@ -715,7 +715,7 @@ class ReleaseFingerprint(NamedTuple):
 
 
 def _release_tokens(name):
-    return [token for token in re.split(r"[.\s_\-]+", name or "") if token]
+    return [token for token in re.split(r"[.\s\\_\-\[\]]+", name or "") if token]
 
 
 def _guessit_title(guess):
@@ -804,8 +804,13 @@ _EPISODE_TOKEN = re.compile(r"^s(\d{1,2})e\d{1,3}$", re.IGNORECASE)
 _TITLE_REAL_PREFIX = {"the", "a", "an"}
 
 
+def _release_path(name):
+    """Split a release path on both slash styles. Linux Path does not split on backslash."""
+    return Path(str(name or "").replace("\\", "/"))
+
+
 def _proper_release_base(name):
-    return str(remove_extension(Path(str(name or "")).name))
+    return str(remove_extension(_release_path(name).name))
 
 
 def _correction_scan_start(base):
@@ -841,7 +846,7 @@ def _proper_correction_spans(base):
         return []
     start_at = _correction_scan_start(base)
     spans = []
-    tokens = list(re.finditer(r"[^.\s_\-\[\]]+", base))
+    tokens = list(re.finditer(r"[^.\s\\_\-\[\]]+", base))
     for index, match in enumerate(tokens):
         if match.start() < start_at:
             continue
@@ -857,7 +862,7 @@ def _proper_correction_spans(base):
 
 def proper_correction_tokens(name):
     """PROPER/REPACK/REAL tags in the release metadata, including a parent folder."""
-    path = Path(str(name or ""))
+    path = _release_path(name)
     parts = [_proper_release_base(path.name)]
     if path.parent.name:
         parts.append(path.parent.name)
@@ -877,13 +882,14 @@ def normalized_release_tokens(name, drop_proper=False, require_episode=True):
     base = _proper_release_base(name)
     raw_tokens = _release_tokens(base)
     if drop_proper:
-        drop_at = {start for start, _end, _token in _proper_correction_spans(base)}
+        spans = _proper_correction_spans(base)
         kept = []
         cursor = 0
         for token in raw_tokens:
             position = base.lower().find(token.lower(), cursor)
             cursor = position + len(token) if position >= 0 else cursor
-            if position in drop_at:
+            token_end = position + len(token)
+            if position >= 0 and any(position < end and token_end > start for start, end, _token in spans):
                 continue
             kept.append(token.lower())
         tokens = kept

@@ -389,12 +389,36 @@ class ProperReplacementTests(conftest.SickChillTestDBCase):
                 processor = PostProcessor(incoming, process_method="copy")
                 processed = processor.process()
             row = db.DBConnection().select("SELECT release_name FROM tv_episodes WHERE showid = ? AND season = 2 AND episode = 4", [show.indexerid])
+            history = db.DBConnection().select(
+                "SELECT resource FROM history WHERE showid = ? AND season = 2 AND episode = 4",
+                [show.indexerid],
+            )
+            self._last_folder_show = show
+            self._last_folder_history = " ".join(row["resource"] or "" for row in history)
             return processed, processor.failure_reason, row[0]["release_name"] if row else ""
+
+    def test_parent_folder_proper_is_not_snatched_again(self):
+        processed, reason, release_name = self._process_folder_proper(9511, "MeGusta")
+        self.assertTrue(processed, reason)
+        self.assertIn("PROPER", (release_name or "").upper())
+        self.assertIn("PROPER", (self._last_folder_history or "").upper())
+        show = self._last_folder_show
+        proper = Proper(self.proper, "http://example/p", sc_now(), show)
+        proper.indexerid = show.indexerid
+        proper.season = 2
+        proper.episode = 4
+        proper.quality = Quality.FULLHDTV
+        proper.provider = SimpleNamespace(get_result=lambda episodes, url: None)
+        with patch("sickchill.search.properFinder.snatch_episode") as snatch:
+            ProperFinder()._download_propers([proper])
+        snatch.assert_not_called()
+        repack = self.proper.replace("PROPER", "REPACK")
+        self.assertEqual(self._found(show, repack), [repack])
 
     def test_parent_folder_proper_replaces_final_quality(self):
         processed, reason, release_name = self._process_folder_proper(9509, "MeGusta")
         self.assertTrue(processed, reason)
-        self.assertTrue(release_name)
+        self.assertIn("PROPER", (release_name or "").upper())
 
     def test_parent_folder_proper_from_another_group_is_refused(self):
         processed, reason, _release_name = self._process_folder_proper(9510, "OTHER")
@@ -427,6 +451,12 @@ class ProperNamingVariantTests(unittest.TestCase):
         spaced_folder = r"C:\tmp\Show S01E01 PROPER 1080p HDTV x264-GROUP\show s01e01.mkv"
         self.assertTrue(helpers.release_name_has_proper_token(spaced_folder))
         self.assertEqual(helpers.proper_correction_tokens(spaced_folder), ["PROPER"])
+        windows_path = r"C:\tmp\Show.S01E01.PROPER.1080p.HDTV.x264-GROUP\show.s01e01.1080p.hdtv.x264-group.mkv"
+        self.assertTrue(helpers.release_name_has_proper_token(windows_path))
+        raw_tokens = [match.group(0) for match in helpers.re.finditer(r"[^.\s\\_\-\[\]]+", windows_path)]
+        self.assertTrue(raw_tokens)
+        self.assertTrue(all("\\" not in token for token in raw_tokens))
+        self.assertIn("PROPER", [token for _start, _end, token in helpers._proper_correction_spans(windows_path)])
 
     def test_title_real_is_kept_when_matching_a_correction(self):
         from sickchill.helper import helpers
@@ -437,6 +467,14 @@ class ProperNamingVariantTests(unittest.TestCase):
             helpers.normalized_release_tokens("THE.REAL.S01E01.REAL.1080p.HDTV.x264-GROUP", drop_proper=True),
             helpers.normalized_release_tokens(prior, drop_proper=True),
         )
+
+    def test_bracketed_proper_is_dropped_from_the_comparison(self):
+        from sickchill.helper import helpers
+
+        self.assertTrue(helpers.proper_matches_prior_release("Show.S01E01.[PROPER].1080p.HDTV.x264-GROUP", "Show.S01E01.1080p.HDTV.x264-GROUP"))
+        self.assertTrue(helpers.proper_matches_prior_release("[Group] Show - 01 [1080p][PROPER]", "[Group] Show - 01 [1080p]"))
+        self.assertTrue(helpers.proper_matches_prior_release("Show.S01E01.PROPER.1080p.HDTV.x264-GROUP", "Show.S01E01.1080p.HDTV.x264-GROUP"))
+        self.assertIn("real", helpers.normalized_release_tokens("THE.REAL.S01E01.REAL.1080p.HDTV.x264-GROUP", drop_proper=True))
 
     def test_allowed_only_snatch_is_not_snatched_best(self):
         show = SimpleNamespace(quality=Quality.combineQualities([Quality.HDTV, Quality.FULLHDTV], []), is_anime=False)
