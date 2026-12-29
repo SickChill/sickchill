@@ -1,6 +1,7 @@
 """Preferred and Allowed qualities are final once an episode has one."""
 
 import datetime
+import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -100,7 +101,7 @@ class SearchFinalQualityTests(conftest.SickChillTestDBCase):
 
         self.assertTrue(is_final_result(_result(show, Quality.HDWEBDL)))
         self.assertTrue(is_final_result(_result(show, Quality.FULLHDWEBDL)))
-        self.assertTrue(is_first_best_match(_result(show, Quality.HDWEBDL)))
+        self.assertFalse(is_first_best_match(_result(show, Quality.HDWEBDL)))
         self.assertEqual(wanted_episodes(show, datetime.date.min), [])
         self.assertEqual(BacklogSearcher._get_segments(show, datetime.date.min), {})
 
@@ -286,6 +287,33 @@ class ProperReplacementTests(conftest.SickChillTestDBCase):
             ProperFinder()._download_propers([proper])
         snatch.assert_not_called()
 
+    def test_proper_after_repack_is_not_snatched_again(self):
+        show, episode = self._prepare(9508, DOWNLOADED)
+        repack = self.proper.replace("PROPER", "REPACK")
+        episode.release_name = repack
+        episode.save_to_db()
+        for resource in (self.proper, repack):
+            History()._log_history_item(
+                Quality.compositeStatus(DOWNLOADED, Quality.FULLHDTV),
+                show.indexerid,
+                2,
+                4,
+                Quality.FULLHDTV,
+                resource,
+                "Fake",
+                -1,
+            )
+        proper = Proper(self.proper, "http://example/p", sc_now(), show)
+        proper.indexerid = show.indexerid
+        proper.season = 2
+        proper.episode = 4
+        proper.quality = Quality.FULLHDTV
+        proper.history_resources = {(2, 4): repack}
+        proper.provider = SimpleNamespace(get_result=lambda episodes, url: None)
+        with patch("sickchill.search.properFinder.snatch_episode") as snatch:
+            ProperFinder()._download_propers([proper])
+        snatch.assert_not_called()
+
     def test_want_episode_accepts_matching_proper_and_rejects_higher_preferred(self):
         show, _episode_object = self._prepare(9506, DOWNLOADED)
         old = settings.DOWNLOAD_PROPERS
@@ -329,3 +357,55 @@ class ProperReplacementTests(conftest.SickChillTestDBCase):
             status, _quality = Quality.splitCompositeStatus(int(row[0]["status"]))
             self.assertEqual(status, DOWNLOADED)
             self.assertIn("PROPER", (row[0]["release_name"] or "").upper())
+
+
+class ProperNamingVariantTests(unittest.TestCase):
+    def test_correction_tags_in_common_release_positions(self):
+        from sickchill.helper import helpers
+
+        accepted = [
+            "Show.S01E01.1080p.HDTV.x264.PROPER-GROUP",
+            "Show.S01E01.PROPER.MULTi.1080p.WEB-DL-GROUP",
+            "Show.S01E01.proper.1080p.HDTV.x264-GROUP",
+            "Show.S01E01.Proper.1080p.HDTV.x264-GROUP",
+            "Web.Therapy.S01E01.PROPER.1080p.HDTV.x264-GROUP",
+            "THE.REAL.S01E01.REAL.1080p.HDTV.x264-GROUP",
+            "[Group] Show - 01 [1080p][PROPER]",
+        ]
+        for name in accepted:
+            self.assertTrue(helpers.release_name_has_proper_token(name), name)
+
+        self.assertFalse(helpers.release_name_has_proper_token("Show.S01E01.THE.REAL.HDTV"))
+        self.assertFalse(helpers.release_name_has_proper_token("The.Real.Housewives.S01E01.1080p.HDTV.x264-GROUP"))
+        folder = r"C:\tmp\Show.S01E01.PROPER.1080p.HDTV.x264-GROUP\show.s01e01.1080p.hdtv.x264-group.mkv"
+        self.assertTrue(helpers.release_name_has_proper_token(folder))
+
+    def test_title_real_is_kept_when_matching_a_correction(self):
+        from sickchill.helper import helpers
+
+        prior = "THE.REAL.S01E01.1080p.HDTV.x264-GROUP"
+        self.assertTrue(helpers.proper_matches_prior_release("THE.REAL.S01E01.REAL.1080p.HDTV.x264-GROUP", prior))
+        self.assertEqual(
+            helpers.normalized_release_tokens("THE.REAL.S01E01.REAL.1080p.HDTV.x264-GROUP", drop_proper=True),
+            helpers.normalized_release_tokens(prior, drop_proper=True),
+        )
+
+    def test_allowed_only_snatch_is_not_snatched_best(self):
+        show = SimpleNamespace(quality=Quality.combineQualities([Quality.HDTV, Quality.FULLHDTV], []), is_anime=False)
+        result = SimpleNamespace(name="Show.S01E01.720p.HDTV", quality=Quality.HDTV, episodes=[SimpleNamespace(show=show)])
+        self.assertFalse(is_first_best_match(result))
+        self.assertTrue(is_final_result(result))
+
+    def test_preferred_result_beats_higher_allowed_result(self):
+        from sickchill.search.search import _merge_ranked_candidates
+
+        show = SimpleNamespace(quality=Quality.combineQualities([Quality.FULLHDBLURAY], [Quality.HDWEBDL]))
+        allowed = SimpleNamespace(quality=Quality.FULLHDBLURAY, url="http://allowed", name="allowed", show=show)
+        preferred = SimpleNamespace(quality=Quality.HDWEBDL, url="http://preferred", name="preferred", show=show)
+        merged = _merge_ranked_candidates([allowed], [preferred])
+        self.assertEqual(merged[0].url, "http://preferred")
+
+    def test_allowed_season_pack_is_not_final_when_preferred_exists(self):
+        show = SimpleNamespace(quality=Quality.combineQualities([Quality.HDTV], [Quality.FULLHDTV]), is_anime=False)
+        pack = SimpleNamespace(name="Show.S01.720p.HDTV", quality=Quality.HDTV, episodes=[SimpleNamespace(show=show)])
+        self.assertFalse(is_final_result(pack))

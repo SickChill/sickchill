@@ -312,9 +312,9 @@ def is_first_best_match(result: "SearchResult"):
 
     any_qualities, best_qualities = Quality.splitQuality(show_obj.quality)
 
-    if best_qualities:
-        return result.quality in best_qualities
-    return result.quality in any_qualities
+    # Qualities-Changes: a Preferred match is the best match. With no Preferred list,
+    # the first Allowed match is final, but Episode-Status does not call that Snatched (Best).
+    return bool(best_qualities) and result.quality in best_qualities
 
 
 def wanted_episodes(show, from_date):
@@ -423,7 +423,9 @@ def _merge_ranked_candidates(existing, incoming):
         return incoming
     if not incoming:
         return existing
-    if incoming[0].quality > existing[0].quality:
+    show = getattr(incoming[0], "show", None) or getattr(existing[0], "show", None)
+    incoming_better = _result_is_better(incoming[0], existing[0], show) if show is not None else incoming[0].quality > existing[0].quality
+    if incoming_better:
         primary, extra = incoming, existing
     else:
         primary, extra = existing, incoming
@@ -740,7 +742,7 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
                 return [show.get_episode(season, episode_number) for season, episode_number, _status in pairs]
 
             # if we need every ep in the season and there's nothing better, then just download this and be done with it (unless single episodes are preferred)
-            if all_wanted and best_season_result.quality == highest_quality_overall:
+            if all_wanted and is_final_result(best_season_result):
                 logger.info(f"Every ep in this season is needed, downloading the whole {best_season_result.provider.provider_type} {best_season_result.name}")
                 episode_objects = season_episode_objects()
                 best_season_result.episodes = episode_objects
@@ -863,9 +865,9 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
                     continue
                 covers_existing = all(episode in best_result.episodes for episode in result.episodes)
                 covered_by_existing = all(episode in result.episodes for episode in best_result.episodes)
-                if result.quality < best_result.quality and covers_existing:
+                if _result_is_better(best_result, result, show) and covers_existing:
                     remove_indexes.append(i)
-                elif result.quality >= best_result.quality and covered_by_existing:
+                elif not _result_is_better(best_result, result, show) and covered_by_existing:
                     found = True
             for i in reversed(remove_indexes):
                 final_results.pop(i)

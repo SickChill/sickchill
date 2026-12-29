@@ -378,7 +378,13 @@ class ProperFinder(object):
                     logger.info(_("Unable to find an original history entry for proper {name} so I'm not downloading it.").format(name=proper.name))
                     continue
 
-            if any(helpers.release_names_are_identical(resource, proper.name) for resource in latest_resources.values()):
+            known_resources = list(latest_resources.values()) + self._all_history_resources(
+                proper.indexerid,
+                proper.season,
+                None if is_season_pack else proper.episode,
+                proper.quality,
+            )
+            if any(helpers.release_names_are_identical(resource, proper.name) for resource in known_resources):
                 logger.debug(_("This proper is already in history, skipping it"))
                 continue
 
@@ -438,6 +444,21 @@ class ProperFinder(object):
                 continue
             latest[key] = row["resource"] or ""
         return latest
+
+    def _all_history_resources(self, indexerid, season, episode, quality):
+        """Every snatched or downloaded release name recorded for this episode quality."""
+        actions = ",".join(str(action) for action in Quality.SNATCHED + Quality.SNATCHED_BEST + Quality.SNATCHED_PROPER + Quality.DOWNLOADED)
+        if episode is None or episode < 1:
+            rows = db.DBConnection().select(
+                f"SELECT resource FROM history WHERE showid = ? AND season = ? AND quality = ? AND action IN ({actions})",
+                [indexerid, season, quality],
+            )
+        else:
+            rows = db.DBConnection().select(
+                f"SELECT resource FROM history WHERE showid = ? AND season = ? AND episode = ? AND quality = ? AND action IN ({actions})",
+                [indexerid, season, episode, quality],
+            )
+        return [row["resource"] or "" for row in rows or []]
 
     def _fingerprint_matching_history(self, proper, is_season_pack, since, latest=None):
         if not isinstance(latest, dict):

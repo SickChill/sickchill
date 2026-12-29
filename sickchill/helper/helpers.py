@@ -790,26 +790,7 @@ def split_release_fingerprint(name, anime=False, guess=None):
     )
 
 
-_PROPER_CORRECTION_TOKEN = re.compile(r"^(?:PROPER|REPACK|REAL)\d*$")
-_PROPER_QUALITY_TOKEN = re.compile(
-    r"^(?:"
-    r"\d{3,4}[pi]|4k|8k|uhd|"
-    r"hdtv|sdtv|pdtv|dsr|"
-    r"web(?:[.\s_\-]?dl|rip|hd)?|"
-    r"blu[.\s_\-]?ray|bdrip|brrip|dvdrip|hddvd"
-    r")$",
-    re.IGNORECASE,
-)
-_PROPER_CORRECTION = re.compile(r"(?:^|[.\s_\-])((?:PROPER|REPACK|REAL)\d*)(?=$|[.\s_\-])")
-_PROPER_QUALITY = re.compile(
-    r"(?:^|[.\s_\-])("
-    r"\d{3,4}[pi]|4k|8k|uhd|"
-    r"hdtv|sdtv|pdtv|dsr|"
-    r"web(?:[.\s_\-]?dl|rip|hd)?|"
-    r"blu[.\s_\-]?ray|bdrip|brrip|dvdrip|hddvd"
-    r")(?=$|[.\s_\-])",
-    re.IGNORECASE,
-)
+_PROPER_CORRECTION = re.compile(r"^(?:proper|repack|real)\d*$", re.IGNORECASE)
 _PROPER_EPISODE = re.compile(
     r"(?:^|[.\s_\-])("
     r"S\d{1,2}(?:E\d{1,3})+|"
@@ -820,47 +801,74 @@ _PROPER_EPISODE = re.compile(
     re.IGNORECASE,
 )
 _EPISODE_TOKEN = re.compile(r"^s(\d{1,2})e\d{1,3}$", re.IGNORECASE)
+_TITLE_REAL_PREFIX = {"the", "a", "an"}
 
 
 def _proper_release_base(name):
     return str(remove_extension(Path(str(name or "")).name))
 
 
-def proper_correction_tokens(name):
-    """Capital PROPER/REPACK/REAL tags after the episode marker and before quality."""
-    base = _proper_release_base(name)
+def _correction_scan_start(base):
+    """Index where release metadata starts, after the title and episode marker."""
+    marker = _PROPER_EPISODE.search(base)
+    if marker:
+        return marker.end(1)
+    try:
+        guess = guessit(base, {"type": "episode"})
+    except Exception:
+        guess = {}
+    title = guess.get("title")
+    if isinstance(title, list):
+        title = " ".join(str(part) for part in title)
+    title = str(title or "").strip()
+    if title:
+        found = re.search(re.escape(title).replace(r"\ ", r"[.\s_\-]+"), base, re.IGNORECASE)
+        if found:
+            return found.end()
+    absolute = guess.get("episode")
+    if isinstance(absolute, list):
+        absolute = absolute[0] if absolute else None
+    if absolute is not None:
+        match = re.search(rf"(?:^|[.\s_\-])0*{int(absolute)}(?=$|[.\s_\-])", base)
+        if match:
+            return match.end()
+    return 0
+
+
+def _proper_correction_spans(base):
+    """Correction tokens after the title/episode marker. Title words are left alone."""
     if not base:
         return []
+    start_at = _correction_scan_start(base)
+    spans = []
+    tokens = list(re.finditer(r"[^.\\s_\-\[\]]+", base))
+    for index, match in enumerate(tokens):
+        if match.start() < start_at:
+            continue
+        token = match.group(0)
+        if not _PROPER_CORRECTION.fullmatch(token):
+            continue
+        previous = tokens[index - 1].group(0).lower() if index else ""
+        if token.lower() == "real" and previous in _TITLE_REAL_PREFIX:
+            continue
+        spans.append((match.start(), match.end(), token))
+    return spans
 
-    marker = _PROPER_EPISODE.search(base)
-    quality = _PROPER_QUALITY.search(base)
-    marker_end = marker.end(1) if marker else 0
-    quality_start = quality.start(1) if quality else None
+
+def proper_correction_tokens(name):
+    """PROPER/REPACK/REAL tags in the release metadata, including a parent folder."""
+    path = Path(str(name or ""))
+    parts = [_proper_release_base(path.name)]
+    if path.parent.name:
+        parts.append(path.parent.name)
     found = []
-    for match in _PROPER_CORRECTION.finditer(base):
-        start = match.start(1)
-        token = match.group(1)
-        if start < marker_end:
-            continue
-        if quality_start is not None and start > quality_start:
-            continue
-        rest = base[match.end(1) :]
-        if rest.startswith("-"):
-            found.append(token)
-            continue
-        if not rest:
-            found.append(token)
-            continue
-        if rest[0] not in "._ ":
-            continue
-        next_token = re.split(r"[.\s_\-]+", rest[1:], maxsplit=1)[0]
-        if _PROPER_CORRECTION_TOKEN.fullmatch(next_token) or _PROPER_QUALITY_TOKEN.fullmatch(next_token):
-            found.append(token)
+    for part in parts:
+        found.extend(token for _start, _end, token in _proper_correction_spans(part))
     return found
 
 
 def release_name_has_proper_token(name):
-    """True when the release name has a capital PROPER, REPACK, or REAL correction tag."""
+    """True when the release name or its parent folder has a PROPER, REPACK, or REAL tag."""
     return bool(proper_correction_tokens(name))
 
 
@@ -868,8 +876,19 @@ def normalized_release_tokens(name, drop_proper=False, require_episode=True):
     """Case-insensitive release tokens, ignoring separators and an optional file extension."""
     base = _proper_release_base(name)
     raw_tokens = _release_tokens(base)
-    drop = set(proper_correction_tokens(base)) if drop_proper else set()
-    tokens = [token.lower() for token in raw_tokens if token not in drop]
+    if drop_proper:
+        drop_at = {start for start, _end, _token in _proper_correction_spans(base)}
+        kept = []
+        cursor = 0
+        for token in raw_tokens:
+            position = base.lower().find(token.lower(), cursor)
+            cursor = position + len(token) if position >= 0 else cursor
+            if position in drop_at:
+                continue
+            kept.append(token.lower())
+        tokens = kept
+    else:
+        tokens = [token.lower() for token in raw_tokens]
     if not require_episode:
         normalized = []
         for token in tokens:

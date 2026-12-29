@@ -1843,6 +1843,13 @@ class TVShow(object):
             )
             if history:
                 prior_name = history[0]["resource"] or prior_name
+        actions = ",".join(str(action) for action in Quality.SNATCHED + Quality.SNATCHED_BEST + Quality.SNATCHED_PROPER + Quality.DOWNLOADED)
+        history_rows = main_db_con.select(
+            f"SELECT resource FROM history WHERE showid = ? AND season = ? AND episode = ? AND quality = ? AND action IN ({actions})",
+            [self.indexerid, season, episode, quality],
+        )
+        if any(helpers.release_names_are_identical(row["resource"], release_name) for row in history_rows or []):
+            return False
         return helpers.proper_matches_prior_release(release_name, prior_name, prior_group=prior_group, quality=quality, prior_quality=quality)
 
     def get_overview(self, episode_status, backlog=False):

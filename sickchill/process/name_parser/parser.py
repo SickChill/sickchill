@@ -586,7 +586,7 @@ class NameParser(object):
         if isinstance(release_group, list):
             release_group = release_group[0] if release_group else None
 
-        # Keep extra_info only for a capital PROPER/REPACK/REAL tag before quality, not a title word.
+        # Keep extra_info only for a PROPER/REPACK/REAL tag in the release metadata, not a title word.
         correction = helpers.proper_correction_tokens(name)
 
         result = ParseResult(
