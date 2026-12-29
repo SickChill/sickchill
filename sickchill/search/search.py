@@ -342,7 +342,7 @@ def wanted_episodes(show, from_date):
             continue
 
         status, quality = common.Quality.splitCompositeStatus(int(result["status"] or -1))
-        if status not in {common.WANTED, common.DOWNLOADED, common.SNATCHED, common.SNATCHED_PROPER}:
+        if status not in {common.WANTED, common.DOWNLOADED, common.SNATCHED, common.SNATCHED_PROPER, common.SNATCHED_BEST}:
             continue
 
         if status != common.WANTED:

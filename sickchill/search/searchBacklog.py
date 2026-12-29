@@ -164,7 +164,7 @@ class BacklogSearcher(object):
 
             cur_status, cur_quality = common.Quality.splitCompositeStatus(int(sql_result["status"] or -1))
 
-            if cur_status not in {common.WANTED, common.DOWNLOADED, common.SNATCHED, common.SNATCHED_PROPER}:
+            if cur_status not in {common.WANTED, common.DOWNLOADED, common.SNATCHED, common.SNATCHED_PROPER, common.SNATCHED_BEST}:
                 continue
 
             if cur_status == common.DOWNLOADED and settings.BACKLOG_MISSING_ONLY:

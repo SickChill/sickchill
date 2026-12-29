@@ -97,7 +97,7 @@ function updateImages(data) {
             htmlContent = '<span class="status pill-wanted">' + queuedTitle + '</span>';
         } else if (ep.searchstatus.toLowerCase() === 'finished') {
             icon.prop('class', searchClass);
-            if (ep.quality !== 'N/A') {
+            if (ep.quality !== 'N/A' && $('#manualSearchModalFailed').length > 0) {
                 link.prop('class', 'epRetry');
             }
 
@@ -107,7 +107,14 @@ function updateImages(data) {
 
             // Update status and quality
             htmlContent = buildStatusPill(ep.status, ep.quality);
-            parent.closest('tr').prop('class', ep.overview + ' season-' + ep.season + ' seasonstyle');
+            const row = parent.closest('tr');
+            if (row.length > 0) {
+                const listingClass = String(row.prop('class') || '')
+                    .split(/\s+/)
+                    .find(className => className.startsWith('listing-'));
+                const statusClass = ep.overview + ' season-' + ep.season + ' seasonstyle';
+                row.prop('class', listingClass ? listingClass + ' ' + statusClass : statusClass);
+            }
         }
 
         // Update the status column if it exists

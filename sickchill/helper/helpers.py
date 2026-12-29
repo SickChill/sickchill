@@ -838,9 +838,25 @@ def proper_matches_prior_release(proper_name, prior_name, require_episode=True, 
             prior_name, drop_proper=True, require_episode=require_episode
         )
     if prior_group:
-        proper_tokens = set(normalized_release_tokens(proper_name, drop_proper=True, require_episode=require_episode))
-        return str(prior_group).lower() in proper_tokens
+        candidate_group = _release_group_from_name(proper_name)
+        return bool(candidate_group) and candidate_group.lower() == str(prior_group).lower()
     return quality not in (None, Quality.UNKNOWN) and prior_quality not in (None, Quality.UNKNOWN)
+
+
+def _release_group_from_name(name):
+    """Return the candidate release group from a release name, ignoring title tokens."""
+    base = str(remove_extension(Path(str(name or "")).name))
+    try:
+        guessed = guessit(base, {"type": "episode"}).get("release_group")
+    except Exception:
+        guessed = None
+    if isinstance(guessed, list):
+        guessed = guessed[0] if guessed else ""
+    if guessed:
+        return str(guessed).strip()
+    if "-" in base:
+        return base.rsplit("-", 1)[-1].strip()
+    return ""
 
 
 def release_matches_fingerprint(title, fingerprint, require_episode=True, anime=False):

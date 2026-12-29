@@ -40,6 +40,7 @@ function displayPNotify(type, title, message, id) {
 
 let notificationTimer;
 let notificationEmptyStreak = 0;
+let notificationOfflineShown = false;
 const notificationBaseDelay = 3000;
 const notificationMaxDelay = 30_000;
 const notificationDown = {
@@ -67,6 +68,7 @@ function checkNotifications() {
 
     $.getJSON(scRoot + '/ui/get_messages', data => {
         const messages = data || {};
+        notificationOfflineShown = false;
         $.each(messages, (name, message) => {
             displayPNotify(message.type, message.title, message.message, message.hash);
         });
@@ -74,7 +76,11 @@ function checkNotifications() {
         notificationTimer = setTimeout(checkNotifications, notificationPollDelay(Object.keys(messages).length > 0));
     })
         .fail(() => {
-            displayPNotify(notificationDown.type, notificationDown.title, notificationDown.message, 'offline-notice');
+            if (!notificationOfflineShown) {
+                displayPNotify(notificationDown.type, notificationDown.title, notificationDown.message, 'offline-notice');
+                notificationOfflineShown = true;
+            }
+
             clearTimeout(notificationTimer);
             notificationTimer = setTimeout(checkNotifications, 3000);
         });

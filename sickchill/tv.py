@@ -1827,17 +1827,22 @@ class TVShow(object):
 
         main_db_con = db.DBConnection()
         rows = main_db_con.select(
-            "SELECT release_name, release_group FROM tv_episodes WHERE showid = ? AND season = ? AND episode = ?",
+            "SELECT release_name, release_group, status FROM tv_episodes WHERE showid = ? AND season = ? AND episode = ?",
             [self.indexerid, season, episode],
         )
         prior_name = (rows[0]["release_name"] if rows else "") or ""
         prior_group = (rows[0]["release_group"] if rows else "") or ""
-        if not prior_name:
+        ep_status, _quality = Quality.splitCompositeStatus(int(rows[0]["status"])) if rows else (None, None)
+        pending_snatch = ep_status in (SNATCHED, SNATCHED_PROPER) or ep_status == 12
+        if pending_snatch or not prior_name:
+            actions = ",".join(str(action) for action in Quality.SNATCHED + Quality.SNATCHED_BEST + Quality.SNATCHED_PROPER + Quality.DOWNLOADED)
             history = main_db_con.select(
-                "SELECT resource FROM history WHERE showid = ? AND season = ? AND episode = ? AND quality = ? ORDER BY date DESC LIMIT 1",
+                "SELECT resource FROM history WHERE showid = ? AND season = ? AND episode = ? AND quality = ? "
+                f"AND action IN ({actions}) ORDER BY date DESC LIMIT 1",
                 [self.indexerid, season, episode, quality],
             )
-            prior_name = (history[0]["resource"] if history else "") or ""
+            if history:
+                prior_name = history[0]["resource"] or prior_name
         return helpers.proper_matches_prior_release(release_name, prior_name, prior_group=prior_group, quality=quality, prior_quality=quality)
 
     def get_overview(self, episode_status, backlog=False):
