@@ -95,6 +95,7 @@ $(document).ready(() => {
 
         clearTimeout(notificationTimer);
         notificationEmptyStreak = 0;
+        notificationOfflineShown = false;
         checkNotifications();
     });
     if (isTest) {
