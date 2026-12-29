@@ -564,8 +564,7 @@ class PostProcessor(object):
         self.release_group = parse_result.release_group
 
         # remember whether it's a proper
-        if parse_result.extra_info:
-            self.is_proper = re.search(r"\b(proper|repack|real)\b", parse_result.extra_info, re.IGNORECASE) is not None
+        self.is_proper = helpers.release_name_has_proper_token(parse_result.original_name)
 
         # if the result is complete then remember that for later
         # if the result is complete then set release name

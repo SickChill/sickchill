@@ -1,6 +1,5 @@
 import datetime
 import os
-import re
 import threading
 import traceback
 from typing import TYPE_CHECKING
@@ -92,7 +91,7 @@ def snatch_episode(result: "SearchResult", end_status=SNATCHED):
             if sc_today() - episode.airdate <= datetime.timedelta(days=7):
                 result.priority = 1
 
-    end_status = SNATCHED_PROPER if re.search(r"\b(proper|repack|real)\b", result.name, re.IGNORECASE) else end_status
+    end_status = SNATCHED_PROPER if helpers.release_name_has_proper_token(result.name) else end_status
 
     # Torrents can be sent to clients or saved to disk
     if result.is_torrent:
@@ -256,7 +255,7 @@ def pick_best_result(results, show):
         elif result.quality in allowed_qualities and picked_result.quality not in preferred_qualities and picked_result.quality < result.quality:
             picked_result = result
         elif picked_result.quality == result.quality:
-            if "proper" in result.name.lower() or "real" in result.name.lower() or "repack" in result.name.lower():
+            if helpers.release_name_has_proper_token(result.name):
                 logger.info(f"Preferring {result.name} (repack/proper/real over nuked)")
                 picked_result = result
             elif "internal" in picked_result.name.lower() and "internal" not in result.name.lower():
@@ -395,7 +394,7 @@ def _result_is_better(result, picked, show):
         return False
     name = result.name.lower()
     picked_name = picked.name.lower()
-    if "proper" in name or "real" in name or "repack" in name:
+    if helpers.release_name_has_proper_token(result.name):
         return True
     if "internal" in picked_name and "internal" not in name:
         return True

@@ -786,25 +786,90 @@ def split_release_fingerprint(name, anime=False, guess=None):
         episode_tag,
         name,
         quality,
-        bool(guess.get("proper_count")),
+        release_name_has_proper_token(name),
     )
 
 
-_PROPER_TOKEN = re.compile(r"^(proper|repack|real)\d*$", re.IGNORECASE)
+_PROPER_CORRECTION_TOKEN = re.compile(r"^(?:PROPER|REPACK|REAL)\d*$")
+_PROPER_QUALITY_TOKEN = re.compile(
+    r"^(?:"
+    r"\d{3,4}[pi]|4k|8k|uhd|"
+    r"hdtv|sdtv|pdtv|dsr|"
+    r"web(?:[.\s_\-]?dl|rip|hd)?|"
+    r"blu[.\s_\-]?ray|bdrip|brrip|dvdrip|hddvd"
+    r")$",
+    re.IGNORECASE,
+)
+_PROPER_CORRECTION = re.compile(r"(?:^|[.\s_\-])((?:PROPER|REPACK|REAL)\d*)(?=$|[.\s_\-])")
+_PROPER_QUALITY = re.compile(
+    r"(?:^|[.\s_\-])("
+    r"\d{3,4}[pi]|4k|8k|uhd|"
+    r"hdtv|sdtv|pdtv|dsr|"
+    r"web(?:[.\s_\-]?dl|rip|hd)?|"
+    r"blu[.\s_\-]?ray|bdrip|brrip|dvdrip|hddvd"
+    r")(?=$|[.\s_\-])",
+    re.IGNORECASE,
+)
+_PROPER_EPISODE = re.compile(
+    r"(?:^|[.\s_\-])("
+    r"S\d{1,2}(?:E\d{1,3})+|"
+    r"S\d{1,2}|"
+    r"\d{1,2}x\d{1,3}|"
+    r"\d{4}[.\s_\-]\d{2}[.\s_\-]\d{2}"
+    r")(?=$|[.\s_\-])",
+    re.IGNORECASE,
+)
 _EPISODE_TOKEN = re.compile(r"^s(\d{1,2})e\d{1,3}$", re.IGNORECASE)
 
 
+def _proper_release_base(name):
+    return str(remove_extension(Path(str(name or "")).name))
+
+
+def proper_correction_tokens(name):
+    """Capital PROPER/REPACK/REAL tags after the episode marker and before quality."""
+    base = _proper_release_base(name)
+    if not base:
+        return []
+
+    marker = _PROPER_EPISODE.search(base)
+    quality = _PROPER_QUALITY.search(base)
+    marker_end = marker.end(1) if marker else 0
+    quality_start = quality.start(1) if quality else None
+    found = []
+    for match in _PROPER_CORRECTION.finditer(base):
+        start = match.start(1)
+        token = match.group(1)
+        if start < marker_end:
+            continue
+        if quality_start is not None and start > quality_start:
+            continue
+        rest = base[match.end(1) :]
+        if rest.startswith("-"):
+            found.append(token)
+            continue
+        if not rest:
+            found.append(token)
+            continue
+        if rest[0] not in "._ ":
+            continue
+        next_token = re.split(r"[.\s_\-]+", rest[1:], maxsplit=1)[0]
+        if _PROPER_CORRECTION_TOKEN.fullmatch(next_token) or _PROPER_QUALITY_TOKEN.fullmatch(next_token):
+            found.append(token)
+    return found
+
+
 def release_name_has_proper_token(name):
-    """True when the release name contains PROPER, REPACK, or REAL."""
-    return bool(re.search(r"\b(proper|repack|real)\b", name or "", re.IGNORECASE))
+    """True when the release name has a capital PROPER, REPACK, or REAL correction tag."""
+    return bool(proper_correction_tokens(name))
 
 
 def normalized_release_tokens(name, drop_proper=False, require_episode=True):
     """Case-insensitive release tokens, ignoring separators and an optional file extension."""
-    base = remove_extension(Path(str(name or "")).name)
-    tokens = [token.lower() for token in _release_tokens(base)]
-    if drop_proper:
-        tokens = [token for token in tokens if not _PROPER_TOKEN.match(token)]
+    base = _proper_release_base(name)
+    raw_tokens = _release_tokens(base)
+    drop = set(proper_correction_tokens(base)) if drop_proper else set()
+    tokens = [token.lower() for token in raw_tokens if token not in drop]
     if not require_episode:
         normalized = []
         for token in tokens:

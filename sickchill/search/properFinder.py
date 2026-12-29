@@ -1,6 +1,5 @@
 import datetime
 import operator
-import re
 import threading
 import time
 import traceback
@@ -153,7 +152,7 @@ class ProperFinder(object):
 
             # Keep every provider URL for this name until one passes selection.
             for proper in provider_propers:
-                if not re.search(r"\b(proper|repack|real)\b", proper.name, re.IGNORECASE):
+                if not helpers.release_name_has_proper_token(proper.name):
                     logger.debug(_("find_propers returned a non-proper, we have caught and skipped it."))
                     continue
 

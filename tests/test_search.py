@@ -715,7 +715,7 @@ class ResultRankingTests(unittest.TestCase):
         show.is_anime = False
         show.quality = common.Quality.HDTV
         first = SimpleNamespace(name="Show.HDTV", quality=common.Quality.HDTV, show=show, url="http://indexer/first")
-        proper = SimpleNamespace(name="Show.HDTV.PROPER", quality=common.Quality.HDTV, show=show, url="http://indexer/proper")
+        proper = SimpleNamespace(name="Show.PROPER.HDTV", quality=common.Quality.HDTV, show=show, url="http://indexer/proper")
 
         with (
             patch("sickchill.search.search.show_name_helpers.filter_bad_releases", return_value=True),
@@ -734,7 +734,7 @@ class ResultRankingTests(unittest.TestCase):
         show.quality = common.Quality.SDTV | common.Quality.HDTV
         standard = SimpleNamespace(name="Show.SDTV", quality=common.Quality.SDTV, show=show, url="http://indexer/sd")
         hdtv = SimpleNamespace(name="Show.HDTV", quality=common.Quality.HDTV, show=show, url="http://indexer/hd")
-        proper = SimpleNamespace(name="Show.SDTV.PROPER", quality=common.Quality.SDTV, show=show, url="http://indexer/sd-proper")
+        proper = SimpleNamespace(name="Show.PROPER.SDTV", quality=common.Quality.SDTV, show=show, url="http://indexer/sd-proper")
 
         with (
             patch("sickchill.search.search.show_name_helpers.filter_bad_releases", return_value=True),
