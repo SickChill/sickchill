@@ -949,11 +949,18 @@ class PostProcessor(object):
 
         return False
 
+    def _proper_release_name(self):
+        """Use the file, release, or parent-folder name that carries the correction tag."""
+        for name in (self.release_name, self.filename, getattr(self, "folder_name", "")):
+            if name and helpers.release_name_has_proper_token(name):
+                return name
+        return self.release_name or self.filename
+
     def _matching_final_proper(self, episode_object, new_ep_quality, old_ep_quality):
         """Same-quality PROPER/REPACK/REAL that matches the prior release may replace a final quality."""
         if not self.is_proper or new_ep_quality != old_ep_quality or new_ep_quality == common.Quality.UNKNOWN:
             return False
-        proper_name = self.release_name or self.filename
+        proper_name = self._proper_release_name()
         prior_name = getattr(episode_object, "release_name", "") or ""
         prior_group = getattr(episode_object, "release_group", "") or ""
         return helpers.proper_matches_prior_release(

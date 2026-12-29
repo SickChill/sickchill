@@ -358,6 +358,49 @@ class ProperReplacementTests(conftest.SickChillTestDBCase):
             self.assertEqual(status, DOWNLOADED)
             self.assertIn("PROPER", (row[0]["release_name"] or "").upper())
 
+    def _process_folder_proper(self, indexer_id, group):
+        import os
+        import tempfile
+
+        show, episode = self._prepare(indexer_id, DOWNLOADED)
+        folder_name = self.proper if group == "MeGusta" else self.proper.replace("MeGusta", group)
+        file_name = self.prior.lower() + ".mkv"
+        with tempfile.TemporaryDirectory() as folder:
+            show_dir = os.path.join(folder, show.name)
+            incoming_dir = os.path.join(folder, folder_name)
+            os.makedirs(show_dir)
+            os.makedirs(incoming_dir)
+            show.location = show_dir
+            show.save_to_db()
+            existing = os.path.join(show_dir, self.prior + ".mkv")
+            incoming = os.path.join(incoming_dir, file_name)
+            with open(existing, "wb") as handle:
+                handle.write(b"old-file")
+            with open(incoming, "wb") as handle:
+                handle.write(b"proper-file-bytes")
+            episode.location = existing
+            episode.save_to_db()
+
+            def load_episode(episode_object, season, episode_number, allow_indexer=True, db_row=None):
+                episode_object.load_from_db(season, episode_number, row=db_row)
+
+            with patch("sickchill.tv.TVEpisode.specify_episode", load_episode):
+                show.flush_episodes()
+                processor = PostProcessor(incoming, process_method="copy")
+                processed = processor.process()
+            row = db.DBConnection().select("SELECT release_name FROM tv_episodes WHERE showid = ? AND season = 2 AND episode = 4", [show.indexerid])
+            return processed, processor.failure_reason, row[0]["release_name"] if row else ""
+
+    def test_parent_folder_proper_replaces_final_quality(self):
+        processed, reason, release_name = self._process_folder_proper(9509, "MeGusta")
+        self.assertTrue(processed, reason)
+        self.assertTrue(release_name)
+
+    def test_parent_folder_proper_from_another_group_is_refused(self):
+        processed, reason, _release_name = self._process_folder_proper(9510, "OTHER")
+        self.assertFalse(processed)
+        self.assertIn("final", (reason or "").lower())
+
 
 class ProperNamingVariantTests(unittest.TestCase):
     def test_correction_tags_in_common_release_positions(self):
@@ -414,3 +457,79 @@ class ProperNamingVariantTests(unittest.TestCase):
         show = SimpleNamespace(quality=Quality.combineQualities([Quality.HDTV], [Quality.FULLHDTV]), is_anime=False)
         pack = SimpleNamespace(name="Show.S01.720p.HDTV", quality=Quality.HDTV, episodes=[SimpleNamespace(show=show)])
         self.assertFalse(is_final_result(pack))
+
+
+class LowerPreferredDailySearchTests(conftest.SickChillTestDBCase):
+    def setUp(self):
+        super().setUp()
+        self.require_words = settings.REQUIRE_WORDS
+        settings.REQUIRE_WORDS = ""
+
+    def tearDown(self):
+        settings.REQUIRE_WORDS = self.require_words
+        super().tearDown()
+
+    def test_daily_cache_keeps_a_lower_preferred_quality(self):
+        from sickchill import db
+        from sickchill.providers.GenericProvider import GenericProvider
+        from sickchill.search.tvcache import TVCache
+
+        show = _show(9821, [Quality.FULLHDTV, Quality.FULLHDWEBDL], [Quality.HDTV])
+        _episode(show, DOWNLOADED, Quality.FULLHDTV)
+        settings.show_list = [show]
+        wanted = wanted_episodes(show, sc_today() - datetime.timedelta(days=3))
+        self.assertEqual(len(wanted), 1)
+        self.assertIn(Quality.HDTV, wanted[0].wantedQuality)
+
+        cache = TVCache(GenericProvider("LowerPreferred"))
+        cache_db = db.DBConnection("cache.db")
+        cache_db.action("DELETE FROM results")
+        cache_db.action(
+            "INSERT INTO results (provider, name, season, episodes, indexerid, url, time, quality, release_group, version, seeders, leechers, size) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                cache.provider_id,
+                f"{show.name}.S01E01.720p.HDTV.x264-GROUP",
+                1,
+                "|1|",
+                show.indexerid,
+                "http://example/720",
+                1,
+                Quality.HDTV,
+                "GROUP",
+                1,
+                1,
+                1,
+                1,
+            ],
+        )
+        found = cache.find_needed_episodes(wanted, manual_search=False)
+        qualities = [item.quality for results in found.values() for item in results]
+        self.assertEqual(qualities, [Quality.HDTV])
+
+    def test_current_preferred_is_not_wanted(self):
+        show = _show(9822, [Quality.FULLHDTV], [Quality.HDTV])
+        _episode(show, DOWNLOADED, Quality.HDTV)
+        self.assertEqual(wanted_episodes(show, sc_today() - datetime.timedelta(days=3)), [])
+
+
+class AnimeFinalResultTests(conftest.SickChillTestDBCase):
+    def _result(self, show, group):
+        show.anime = 1
+        from sickchill.show.blackandwhitelist import BlackAndWhiteList
+
+        show.release_groups = BlackAndWhiteList(show.indexerid)
+        return SimpleNamespace(name=f"[{group}] {show.name} - 01", quality=Quality.HDTV, show=show, episodes=[], release_group=group)
+
+    def test_anime_group_lists_control_final_results(self):
+        show = _show(9831, [Quality.HDTV])
+        self.assertTrue(is_final_result(self._result(show, "GoodGroup")))
+
+        show.release_groups.set_white_keywords(["GoodGroup"])
+        self.assertTrue(is_final_result(self._result(show, "GoodGroup")))
+        self.assertFalse(is_final_result(self._result(show, "OtherGroup")))
+
+        show.release_groups.set_white_keywords([])
+        show.release_groups.set_black_keywords(["BadGroup"])
+        self.assertFalse(is_final_result(self._result(show, "BadGroup")))
+        self.assertTrue(is_final_result(self._result(show, "GoodGroup")))

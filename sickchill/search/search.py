@@ -299,7 +299,7 @@ def is_final_result(result: "SearchResult"):
     any_qualities, best_qualities = Quality.splitQuality(show_obj.quality)
 
     # if it does not match the shows black and white list its no good
-    if show_obj.is_anime and show_obj.release_groups.is_valid(result):
+    if show_obj.is_anime and not show_obj.release_groups.is_valid(result):
         return False
 
     # Any Preferred quality ends the search. With no Preferred list, any Allowed quality does.
@@ -363,6 +363,10 @@ def wanted_episodes(show, from_date):
 
         episode_object = show.get_episode(result["season"], result["episode"], db_row=result)
         episode_object.wantedQuality = [i for i in all_qualities if i > quality and i != common.Quality.UNKNOWN]
+        # Preferred can be lower than the current Allowed quality and still replace it.
+        for preferred in preferred_qualities:
+            if preferred != quality and preferred not in episode_object.wantedQuality:
+                episode_object.wantedQuality.append(preferred)
         wanted.append(episode_object)
 
     return wanted
