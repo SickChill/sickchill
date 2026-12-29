@@ -1243,6 +1243,47 @@ def _hydrate_episode_from_db_row(episode, season, episode_number, allow_indexer=
     episode.load_from_db(season, episode_number, row=db_row)
 
 
+class SeasonPackEmptyEpisodeTests(conftest.SickChillTestDBCase):
+    def setUp(self):
+        super().setUp()
+        self.require_words = settings.REQUIRE_WORDS
+        settings.REQUIRE_WORDS = ""
+
+    def tearDown(self):
+        settings.REQUIRE_WORDS = self.require_words
+        super().tearDown()
+
+    def test_season_pack_with_no_episodes_is_returned_when_every_episode_is_wanted(self):
+        today = sc_today()
+        show = _save_show(9701, "Season Pack Empty")
+        show.quality = common.Quality.HDTV
+        show.save_to_db()
+        first = _save_episode(show, 1, 1, common.WANTED, today)
+        second = _save_episode(show, 1, 2, common.WANTED, today)
+        settings.show_list = [show]
+        show.flush_episodes()
+
+        pack = SimpleNamespace(
+            name="Season.Pack.Empty.S01.720p.HDTV.x264-GROUP",
+            quality=common.Quality.HDTV,
+            episodes=[],
+            show=show,
+            url="http://pack",
+            provider=SimpleNamespace(name="FakeProvider", provider_type="nzb"),
+        )
+        provider = _provider(search_mode="season", search_fallback=False)
+        provider.find_search_results.return_value = {common.SEASON_RESULT: [pack]}
+
+        with (
+            patch("sickchill.providers.sorted_provider_list", return_value=[provider]),
+            patch.object(TVEpisode, "specify_episode", _hydrate_episode_from_db_row),
+        ):
+            found = search_providers(show, [first, second], manual=False)
+
+        self.assertEqual([item.url for item in found], ["http://pack"])
+        self.assertEqual(sorted(episode.episode for episode in found[0].episodes), [1, 2])
+
+
 class SearchHydrationTests(conftest.SickChillTestDBCase):
     def test_wanted_episodes_hydrates_from_preloaded_rows(self):
         today = sc_today()

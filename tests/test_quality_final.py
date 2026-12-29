@@ -379,6 +379,11 @@ class ProperNamingVariantTests(unittest.TestCase):
         self.assertFalse(helpers.release_name_has_proper_token("The.Real.Housewives.S01E01.1080p.HDTV.x264-GROUP"))
         folder = r"C:\tmp\Show.S01E01.PROPER.1080p.HDTV.x264-GROUP\show.s01e01.1080p.hdtv.x264-group.mkv"
         self.assertTrue(helpers.release_name_has_proper_token(folder))
+        self.assertTrue(helpers.release_name_has_proper_token("Show S01E01 PROPER 1080p HDTV x264-GROUP"))
+        self.assertTrue(helpers.release_name_has_proper_token("Show.S01E01.PROPER.1080p.HDTV.x264-GROUP"))
+        spaced_folder = r"C:\tmp\Show S01E01 PROPER 1080p HDTV x264-GROUP\show s01e01.mkv"
+        self.assertTrue(helpers.release_name_has_proper_token(spaced_folder))
+        self.assertEqual(helpers.proper_correction_tokens(spaced_folder), ["PROPER"])
 
     def test_title_real_is_kept_when_matching_a_correction(self):
         from sickchill.helper import helpers

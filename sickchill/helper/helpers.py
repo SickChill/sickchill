@@ -841,7 +841,7 @@ def _proper_correction_spans(base):
         return []
     start_at = _correction_scan_start(base)
     spans = []
-    tokens = list(re.finditer(r"[^.\\s_\-\[\]]+", base))
+    tokens = list(re.finditer(r"[^.\s_\-\[\]]+", base))
     for index, match in enumerate(tokens):
         if match.start() < start_at:
             continue

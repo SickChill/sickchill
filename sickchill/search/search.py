@@ -274,6 +274,16 @@ def pick_best_result(results, show):
     return picked_result
 
 
+def _result_show(result):
+    """Season packs can arrive with episodes=[] and the show stored on the result."""
+    show = getattr(result, "show", None)
+    if show is not None:
+        return show
+    if result.episodes:
+        return result.episodes[0].show
+    return None
+
+
 def is_final_result(result: "SearchResult"):
     """
     Checks if the given result is good enough quality that we can stop searching for other ones.
@@ -284,7 +294,7 @@ def is_final_result(result: "SearchResult"):
 
     logger.debug(f"Checking if we should keep searching after we've found {result.name}")
 
-    show_obj = result.episodes[0].show
+    show_obj = _result_show(result)
 
     any_qualities, best_qualities = Quality.splitQuality(show_obj.quality)
 
@@ -308,7 +318,7 @@ def is_first_best_match(result: "SearchResult"):
 
     logger.debug(f"Checking if we should stop searching for a better quality for for episode {result.name}")
 
-    show_obj = result.episodes[0].show
+    show_obj = _result_show(result)
 
     any_qualities, best_qualities = Quality.splitQuality(show_obj.quality)
 
