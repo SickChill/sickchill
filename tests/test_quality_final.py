@@ -440,6 +440,59 @@ class ProperReplacementTests(conftest.SickChillTestDBCase):
         self.assertTrue(processed, reason)
         self.assertIn("PROPER", (release_name or "").upper())
 
+    def _process_equal_size(self, indexer_id, incoming_name=None, payload=b"same-bytes"):
+        import os
+        import tempfile
+
+        show, episode = self._prepare(indexer_id, DOWNLOADED)
+        show.quality = Quality.combineQualities([Quality.HDTV], [Quality.FULLHDTV, Quality.FULLHDBLURAY])
+        show.save_to_db()
+        incoming_name = incoming_name or self.prior
+        with tempfile.TemporaryDirectory() as folder:
+            show_dir = os.path.join(folder, show.name)
+            incoming_dir = os.path.join(folder, show.name + " incoming")
+            os.makedirs(show_dir)
+            os.makedirs(incoming_dir)
+            show.location = show_dir
+            show.save_to_db()
+            existing = os.path.join(show_dir, self.prior + ".mkv")
+            incoming = os.path.join(incoming_dir, incoming_name + ".mkv")
+            with open(existing, "wb") as handle:
+                handle.write(payload)
+            with open(incoming, "wb") as handle:
+                handle.write(payload)
+            episode.location = existing
+            episode.save_to_db()
+
+            def load_episode(episode_object, season, episode_number, allow_indexer=True, db_row=None):
+                episode_object.load_from_db(season, episode_number, row=db_row)
+
+            with patch("sickchill.tv.TVEpisode.specify_episode", load_episode):
+                show.flush_episodes()
+                processor = PostProcessor(incoming, release_name=incoming_name, process_method="move")
+                processed = processor.process()
+            remaining = os.path.isfile(existing)
+            source_left = os.path.isfile(incoming)
+            with open(existing, "rb") as handle:
+                existing_bytes = handle.read()
+            return processed, processor.failure_reason, remaining, source_left, existing_bytes
+
+    def test_equal_size_higher_quality_does_not_succeed_against_final_quality(self):
+        self._prepare(9513, DOWNLOADED)
+        incoming = self.prior.replace("1080p.HEVC.x265", "1080p.BluRay.x265")
+        processed, reason, remaining, source_left, existing_bytes = self._process_equal_size(9513, incoming)
+        self.assertFalse(processed)
+        self.assertIn("final", (reason or "").lower())
+        self.assertTrue(remaining)
+        self.assertTrue(source_left)
+        self.assertEqual(existing_bytes, b"same-bytes")
+
+    def test_equal_size_same_quality_duplicate_still_succeeds(self):
+        processed, reason, remaining, _source_left, existing_bytes = self._process_equal_size(9514)
+        self.assertTrue(processed, reason)
+        self.assertTrue(remaining)
+        self.assertEqual(existing_bytes, b"same-bytes")
+
 
 class ProperNamingVariantTests(unittest.TestCase):
     def test_correction_tags_in_common_release_positions(self):

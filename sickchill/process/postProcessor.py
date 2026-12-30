@@ -1025,6 +1025,13 @@ class PostProcessor(object):
         existing_file_status = self._checkForExistingFile(episode_object.location)
 
         if not priority_download:
+            if existing_file_status != PostProcessor.DOESNT_EXIST:
+                allowed_qualities, preferred_qualities = common.Quality.splitQuality(int(show.quality))
+                final_qualities = preferred_qualities or allowed_qualities
+                # Equal-size success must not hide a higher-quality file that cannot replace a final quality.
+                if old_ep_quality in final_qualities and not self.is_proper and new_ep_quality > old_ep_quality and new_ep_quality != common.Quality.UNKNOWN:
+                    return self._fail(_("File exists and the current quality is already final, marking it unsafe to replace"))
+
             if existing_file_status == PostProcessor.EXISTS_SAME:
                 self._log("File exists and new file is same size, pretending we did something")
                 return True
