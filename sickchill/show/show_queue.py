@@ -159,7 +159,7 @@ class ShowQueue(generic_queue.GenericQueue):
                 raise CantRefreshShowException("This show is already queued to be refreshed, not refreshing again.")
 
         if show.paused and not force:
-            logger.debug(f"Skipping show [{show.name}] because it is paused.")
+            logger.debug(f"Skipping show [{show.name}] as it is paused.")
             return
 
         logger.debug(f"Queueing show refresh for {show.name}")
