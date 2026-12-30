@@ -6,6 +6,7 @@ from sickchill import logger, settings
 from sickchill.common import cpu_presets
 from sickchill.helper.bs4_parser import BS4Parser
 from sickchill.helper.common import try_int
+from sickchill.providers.GenericProvider import _episode_is_special
 from sickchill.providers.nzb.NZBProvider import NZBProvider
 from sickchill.search import tvcache
 
@@ -295,13 +296,20 @@ class NewznabProvider(NZBProvider, tvcache.RSSTorrentMixin):
                     if "tvdbid" in str(self.cap_tv_search):
                         search_params["tvdbid"] = self.show.indexerid
 
-                    if self.show.air_by_date or self.show.sports:
-                        search_params["q"] = str(self.current_episode_object.airdate)
+                    episode = self.current_episode_object
+                    # Episode-mode specials use S00Exx params. Air-date q stays so date-named releases still match.
+                    if mode != "Season" and _episode_is_special(episode):
+                        if self.show.air_by_date or self.show.sports:
+                            search_params["q"] = str(episode.airdate)
+                        search_params["season"] = episode.scene_season
+                        search_params["ep"] = episode.scene_episode
+                    elif self.show.air_by_date or self.show.sports:
+                        search_params["q"] = str(episode.airdate)
                     elif self.show.is_anime:
-                        search_params["ep"] = self.current_episode_object.absolute_number
+                        search_params["ep"] = episode.absolute_number
                     else:
-                        search_params["season"] = self.current_episode_object.scene_season
-                        search_params["ep"] = self.current_episode_object.scene_episode
+                        search_params["season"] = episode.scene_season
+                        search_params["ep"] = episode.scene_episode
 
                 if mode == "Season":
                     search_params.pop("ep", "")

@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import datetime
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from sickchill.common import ANIME_ABSOLUTE, ANIME_NONE
+from sickchill import settings
+from sickchill.common import ANIME_ABSOLUTE, ANIME_NONE, DOWNLOADED, WANTED, Quality
+from sickchill.gui import jinja_pages
+from sickchill.providers.bjshare import search_query
 from sickchill.providers.GenericProvider import GenericProvider, _episode_is_special
+from sickchill.providers.jackett import Provider as JackettProvider
+from sickchill.providers.newznab import NewznabProvider
 from sickchill.search.search_queue import FailedQueueItem, ManualSearchQueueItem
-from sickchill.views.home import Home
-
-TEMPLATE = Path(__file__).resolve().parents[1] / "sickchill" / "gui" / "slick" / "views" / "inc_display_show_episode_row.html"
+from sickchill.views.common import default_context
+from sickchill.views.home import Home, display_show_episodes
 
 
 def _show(**overrides):
@@ -45,14 +48,80 @@ def _episode(season=0, episode=11, show=None, **overrides):
     return SimpleNamespace(**values)
 
 
-def test_episode_row_template_shows_search_actions_for_specials():
-    html = TEMPLATE.read_text(encoding="utf-8")
-    search_cell = html.split('class="col-search"', 1)[1]
-    assert 'int(epResult["season"]) != 0") %}{% if py("displayShow.html", "(int(epResult["status"])' not in html
-    assert "searchEpisode?show=" in search_cell
-    assert "retryEpisode?show=" in search_cell
-    assert "manual_search_show_releases?show=" in search_cell
-    assert 'season={{ out("displayShow.html", "epResult[\\"season\\"]"' in search_cell
+def _display_show():
+    return SimpleNamespace(
+        indexerid=42,
+        air_by_date=False,
+        is_sports=False,
+        is_anime=False,
+        is_scene=False,
+        network="",
+        airs="",
+        get_location="/tv/Death in Paradise",
+        subtitles=False,
+        season_folders=False,
+    )
+
+
+def _display_row(season, episode, status):
+    return {
+        "season": season,
+        "episode": episode,
+        "absolute_number": 0,
+        "status": status,
+        "location": "",
+        "airdate": 1,
+        "name": "Special",
+        "description": "",
+        "hasnfo": 0,
+        "hastbn": 0,
+        "file_size": 0,
+        "subtitles": "",
+    }
+
+
+def _render_episode_row(monkeypatch, *, season, episode, status, use_failed_downloads):
+    monkeypatch.setattr(settings, "DISPLAY_SHOW_SPECIALS", True)
+    monkeypatch.setattr(settings, "DOWNLOAD_URL", "")
+    monkeypatch.setattr(settings, "USE_FAILED_DOWNLOADS", use_failed_downloads)
+    monkeypatch.setattr(settings, "USE_SUBTITLES", False)
+    monkeypatch.setattr(settings, "USE_KODI", False)
+    monkeypatch.setattr(settings, "KODI_HOST", "")
+    show = _display_show()
+    source = _display_row(season, episode, status)
+    formatted = display_show_episodes(show, [source], {f"{season}x{episode}": WANTED}, {}, {}, {}, {})
+    context = default_context()
+    context.update(
+        {
+            "continue_rows": formatted,
+            "season_rows": [],
+            "episode_rows": [],
+            "episode_append": True,
+            "sql_results": [source],
+            "show": show,
+            "scene": False,
+            "scene_anime": False,
+            "epCats": {f"{season}x{episode}": WANTED},
+            "batch_count": 1,
+            "batch_has_more": 0,
+            "batch_next_offset": episode,
+            "total_episodes": 1,
+        }
+    )
+    jinja_pages.clear_cache()
+    return jinja_pages.render_template("inc_display_show_episode_batch.html", context)
+
+
+def test_episode_row_template_shows_search_actions_for_specials(monkeypatch):
+    wanted_html = _render_episode_row(monkeypatch, season=0, episode=11, status=WANTED, use_failed_downloads=True)
+    assert "searchEpisode?show=42&amp;season=0&amp;episode=11" in wanted_html
+    assert "manual_search_show_releases?show=42&amp;season=0&amp;episode=11" in wanted_html
+    assert "retryEpisode?show=" not in wanted_html
+
+    downloaded = Quality.compositeStatus(DOWNLOADED, Quality.HDTV)
+    retry_html = _render_episode_row(monkeypatch, season=0, episode=5, status=downloaded, use_failed_downloads=True)
+    assert "retryEpisode?show=42&amp;season=0&amp;episode=5" in retry_html
+    assert "manual_search_show_releases?show=42&amp;season=0&amp;episode=5" in retry_html
 
 
 def test_episode_is_special_accepts_integer_zero():
@@ -179,3 +248,145 @@ def test_retry_episode_queues_season_zero_failed_search():
     assert isinstance(queued, FailedQueueItem)
     assert queued.segment == [episode]
     assert queued.segment[0].season == 0
+
+
+def test_bjshare_absolute_special_strips_complete_s00exx_token():
+    assert search_query("One Piece S00E11", absolute=True) == "One Piece"
+    assert "S00E" not in search_query("One Piece S00E11", absolute=True)
+    assert search_query("One Piece 836", absolute=True) == "One Piece"
+    assert search_query("One Piece 0836", absolute=True) == "One Piece"
+    assert search_query("Death in Paradise S01E02", absolute=False) == "Death in Paradise"
+
+
+def _structured_show(**overrides):
+    values = {
+        "air_by_date": False,
+        "sports": False,
+        "is_anime": False,
+        "anime": ANIME_NONE,
+        "indexerid": 12345,
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def _newznab_params(show, episode, mode="Episode"):
+    provider = NewznabProvider("test", "https://nzb.example/", key="0")
+    settings.CPU_PRESET = "NORMAL"
+    provider._caps = True
+    provider.use_tv_search = True
+    provider.cap_tv_search = "tvdbid,season,ep,q"
+    provider.show = show
+    provider.current_episode_object = episode
+    captured = {}
+
+    def fake_get_url(url, params=None, **kwargs):
+        captured["params"] = params
+        return "<rss><channel></channel></rss>"
+
+    with (
+        patch.object(provider, "_check_auth", return_value=True),
+        patch.object(provider, "get_url", side_effect=fake_get_url),
+        patch("sickchill.providers.newznab.time.sleep"),
+    ):
+        provider.search({mode: ["Death in Paradise S00E11"]})
+    return captured["params"]
+
+
+def test_newznab_episode_special_uses_scene_season_episode_params():
+    episode = _episode(scene_season=0, scene_episode=11)
+    params = _newznab_params(_structured_show(), episode)
+    assert params["season"] == 0
+    assert params["ep"] == 11
+
+
+def test_newznab_air_by_date_special_sends_season_episode_and_keeps_airdate():
+    episode = _episode(show=_show(air_by_date=True), scene_season=0, scene_episode=11)
+    params = _newznab_params(_structured_show(air_by_date=True), episode)
+    assert params["q"] == "2026-12-25"
+    assert params["season"] == 0
+    assert params["ep"] == 11
+
+
+def test_newznab_anime_special_uses_scene_season_episode_not_absolute():
+    episode = _episode(show=_show(anime=ANIME_ABSOLUTE, is_anime=True), absolute_number=0, scene_absolute_number=0)
+    params = _newznab_params(_structured_show(is_anime=True, anime=ANIME_ABSOLUTE), episode)
+    assert params["season"] == 0
+    assert params["ep"] == 11
+
+
+def test_newznab_regular_air_by_date_episode_keeps_airdate_only():
+    episode = _episode(season=1, episode=2, show=_show(air_by_date=True), airdate=datetime.date(2026, 1, 8))
+    params = _newznab_params(_structured_show(air_by_date=True), episode)
+    assert params["q"] == "2026-01-08"
+    assert "season" not in params
+    assert "ep" not in params
+
+
+def test_newznab_season_mode_special_keeps_existing_season_behaviour():
+    episode = _episode()
+    params = _newznab_params(_structured_show(), episode, mode="Season")
+    assert params["season"] == 0
+    assert "ep" not in params
+
+
+def _jackett_params(show, episode, mode="Episode"):
+    provider = JackettProvider()
+    settings.CPU_PRESET = "NORMAL"
+    provider.custom_url = "http://127.0.0.1:9117"
+    provider.api_key = "test-key"
+    provider.indexer = "thepiratebay"
+    provider.use_tv_search = True
+    provider.cap_tv_search = "q,tvdbid,season,ep"
+    provider._caps = True
+    provider.show = show
+    provider.current_episode_object = episode
+    captured = {}
+
+    def fake_get_url(url, params=None, **kwargs):
+        captured["params"] = params
+        return "<rss><channel></channel></rss>"
+
+    with (
+        patch.object(provider, "get_url", side_effect=fake_get_url),
+        patch("sickchill.providers.jackett.time.sleep"),
+        patch.object(JackettProvider, "_url_allows_apikey_transport", return_value=True),
+    ):
+        provider.search({mode: ["Death in Paradise S00E11"]})
+    return captured["params"]
+
+
+def test_jackett_episode_special_uses_scene_season_episode_params():
+    episode = _episode()
+    params = _jackett_params(_structured_show(), episode)
+    assert params["season"] == 0
+    assert params["ep"] == 11
+
+
+def test_jackett_air_by_date_special_sends_season_episode_and_keeps_airdate():
+    episode = _episode(show=_show(air_by_date=True))
+    params = _jackett_params(_structured_show(air_by_date=True), episode)
+    assert params["q"] == "2026-12-25"
+    assert params["season"] == 0
+    assert params["ep"] == 11
+
+
+def test_jackett_anime_special_uses_scene_season_episode_not_absolute():
+    episode = _episode(absolute_number=99)
+    params = _jackett_params(_structured_show(is_anime=True), episode)
+    assert params["season"] == 0
+    assert params["ep"] == 11
+
+
+def test_jackett_regular_anime_episode_still_uses_absolute():
+    episode = _episode(season=2, episode=3, absolute_number=265)
+    params = _jackett_params(_structured_show(is_anime=True), episode)
+    assert params["ep"] == 265
+    assert "season" not in params
+
+
+def test_jackett_season_mode_air_by_date_keeps_airdate_without_episode_param():
+    episode = _episode(season=1, episode=2, airdate=datetime.date(2024, 6, 15))
+    params = _jackett_params(_structured_show(air_by_date=True), episode, mode="Season")
+    assert params["q"] == "2024-06-15"
+    assert "ep" not in params

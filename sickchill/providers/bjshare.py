@@ -11,6 +11,18 @@ from sickchill.providers.torrent.TorrentProvider import TorrentProvider
 from sickchill.search import tvcache
 
 
+def search_query(search_string, absolute):
+    """Strip numbering BJ-Share cannot search.
+
+    Absolute-numbered shows keep the existing trailing-number cleanup. Specials
+    on those shows search as S00Exx, so the whole token is removed first.
+    """
+    if absolute:
+        cleaned = re.sub(r"(?i)\bS00E\d+\b", "", search_string)
+        return re.sub(r"\d+$", "", cleaned).strip()
+    return re.sub(r"[S|E]\d\d", "", search_string).strip()
+
+
 class Provider(TorrentProvider):
     """BJ-Share Torrent provider."""
 
@@ -93,8 +105,7 @@ class Provider(TorrentProvider):
                     logger.debug(_("Search String: {search_string}").format(search_string=search_string))
 
                 # Remove season / episode from search (not supported by tracker)
-                search_str = re.sub(r"\d+$" if absolute else r"[S|E]\d\d", "", search_string).strip()
-                search_params["searchstr"] = search_str
+                search_params["searchstr"] = search_query(search_string, absolute)
                 next_page = 1
                 has_next_page = True
 
