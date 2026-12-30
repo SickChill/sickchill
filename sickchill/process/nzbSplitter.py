@@ -165,7 +165,7 @@ def split_result(obj):
 
         want_ep = True
         for ep_num in parsed_obj.episode_numbers:
-            if not obj.show.want_episode(season, ep_num, obj.quality):
+            if not obj.show.want_episode(season, ep_num, obj.quality, release_name=new_nzb):
                 logger.debug("Ignoring result: " + new_nzb)
                 want_ep = False
                 break

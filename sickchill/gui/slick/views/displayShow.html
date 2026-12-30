@@ -9,7 +9,6 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
 {% block scripts %}{{ ensure("displayShow.html") }}
 <script src="{{ out("displayShow.html", "static_url('js/lib/jquery.bookmarkscroll.js')", [], False) }}"></script>
 <script src="{{ out("displayShow.html", "static_url('js/plotTooltip.js')", [], False) }}"></script>
-<script src="{{ out("displayShow.html", "static_url('js/sceneExceptionsTooltip.js')", [], False) }}"></script>
 <script src="{{ out("displayShow.html", "static_url('js/ratingTooltip.js')", [], False) }}"></script>
 <script src="{{ out("displayShow.html", "static_url('js/ajaxEpSearch.js')", [], False) }}"></script>
 {% endblock %}
@@ -63,7 +62,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gdXJsbGliLnBhcnNlIGltcG9ydCBxdW90
                 class="col-lg-12 col-md-12 col-sm-12 col-xs-12"
                 data-showname="{{ out("displayShow.html", "show.name", [], False) }}"
             >
-                <h1 id="scene_exception_{{ out("displayShow.html", "show.indexerid", [], False) }}" class="title">{{ out("displayShow.html", "show.name", [], False) }}</h1>
+                <h1 class="title">{{ out("displayShow.html", "show.name", [], False) }}</h1>
                 {% if py("displayShow.html", "seasonResults") %} {{ exec_py("displayShow.html", "season_special = (int(seasonResults[-1][\"season\"]) == 0) ") }}
                 {% if py("displayShow.html", "not settings.DISPLAY_SHOW_SPECIALS and season_special") %} {{ exec_py("displayShow.html", "lastSeason = seasonResults.pop(-1) ") }}
                 {% endif %}

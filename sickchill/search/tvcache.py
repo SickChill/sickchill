@@ -624,7 +624,9 @@ class TVCache(RSSTorrentMixin):
                 cur_version = cur_result["version"]
                 known_status = statuses[(cur_season, cur_ep)]
 
-                if not show_obj.want_episode(cur_season, cur_ep, cur_quality, manual_search, down_cur_quality, known_status=known_status):
+                if not show_obj.want_episode(
+                    cur_season, cur_ep, cur_quality, manual_search, down_cur_quality, known_status=known_status, release_name=cur_result["name"]
+                ):
                     logger.debug("Ignoring " + cur_result["name"])
                     continue
 

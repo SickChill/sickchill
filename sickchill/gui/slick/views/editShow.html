@@ -647,7 +647,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5n
                                                     class="custom-image tvshowImg"
                                                     alt="{{ out("editShow.html", "_('Poster for')", [], False) }} {{ out("editShow.html", "show.name", [], False) }}"
                                                     data-image-type="poster"
-                                                    src="{{ out("editShow.html", "static_url(show.show_image_url('poster'))", [], False) }}?t={{ out("editShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
+                                                    src="{{ out("editShow.html", "poster_url", [], False) }}"
                                                 >
                                             </div>
                                         </div>
@@ -669,7 +669,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5n
                                                     class="custom-image banner"
                                                     alt="{{ out("editShow.html", "_('Banner for')", [], False) }} {{ out("editShow.html", "show.name", [], False) }}"
                                                     data-image-type="banner"
-                                                    src="{{ out("editShow.html", "static_url(show.show_image_url('banner'))", [], False) }}?t={{ out("editShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
+                                                    src="{{ out("editShow.html", "banner_url", [], False) }}"
                                                 >
                                             </div>
                                         </div>
@@ -691,7 +691,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5n
                                                     class="custom-image tvshowImg"
                                                     alt="{{ out("editShow.html", "_('Fanart for')", [], False) }} {{ out("editShow.html", "show.name", [], False) }}"
                                                     data-image-type="fanart"
-                                                    src="{{ out("editShow.html", "static_url(show.show_image_url('fanart'))", [], False) }}?t={{ out("editShow.html", "int(datetime.datetime.now().timestamp())", [], False) }}"
+                                                    src="{{ out("editShow.html", "fanart_url", [], False) }}"
                                                 >
                                             </div>
                                         </div>

@@ -6,7 +6,7 @@ from sickchill import logger, settings
 from sickchill.common import Quality
 from sickchill.db import DBConnection
 from sickchill.helper.common import try_int
-from sickchill.helper.helpers import release_matches_fingerprint, split_release_fingerprint
+from sickchill.helper.helpers import proper_matches_prior_release, split_release_fingerprint
 from sickchill.helper.network_timezones import sc_now, sc_timezone
 from sickchill.providers.GenericProvider import GenericProvider
 from sickchill.providers.result_classes import Proper, TorrentSearchResult
@@ -77,7 +77,14 @@ class TorrentProvider(GenericProvider):
                 if not url or url in seen_urls:
                     continue
                 anime = bool(getattr(show, "is_anime", False) or getattr(show, "anime", False))
-                if not release_matches_fingerprint(title, fingerprint, require_episode=not season_pack, anime=anime):
+                if not proper_matches_prior_release(
+                    title,
+                    fingerprint.original,
+                    require_episode=not season_pack,
+                    quality=fingerprint.quality,
+                    prior_quality=fingerprint.quality,
+                    anime=anime,
+                ):
                     continue
                 seen_urls.add(url)
                 results.append(Proper(title, url, sc_now(), show))
@@ -106,10 +113,17 @@ class TorrentProvider(GenericProvider):
     def _cache_title_matches_candidates(title, candidates, season_pack_keys):
         for show, episode, fingerprint in candidates:
             anime = bool(getattr(show, "is_anime", False) or getattr(show, "anime", False))
-            if release_matches_fingerprint(title, fingerprint, anime=anime):
+            if proper_matches_prior_release(title, fingerprint.original, quality=fingerprint.quality, prior_quality=fingerprint.quality, anime=anime):
                 return show
             key = (show.indexerid, episode.season)
-            if key in season_pack_keys and release_matches_fingerprint(title, fingerprint, require_episode=False, anime=anime):
+            if key in season_pack_keys and proper_matches_prior_release(
+                title,
+                fingerprint.original,
+                require_episode=False,
+                quality=fingerprint.quality,
+                prior_quality=fingerprint.quality,
+                anime=anime,
+            ):
                 return show
         return None
 

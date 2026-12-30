@@ -715,7 +715,7 @@ class ReleaseFingerprint(NamedTuple):
 
 
 def _release_tokens(name):
-    return [token for token in re.split(r"[.\s_\-]+", name or "") if token]
+    return [token for token in re.split(r"[.\s\\_\-\[\]]+", name or "") if token]
 
 
 def _guessit_title(guess):
@@ -786,32 +786,249 @@ def split_release_fingerprint(name, anime=False, guess=None):
         episode_tag,
         name,
         quality,
-        bool(guess.get("proper_count")),
+        release_name_has_proper_token(name),
     )
 
 
-def release_matches_fingerprint(title, fingerprint, require_episode=True, anime=False):
-    """True when title is a proper of the same show/episode, Quality, and remainder."""
-    if not title or fingerprint is None:
+_PROPER_CORRECTION = re.compile(r"^(?:proper|repack|real)\d*$", re.IGNORECASE)
+_PROPER_EPISODE = re.compile(
+    r"(?:^|[.\s_\-])("
+    r"S\d{1,2}(?:E\d{1,3})+|"
+    r"S\d{1,2}|"
+    r"\d{1,2}x\d{1,3}|"
+    r"\d{4}[.\s_\-]\d{2}[.\s_\-]\d{2}"
+    r")(?=$|[.\s_\-])",
+    re.IGNORECASE,
+)
+_EPISODE_TOKEN = re.compile(r"^s(\d{1,2})e\d{1,3}$", re.IGNORECASE)
+_TITLE_REAL_PREFIX = {"the", "a", "an"}
+
+
+def _release_path(name):
+    """Split a release path on both slash styles. Linux Path does not split on backslash."""
+    return Path(str(name or "").replace("\\", "/"))
+
+
+def _proper_release_base(name):
+    return str(remove_extension(_release_path(name).name))
+
+
+def _correction_scan_start(base):
+    """Index where release metadata starts, after the title and episode marker."""
+    marker = _PROPER_EPISODE.search(base)
+    if marker:
+        return marker.end(1)
+    try:
+        guess = guessit(base, {"type": "episode"})
+    except Exception:
+        guess = {}
+    title = guess.get("title")
+    if isinstance(title, list):
+        title = " ".join(str(part) for part in title)
+    title = str(title or "").strip()
+    if title:
+        found = re.search(re.escape(title).replace(r"\ ", r"[.\s_\-]+"), base, re.IGNORECASE)
+        if found:
+            return found.end()
+    absolute = guess.get("episode")
+    if isinstance(absolute, list):
+        absolute = absolute[0] if absolute else None
+    if absolute is not None:
+        match = re.search(rf"(?:^|[.\s_\-])0*{int(absolute)}(?=$|[.\s_\-])", base)
+        if match:
+            return match.end()
+    return 0
+
+
+def _proper_correction_spans(base):
+    """Correction tokens after the title/episode marker. Title words are left alone."""
+    if not base:
+        return []
+    start_at = _correction_scan_start(base)
+    spans = []
+    tokens = list(re.finditer(r"[^.\s\\_\-\[\]]+", base))
+    for index, match in enumerate(tokens):
+        if match.start() < start_at:
+            continue
+        token = match.group(0)
+        if not _PROPER_CORRECTION.fullmatch(token):
+            continue
+        previous = tokens[index - 1].group(0).lower() if index else ""
+        if token.lower() == "real" and previous in _TITLE_REAL_PREFIX:
+            continue
+        spans.append((match.start(), match.end(), token))
+    return spans
+
+
+def proper_correction_tokens(name):
+    """PROPER/REPACK/REAL tags in the release metadata, including a parent folder."""
+    path = _release_path(name)
+    parts = [_proper_release_base(path.name)]
+    if path.parent.name:
+        parts.append(path.parent.name)
+    found = []
+    for part in parts:
+        found.extend(token for _start, _end, token in _proper_correction_spans(part))
+    return found
+
+
+def release_name_has_proper_token(name):
+    """True when the release name or its parent folder has a PROPER, REPACK, or REAL tag."""
+    return bool(proper_correction_tokens(name))
+
+
+def normalized_release_tokens(name, drop_proper=False, require_episode=True):
+    """Case-insensitive release tokens, ignoring separators and an optional file extension."""
+    base = _proper_release_base(name)
+    raw_tokens = _release_tokens(base)
+    if drop_proper:
+        spans = _proper_correction_spans(base)
+        kept = []
+        cursor = 0
+        for token in raw_tokens:
+            position = base.lower().find(token.lower(), cursor)
+            cursor = position + len(token) if position >= 0 else cursor
+            token_end = position + len(token)
+            if position >= 0 and any(position < end and token_end > start for start, end, _token in spans):
+                continue
+            kept.append(token.lower())
+        tokens = kept
+    else:
+        tokens = [token.lower() for token in raw_tokens]
+    if not require_episode:
+        normalized = []
+        for token in tokens:
+            match = _EPISODE_TOKEN.match(token)
+            normalized.append(f"s{int(match.group(1)):02d}" if match else token)
+        tokens = normalized
+    return tokens
+
+
+def release_names_are_identical(left, right):
+    """True when two release names are the same after separator and case normalization."""
+    return bool(left) and bool(right) and normalized_release_tokens(left) == normalized_release_tokens(right)
+
+
+_CODEC_FAMILY = {
+    "x264": "h264",
+    "h264": "h264",
+    "avc": "h264",
+    "x265": "h265",
+    "h265": "h265",
+    "hevc": "h265",
+    "xvid": "xvid",
+    "divx": "divx",
+    "av1": "av1",
+    "vp9": "vp9",
+}
+
+
+def _known_quality(value):
+    return value not in (None, Quality.UNKNOWN)
+
+
+def _release_codec_families(name):
+    """Normalized codec families found in a release name."""
+    base = _proper_release_base(name)
+    families = set()
+    for token in _release_tokens(base):
+        family = _CODEC_FAMILY.get(token.lower().replace(".", ""))
+        if family:
+            families.add(family)
+    if families:
+        return families
+    try:
+        guessed = guessit(base, {"type": "episode"}).get("video_codec")
+    except Exception:
+        guessed = None
+    text = Quality._guess_text(guessed).lower().replace(".", "").replace(" ", "") if guessed else ""
+    for key, family in _CODEC_FAMILY.items():
+        if key in text:
+            families.add(family)
+    return families
+
+
+def _same_release_codec(proper_name, prior_name):
+    """True when both names carry the same codec, or neither name names a codec."""
+    proper_codecs = _release_codec_families(proper_name)
+    prior_codecs = _release_codec_families(prior_name)
+    if not proper_codecs and not prior_codecs:
+        return True
+    return bool(proper_codecs) and proper_codecs == prior_codecs
+
+
+def _release_identity_matches(proper_name, prior_name, require_episode=True, anime=False):
+    """True when the proper is the same show, and the same episode when required."""
+    prior = split_release_fingerprint(prior_name, anime=anime)
+    candidate = split_release_fingerprint(proper_name, anime=anime)
+    if prior is None or candidate is None or candidate.title != prior.title:
         return False
-    candidate = split_release_fingerprint(title, anime=anime)
-    if candidate is None or not candidate.is_proper or candidate.title != fingerprint.title:
-        return False
-    if fingerprint.quality not in (None, Quality.UNKNOWN) and candidate.quality != fingerprint.quality:
-        return False
-    title_tokens = {token.lower() for token in _release_tokens(title)}
-    if fingerprint.quality_token and fingerprint.quality_token.lower() not in title_tokens:
-        return False
-    if any(token not in title_tokens for token in fingerprint.remainder):
-        return False
-    if fingerprint.season is not None and candidate.season != fingerprint.season:
+    if prior.season is not None and candidate.season != prior.season:
         return False
     if require_episode:
-        if fingerprint.episode is not None and candidate.episode != fingerprint.episode:
+        if prior.episode is not None and candidate.episode != prior.episode:
             return False
-        if fingerprint.episode is None and fingerprint.episode_tag and candidate.episode_tag != fingerprint.episode_tag:
+        if prior.episode is None and prior.episode_tag and candidate.episode_tag != prior.episode_tag:
             return False
     return True
+
+
+def proper_matches_prior_release(proper_name, prior_name, require_episode=True, prior_group="", quality=None, prior_quality=None, anime=False):
+    """True when a PROPER/REPACK/REAL is from the same group, quality, and codec as the prior download.
+
+    The prior group comes from ``prior_name`` when that name has a usable group,
+    otherwise from ``prior_group``. If neither identifies a group, the proper is
+    rejected. There is no quality-only fallback.
+    """
+    if not release_name_has_proper_token(proper_name):
+        return False
+    if prior_name and release_names_are_identical(proper_name, prior_name):
+        return False
+
+    parsed_group = _release_group_from_name(prior_name) if prior_name else ""
+    known_group = parsed_group or str(prior_group or "").strip()
+    if not known_group:
+        return False
+    candidate_group = _release_group_from_name(proper_name)
+    if not candidate_group or candidate_group.lower() != known_group.lower():
+        return False
+
+    candidate_quality = Quality.nameQuality(_proper_release_base(proper_name), anime=anime)
+    if not _known_quality(candidate_quality) and _known_quality(quality):
+        candidate_quality = quality
+    if prior_name:
+        previous_quality = Quality.nameQuality(_proper_release_base(prior_name), anime=anime)
+        if not _known_quality(previous_quality) and _known_quality(prior_quality):
+            previous_quality = prior_quality
+    elif _known_quality(prior_quality):
+        previous_quality = prior_quality
+    else:
+        previous_quality = None
+    if _known_quality(candidate_quality) and _known_quality(previous_quality) and int(candidate_quality) != int(previous_quality):
+        return False
+
+    if prior_name:
+        if not _same_release_codec(proper_name, prior_name):
+            return False
+        if not _release_identity_matches(proper_name, prior_name, require_episode=require_episode, anime=anime):
+            return False
+    return True
+
+
+def _release_group_from_name(name):
+    """Return the candidate release group from a release name, ignoring title tokens."""
+    base = str(remove_extension(Path(str(name or "")).name))
+    try:
+        guessed = guessit(base, {"type": "episode"}).get("release_group")
+    except Exception:
+        guessed = None
+    if isinstance(guessed, list):
+        guessed = guessed[0] if guessed else ""
+    if guessed:
+        return str(guessed).strip()
+    if "-" in base:
+        return base.rsplit("-", 1)[-1].strip()
+    return ""
 
 
 def create_https_certificates(ssl_cert, ssl_key):

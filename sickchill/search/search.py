@@ -1,6 +1,5 @@
 import datetime
 import os
-import re
 import threading
 import traceback
 from typing import TYPE_CHECKING
@@ -92,7 +91,7 @@ def snatch_episode(result: "SearchResult", end_status=SNATCHED):
             if sc_today() - episode.airdate <= datetime.timedelta(days=7):
                 result.priority = 1
 
-    end_status = SNATCHED_PROPER if re.search(r"\b(proper|repack|real)\b", result.name, re.IGNORECASE) else end_status
+    end_status = SNATCHED_PROPER if helpers.release_name_has_proper_token(result.name) else end_status
 
     # Torrents can be sent to clients or saved to disk
     if result.is_torrent:
@@ -212,67 +211,18 @@ def pick_best_result(results, show):
     :param show: Shows we check for
     :return: best result object
     """
-    results = results if isinstance(results, list) else [results]
+    ranked = _ranked_results(results, show)
+    return ranked[0] if ranked else None
 
-    logger.debug(f"Picking the best result out of {[x.name for x in results]}")
 
-    picked_result = None
-
-    # order the list so that preferred releases are at the top
-    results.sort(key=lambda ep: show_name_helpers.has_preferred_words(ep.name, ep.show), reverse=True)
-
-    # find the best result for the current episode
-    for result in results:
-        if show and result.show is not show:
-            continue
-
-        # build the black And white list
-        if show.is_anime and not show.release_groups.is_valid(result):
-            continue
-
-        logger.debug(f"Quality of {result.name} is {Quality.qualityStrings[result.quality]}")
-
-        allowed_qualities, preferred_qualities = Quality.splitQuality(show.quality)
-
-        if result.quality not in allowed_qualities + preferred_qualities:
-            logger.debug(f"{result.name} is a quality we know we don't want, rejecting it")
-            continue
-
-        if not show_name_helpers.filter_bad_releases(result.name, parse=False, show=show):
-            continue
-
-        if _download_link_is_dead(result):
-            continue
-
-        if settings.USE_FAILED_DOWNLOADS and History().has_failed(result.name):
-            logger.info(f"{result.name} has previously failed, rejecting it")
-            continue
-
-        # ruff: disable [SIM114]
-        if not picked_result:
-            picked_result = result
-        elif result.quality in preferred_qualities and (picked_result.quality < result.quality or picked_result.quality not in preferred_qualities):
-            picked_result = result
-        elif result.quality in allowed_qualities and picked_result.quality not in preferred_qualities and picked_result.quality < result.quality:
-            picked_result = result
-        elif picked_result.quality == result.quality:
-            if "proper" in result.name.lower() or "real" in result.name.lower() or "repack" in result.name.lower():
-                logger.info(f"Preferring {result.name} (repack/proper/real over nuked)")
-                picked_result = result
-            elif "internal" in picked_result.name.lower() and "internal" not in result.name.lower():
-                logger.info(f"Preferring {result.name} (normal instead of internal)")
-                picked_result = result
-            elif "xvid" in picked_result.name.lower() and "x264" in result.name.lower():
-                logger.info(f"Preferring {result.name} (x264 over xvid)")
-                picked_result = result
-        # ruff: enable [SIM114]
-
-    if picked_result:
-        logger.debug(f"Picked {picked_result.name} as the best")
-    else:
-        logger.debug("No result picked.")
-
-    return picked_result
+def _result_show(result):
+    """Season packs can arrive with episodes=[] and the show stored on the result."""
+    show = getattr(result, "show", None)
+    if show is not None:
+        return show
+    if result.episodes:
+        return result.episodes[0].show
+    return None
 
 
 def is_final_result(result: "SearchResult"):
@@ -280,35 +230,23 @@ def is_final_result(result: "SearchResult"):
     Checks if the given result is good enough quality that we can stop searching for other ones.
 
     :param result: quality to check
-    :return: True if the result is the highest quality in both of the quality lists else False
+    :return: True if the result is a Preferred quality, or any Allowed quality when Preferred is empty
     """
 
     logger.debug(f"Checking if we should keep searching after we've found {result.name}")
 
-    show_obj = result.episodes[0].show
+    show_obj = _result_show(result)
 
     any_qualities, best_qualities = Quality.splitQuality(show_obj.quality)
 
-    # ruff: disable [SIM103, SIM114] show the long style ifs
-    # if there is a re-download that's higher than this then we definitely need to keep looking
-    if best_qualities and result.quality < max(best_qualities):
-        return False
-
     # if it does not match the shows black and white list its no good
-    elif show_obj.is_anime and show_obj.release_groups.is_valid(result):
+    if show_obj.is_anime and not show_obj.release_groups.is_valid(result):
         return False
 
-    # No preferred list: only the highest allowed quality ends the search.
-    elif not best_qualities and any_qualities and result.quality == max(any_qualities):
-        return True
-
-    elif best_qualities and result.quality == max(best_qualities):
-        return True
-
-    # if we got here than it's either not on the lists, they're empty, or it's lower than the highest required
-    else:
-        return False
-    # ruff: enable [SIM103, SIM114]
+    # Any Preferred quality ends the search. With no Preferred list, any Allowed quality does.
+    if best_qualities:
+        return result.quality in best_qualities
+    return bool(any_qualities) and result.quality in any_qualities
 
 
 def is_first_best_match(result: "SearchResult"):
@@ -321,11 +259,13 @@ def is_first_best_match(result: "SearchResult"):
 
     logger.debug(f"Checking if we should stop searching for a better quality for for episode {result.name}")
 
-    show_obj = result.episodes[0].show
+    show_obj = _result_show(result)
 
-    any_qualities_, best_qualities = Quality.splitQuality(show_obj.quality)
+    any_qualities, best_qualities = Quality.splitQuality(show_obj.quality)
 
-    return result.quality in best_qualities if best_qualities else False
+    # Qualities-Changes: a Preferred match is the best match. With no Preferred list,
+    # the first Allowed match is final, but Episode-Status does not call that Snatched (Best).
+    return bool(best_qualities) and result.quality in best_qualities
 
 
 def wanted_episodes(show, from_date):
@@ -352,7 +292,7 @@ def wanted_episodes(show, from_date):
             continue
 
         status, quality = common.Quality.splitCompositeStatus(int(result["status"] or -1))
-        if status not in {common.WANTED, common.DOWNLOADED, common.SNATCHED, common.SNATCHED_PROPER}:
+        if status not in {common.WANTED, common.DOWNLOADED, common.SNATCHED, common.SNATCHED_PROPER, common.SNATCHED_BEST}:
             continue
 
         if status != common.WANTED:
@@ -364,6 +304,10 @@ def wanted_episodes(show, from_date):
 
         episode_object = show.get_episode(result["season"], result["episode"], db_row=result)
         episode_object.wantedQuality = [i for i in all_qualities if i > quality and i != common.Quality.UNKNOWN]
+        # Preferred can be lower than the current Allowed quality and still replace it.
+        for preferred in preferred_qualities:
+            if preferred != quality and preferred not in episode_object.wantedQuality:
+                episode_object.wantedQuality.append(preferred)
         wanted.append(episode_object)
 
     return wanted
@@ -405,7 +349,7 @@ def _result_is_better(result, picked, show):
         return False
     name = result.name.lower()
     picked_name = picked.name.lower()
-    if "proper" in name or "real" in name or "repack" in name:
+    if helpers.release_name_has_proper_token(result.name):
         return True
     if "internal" in picked_name and "internal" not in name:
         return True
@@ -434,7 +378,9 @@ def _merge_ranked_candidates(existing, incoming):
         return incoming
     if not incoming:
         return existing
-    if incoming[0].quality > existing[0].quality:
+    show = getattr(incoming[0], "show", None) or getattr(existing[0], "show", None)
+    incoming_better = _result_is_better(incoming[0], existing[0], show) if show is not None else incoming[0].quality > existing[0].quality
+    if incoming_better:
         primary, extra = incoming, existing
     else:
         primary, extra = existing, incoming
@@ -591,7 +537,7 @@ def search_for_needed_episodes():
 def _search_results_cover_requested(search_results, episodes, search_mode, show):
     """True when this pass found a selectable season pack, or every requested episode."""
     season_results = search_results.get(SEASON_RESULT) or []
-    has_selectable_pack = bool(season_results) and pick_best_result(season_results, show) is not None
+    has_selectable_pack = bool(_ranked_results(season_results, show))
 
     if search_mode == "season":
         return has_selectable_pack
@@ -601,7 +547,7 @@ def _search_results_cover_requested(search_results, episodes, search_mode, show)
 
     covered_episodes = set()
     for result_key, result_list in search_results.items():
-        selectable = [result for result in result_list or [] if _result_is_acceptable(result, show)]
+        selectable = _ranked_results(result_list or [], show)
         if not selectable:
             continue
         if result_key == MULTI_EP_RESULT:
@@ -708,13 +654,6 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
         if SEASON_RESULT in found_results[curProvider.name]:
             best_season_result = pick_best_result(found_results[curProvider.name][SEASON_RESULT], show)
 
-        highest_quality_overall = 0
-        for cur_episode in found_results[curProvider.name]:
-            for cur_result in found_results[curProvider.name][cur_episode]:
-                if cur_result.quality != Quality.UNKNOWN and cur_result.quality > highest_quality_overall:
-                    highest_quality_overall = cur_result.quality
-        logger.debug(f"The highest quality of any match is {Quality.qualityStrings[highest_quality_overall]}")
-
         # see if every episode is wanted
         if best_season_result:
             searched_seasons = {str(x.season) for x in episodes}
@@ -740,7 +679,7 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
             all_wanted = True
             some_wanted = False
             for season, episode_number, status in pairs:
-                if not show.want_episode(season, episode_number, season_quality, downCurQuality, known_status=status):
+                if not show.want_episode(season, episode_number, season_quality, manual, downCurQuality, known_status=status):
                     all_wanted = False
                 else:
                     some_wanted = True
@@ -751,7 +690,7 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
                 return [show.get_episode(season, episode_number) for season, episode_number, _status in pairs]
 
             # if we need every ep in the season and there's nothing better, then just download this and be done with it (unless single episodes are preferred)
-            if all_wanted and best_season_result.quality == highest_quality_overall:
+            if all_wanted and is_final_result(best_season_result):
                 logger.info(f"Every ep in this season is needed, downloading the whole {best_season_result.provider.provider_type} {best_season_result.name}")
                 episode_objects = season_episode_objects()
                 best_season_result.episodes = episode_objects
@@ -859,11 +798,11 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
                 continue
 
             # if all results were rejected move on to the next episode
-            best_result = pick_best_result(found_results[curProvider.name][current_episode], show)
-            if not best_result:
-                continue
             ranked = _ranked_results(found_results[curProvider.name][current_episode], show)
-            best_result.alternatives = [item for item in ranked if item is not best_result]
+            if not ranked:
+                continue
+            best_result = ranked[0]
+            best_result.alternatives = ranked[1:]
 
             # Replace an existing result only when this one covers every episode it has.
             # A better single episode must not drop the other episodes of a multi result.
@@ -874,9 +813,9 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
                     continue
                 covers_existing = all(episode in best_result.episodes for episode in result.episodes)
                 covered_by_existing = all(episode in result.episodes for episode in best_result.episodes)
-                if result.quality < best_result.quality and covers_existing:
+                if _result_is_better(best_result, result, show) and covers_existing:
                     remove_indexes.append(i)
-                elif result.quality >= best_result.quality and covered_by_existing:
+                elif not _result_is_better(best_result, result, show) and covered_by_existing:
                     found = True
             for i in reversed(remove_indexes):
                 final_results.pop(i)

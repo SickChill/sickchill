@@ -358,6 +358,27 @@ def _result_still_allowed(result, blocked) -> bool:
     return all(_still_allowed(episode, blocked) for episode in (getattr(result, "episodes", None) or []))
 
 
+def _episode_key(episode):
+    return (getattr(episode, "season", None), getattr(episode, "episode", None))
+
+
+def _episodes_for_candidate(search_results, candidate):
+    """Every episode attached to this candidate URL across the backlog results."""
+    url = getattr(candidate, "url", None)
+    episodes = []
+    sources = []
+    for result in search_results or []:
+        sources.append(result)
+        sources.extend(item for item in getattr(result, "alternatives", None) or [] if item is not result)
+    for item in sources:
+        if item is not candidate and (not url or getattr(item, "url", None) != url):
+            continue
+        for episode in getattr(item, "episodes", None) or []:
+            if episode not in episodes:
+                episodes.append(episode)
+    return episodes or list(getattr(candidate, "episodes", None) or [])
+
+
 class BacklogQueueItem(generic_queue.QueueItem):
     def __init__(self, show, segment):
         super().__init__("Backlog", BACKLOG_SEARCH)
@@ -378,16 +399,35 @@ class BacklogQueueItem(generic_queue.QueueItem):
                 searchResult = search.search_providers(self.show, self.segment, False)
 
                 if searchResult:
+                    covered = set()
+                    submitted_urls = set()
                     for result in searchResult:
-                        if not _result_still_allowed(result, blocked):
-                            logger.info(f"Skipping {result.name}: episode status changed before the snatch")
-                            continue
-                        # just use the first result for now
-                        logger.info(f"Downloading {result.name} from {result.provider.name}")
-                        search.snatch_episode(result)
+                        candidates = [result] + [item for item in getattr(result, "alternatives", []) or [] if item is not result]
+                        for candidate in candidates:
+                            url = getattr(candidate, "url", None)
+                            if url and url in submitted_urls:
+                                continue
+                            episodes = _episodes_for_candidate(searchResult, candidate)
+                            uncovered = [episode for episode in episodes if _episode_key(episode) not in covered]
+                            if not uncovered:
+                                continue
+                            candidate.episodes = episodes
+                            if not _result_still_allowed(candidate, blocked):
+                                logger.info(f"Skipping {candidate.name}: episode status changed before the snatch")
+                                continue
+                            if url:
+                                submitted_urls.add(url)
+                            logger.info(f"Downloading {candidate.name} from {candidate.provider.name}")
+                            if search.snatch_episode(candidate):
+                                covered.update(_episode_key(episode) for episode in episodes)
+                                if all(_episode_key(episode) in covered for episode in self.segment):
+                                    break
+                                continue
 
-                        # give the CPU a break
-                        time.sleep(common.cpu_presets[settings.CPU_PRESET])
+                            # give the CPU a break
+                            time.sleep(common.cpu_presets[settings.CPU_PRESET])
+                        if all(_episode_key(episode) in covered for episode in self.segment):
+                            break
                 else:
                     logger.info(f"No needed episodes found during backlog search for: [{self.show.name}]")
             except Exception:

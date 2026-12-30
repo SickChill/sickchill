@@ -217,7 +217,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmltcG9ydCB0aW1lXG5pbXBvcnQgcmVcblxuZnJv
                         </td>
                         <td class="text-center">
                             <a
-                                id="forceUpdate-{{ out("schedule.html", "cur_result['showid']", [], False) }}x{{ out("schedule.html", "cur_result['season']", [], False) }}x{{ out("schedule.html", "cur_result['episode']", [], False) }}"
+                                id="{{ out("schedule.html", "cur_result['showid']", [], False) }}x{{ out("schedule.html", "cur_result['season']", [], False) }}x{{ out("schedule.html", "cur_result['episode']", [], False) }}"
                                 class="forceUpdate epSearch"
                                 href="{{ out("schedule.html", "scRoot", [], False) }}/home/searchEpisode?show={{ out("schedule.html", "cur_result['showid']", [], False) }}&amp;season={{ out("schedule.html", "cur_result['season']", [], False) }}&amp;episode={{ out("schedule.html", "cur_result['episode']", [], False) }}"
                                 title="Manual Search"
@@ -406,7 +406,7 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmltcG9ydCB0aW1lXG5pbXBvcnQgcmVcblxuZnJv
                                 </a>
                                 <span>
                                     <a
-                                        id="forceUpdate-{{ out("schedule.html", "cur_result['showid']", [], False) }}x{{ out("schedule.html", "cur_result['season']", [], False) }}x{{ out("schedule.html", "cur_result['episode']", [], False) }}"
+                                        id="{{ out("schedule.html", "cur_result['showid']", [], False) }}x{{ out("schedule.html", "cur_result['season']", [], False) }}x{{ out("schedule.html", "cur_result['episode']", [], False) }}"
                                         class="epSearch forceUpdate"
                                         href="{{ out("schedule.html", "scRoot", [], False) }}/home/searchEpisode?show={{ out("schedule.html", "cur_result['showid']", [], False) }}&amp;season={{ out("schedule.html", "cur_result['season']", [], False) }}&amp;episode={{ out("schedule.html", "cur_result['episode']", [], False) }}"
                                         title="Manual Search"

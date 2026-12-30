@@ -586,11 +586,8 @@ class NameParser(object):
         if isinstance(release_group, list):
             release_group = release_group[0] if release_group else None
 
-        # guessit reports PROPER, REPACK, and REAL as other="Proper". _finalize reads that word from extra_info.
-        others = guess.get("other")
-        if not isinstance(others, list):
-            others = [others]
-        correction = [str(item) for item in others if str(item or "").lower() in {"proper", "repack", "real"}]
+        # Keep extra_info only for a PROPER/REPACK/REAL tag in the release metadata, not a title word.
+        correction = helpers.proper_correction_tokens(name)
 
         result = ParseResult(
             name,
