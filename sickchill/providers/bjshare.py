@@ -15,10 +15,11 @@ def search_query(search_string, absolute):
     """Strip numbering BJ-Share cannot search.
 
     Absolute-numbered shows keep the existing trailing-number cleanup. Specials
-    on those shows search as S00Exx, so the whole token is removed first.
+    on those shows search as SxxExx from scene numbering, so the whole token is
+    removed first. Regular absolute episodes search as a trailing number, not SxxExx.
     """
     if absolute:
-        cleaned = re.sub(r"(?i)\bS00E\d+\b", "", search_string)
+        cleaned = re.sub(r"(?i)\bS\d+E\d+\b", "", search_string)
         return re.sub(r"\d+$", "", cleaned).strip()
     return re.sub(r"[S|E]\d\d", "", search_string).strip()
 

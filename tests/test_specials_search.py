@@ -250,12 +250,49 @@ def test_retry_episode_queues_season_zero_failed_search():
     assert queued.segment[0].season == 0
 
 
-def test_bjshare_absolute_special_strips_complete_s00exx_token():
+def test_bjshare_absolute_special_strips_complete_sxxexx_token():
     assert search_query("One Piece S00E11", absolute=True) == "One Piece"
     assert "S00E" not in search_query("One Piece S00E11", absolute=True)
+    # Scene-numbered specials can be S01E11 even though the indexer season is 0.
+    assert search_query("One Piece S01E11", absolute=True) == "One Piece"
+    assert "S01E" not in search_query("One Piece S01E11", absolute=True)
     assert search_query("One Piece 836", absolute=True) == "One Piece"
     assert search_query("One Piece 0836", absolute=True) == "One Piece"
     assert search_query("Death in Paradise S01E02", absolute=False) == "Death in Paradise"
+
+
+@patch("sickchill.providers.GenericProvider.all_possible_show_names", return_value=["One Piece"])
+def test_absolute_show_special_search_string_uses_scene_sxxexx(_names):
+    provider = GenericProvider("test")
+    episode = _episode(
+        season=0,
+        episode=11,
+        show=_show(name="One Piece", anime=ANIME_ABSOLUTE, is_anime=True),
+        scene_season=1,
+        scene_episode=11,
+        scene_absolute_number=11,
+    )
+    strings = provider.get_episode_search_strings(episode)[0]["Episode"]
+    assert strings == {"One Piece S01E11"}
+    assert search_query(next(iter(strings)), absolute=True) == "One Piece"
+
+
+@patch("sickchill.providers.GenericProvider.all_possible_show_names", return_value=["One Piece"])
+def test_absolute_show_regular_episode_search_string_stays_numeric(_names):
+    provider = GenericProvider("test")
+    episode = _episode(
+        season=2,
+        episode=3,
+        show=_show(name="One Piece", anime=ANIME_ABSOLUTE, is_anime=True),
+        scene_season=2,
+        scene_episode=3,
+        scene_absolute_number=265,
+    )
+    strings = provider.get_episode_search_strings(episode)[0]["Episode"]
+    assert any(item.endswith(("265", "0265")) for item in strings)
+    assert not any("S02E03" in item for item in strings)
+    for item in strings:
+        assert search_query(item, absolute=True) == "One Piece"
 
 
 def _structured_show(**overrides):
