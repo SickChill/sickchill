@@ -916,9 +916,9 @@ class PostProcessor(object):
 
         # if SC downloaded this on purpose we likely have a priority download
         if self.in_history:
-            # A finished quality stays finished unless this file is tagged PROPER/REPACK/REAL.
+            # A finished quality stays finished unless this file is a same-or-higher-quality correction.
             if existing_is_final:
-                if self.is_proper:
+                if self._proper_can_replace(new_ep_quality, old_ep_quality):
                     self._log(_("SC snatched this episode and it is a proper so I'm marking it as priority"), logger.DEBUG)
                     return True
                 return False
@@ -935,7 +935,7 @@ class PostProcessor(object):
             return False
 
         if existing_is_final:
-            if self.is_proper:
+            if self._proper_can_replace(new_ep_quality, old_ep_quality):
                 self._log(_("This was manually downloaded but it appears to be a proper so I'm marking it as priority"), logger.DEBUG)
                 return True
             return False
@@ -951,6 +951,10 @@ class PostProcessor(object):
             return True
 
         return False
+
+    def _proper_can_replace(self, new_ep_quality, old_ep_quality):
+        """A tagged correction may replace only when its quality is known and not lower."""
+        return self.is_proper and new_ep_quality != common.Quality.UNKNOWN and old_ep_quality != common.Quality.UNKNOWN and new_ep_quality >= old_ep_quality
 
     def _proper_release_name(self):
         """Use the file, release, or parent-folder name that carries the correction tag."""
@@ -1028,8 +1032,9 @@ class PostProcessor(object):
             if existing_file_status != PostProcessor.DOESNT_EXIST:
                 allowed_qualities, preferred_qualities = common.Quality.splitQuality(int(show.quality))
                 final_qualities = preferred_qualities or allowed_qualities
-                # Equal-size success must not hide a higher-quality file that cannot replace a final quality.
-                if old_ep_quality in final_qualities and not self.is_proper and new_ep_quality > old_ep_quality and new_ep_quality != common.Quality.UNKNOWN:
+                # Equal-size success must not hide a file that cannot replace a final quality.
+                blocked_final = old_ep_quality in final_qualities and not self._proper_can_replace(new_ep_quality, old_ep_quality)
+                if blocked_final and (self.is_proper or (new_ep_quality > old_ep_quality and new_ep_quality != common.Quality.UNKNOWN)):
                     return self._fail(_("File exists and the current quality is already final, marking it unsafe to replace"))
 
             if existing_file_status == PostProcessor.EXISTS_SAME:
@@ -1040,11 +1045,11 @@ class PostProcessor(object):
                 allowed_qualities, preferred_qualities = common.Quality.splitQuality(int(show.quality))
                 final_qualities = preferred_qualities or allowed_qualities
                 # A finished episode is not replaced by a non-priority download, even by a higher Preferred quality.
-                if old_ep_quality in final_qualities and not self.is_proper:
+                if old_ep_quality in final_qualities and not self._proper_can_replace(new_ep_quality, old_ep_quality):
                     return self._fail(_("File exists and the current quality is already final, marking it unsafe to replace"))
 
             if new_ep_quality <= old_ep_quality != common.Quality.UNKNOWN and existing_file_status != PostProcessor.DOESNT_EXIST:
-                if self.is_proper:
+                if self._proper_can_replace(new_ep_quality, old_ep_quality):
                     self._log(_("New file is a proper/repack, marking it safe to replace"))
                 else:
                     allowed_qualities_, preferred_qualities = common.Quality.splitQuality(int(show.quality))

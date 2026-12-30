@@ -976,15 +976,17 @@ def _release_identity_matches(proper_name, prior_name, require_episode=True, ani
 def proper_matches_prior_release(proper_name, prior_name, require_episode=True, prior_group="", quality=None, prior_quality=None, anime=False):
     """True when a PROPER/REPACK/REAL is from the same group, quality, and codec as the prior download.
 
-    The prior group comes from ``prior_group`` or from ``prior_name``. If neither
-    identifies a group, the proper is rejected. There is no quality-only fallback.
+    The prior group comes from ``prior_name`` when that name has a usable group,
+    otherwise from ``prior_group``. If neither identifies a group, the proper is
+    rejected. There is no quality-only fallback.
     """
     if not release_name_has_proper_token(proper_name):
         return False
     if prior_name and release_names_are_identical(proper_name, prior_name):
         return False
 
-    known_group = str(prior_group or "").strip() or (_release_group_from_name(prior_name) if prior_name else "")
+    parsed_group = _release_group_from_name(prior_name) if prior_name else ""
+    known_group = parsed_group or str(prior_group or "").strip()
     if not known_group:
         return False
     candidate_group = _release_group_from_name(proper_name)

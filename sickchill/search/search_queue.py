@@ -358,6 +358,34 @@ def _result_still_allowed(result, blocked) -> bool:
     return all(_still_allowed(episode, blocked) for episode in (getattr(result, "episodes", None) or []))
 
 
+def _merge_same_url_results(results):
+    """One submission per URL, covering every episode that selected that release."""
+    merged = []
+    by_url = {}
+    for result in results or []:
+        url = getattr(result, "url", None)
+        current = by_url.get(url) if url else None
+        if current is None:
+            if url:
+                by_url[url] = result
+            merged.append(result)
+            continue
+        for episode in getattr(result, "episodes", None) or []:
+            if episode not in current.episodes:
+                current.episodes.append(episode)
+        alternatives = list(getattr(current, "alternatives", None) or [])
+        known_urls = {getattr(item, "url", None) for item in alternatives}
+        for alternative in getattr(result, "alternatives", None) or []:
+            alternative_url = getattr(alternative, "url", None)
+            if alternative_url and alternative_url in known_urls:
+                continue
+            alternatives.append(alternative)
+            if alternative_url:
+                known_urls.add(alternative_url)
+        current.alternatives = alternatives
+    return merged
+
+
 class BacklogQueueItem(generic_queue.QueueItem):
     def __init__(self, show, segment):
         super().__init__("Backlog", BACKLOG_SEARCH)
@@ -378,15 +406,18 @@ class BacklogQueueItem(generic_queue.QueueItem):
                 searchResult = search.search_providers(self.show, self.segment, False)
 
                 if searchResult:
-                    for result in searchResult:
+                    seen_urls = set()
+                    for result in _merge_same_url_results(searchResult):
                         if not _result_still_allowed(result, blocked):
                             logger.info(f"Skipping {result.name}: episode status changed before the snatch")
                             continue
                         candidates = [result] + [item for item in getattr(result, "alternatives", []) or [] if item is not result]
-                        seen_urls = set()
                         for candidate in candidates:
                             if candidate.url and candidate.url in seen_urls:
                                 continue
+                            if not _result_still_allowed(candidate, blocked):
+                                logger.info(f"Skipping {candidate.name}: episode status changed before the snatch")
+                                break
                             if candidate.url:
                                 seen_urls.add(candidate.url)
                             logger.info(f"Downloading {candidate.name} from {candidate.provider.name}")

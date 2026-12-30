@@ -728,6 +728,52 @@ class DailyReleaseSubmissionTests(unittest.TestCase):
 
         self.assertEqual([call.args[0].url for call in snatched.call_args_list], ["http://first", "http://second"])
 
+    def test_backlog_search_stops_alternatives_after_the_episode_is_skipped(self):
+        show = SimpleNamespace(indexerid=9_000_000_001, name="Show", paused=False)
+        episode = SimpleNamespace(status=common.WANTED, season=1, episode=1, show=show)
+        first = SimpleNamespace(name="Show.S01E01.1080p", provider=SimpleNamespace(name="Indexer"), episodes=[episode], url="http://first")
+        second = SimpleNamespace(name="Show.S01E01.720p", provider=SimpleNamespace(name="Indexer"), episodes=[episode], url="http://second")
+        first.alternatives = [second]
+        item = BacklogQueueItem(show, [episode])
+
+        def snatch(candidate):
+            episode.status = common.SKIPPED
+            return False
+
+        with (
+            patch("sickchill.db.DBConnection", side_effect=RuntimeError("no db")),
+            patch("sickchill.search.search_queue.search.search_providers", return_value=[first]),
+            patch("sickchill.search.search_queue.search.snatch_episode", side_effect=snatch) as snatched,
+            patch("sickchill.search.search_queue.settings.CPU_PRESET", "HIGH"),
+            patch("sickchill.search.search_queue.time.sleep"),
+        ):
+            item.run()
+
+        snatched.assert_called_once()
+        self.assertEqual(snatched.call_args.args[0].url, "http://first")
+
+    def test_backlog_search_submits_a_shared_url_once_and_keeps_every_episode(self):
+        show = SimpleNamespace(indexerid=9_000_000_001, name="Show", paused=False)
+        episode1 = SimpleNamespace(status=common.WANTED, season=1, episode=1, show=show)
+        episode2 = SimpleNamespace(status=common.WANTED, season=1, episode=2, show=show)
+        first = SimpleNamespace(name="Show.S01E01E02", provider=SimpleNamespace(name="Indexer"), episodes=[episode1], url="http://multi")
+        second = SimpleNamespace(name="Show.S01E01E02", provider=SimpleNamespace(name="Indexer"), episodes=[episode2], url="http://multi")
+        item = BacklogQueueItem(show, [episode1, episode2])
+
+        with (
+            patch("sickchill.db.DBConnection", side_effect=RuntimeError("no db")),
+            patch("sickchill.search.search_queue.search.search_providers", return_value=[first, second]),
+            patch("sickchill.search.search_queue.search.snatch_episode", return_value=True) as snatched,
+            patch("sickchill.search.search_queue.settings.CPU_PRESET", "HIGH"),
+            patch("sickchill.search.search_queue.time.sleep"),
+        ):
+            item.run()
+
+        snatched.assert_called_once()
+        submitted = snatched.call_args.args[0]
+        self.assertEqual(submitted.url, "http://multi")
+        self.assertCountEqual(submitted.episodes, [episode1, episode2])
+
 
 class ResultRankingTests(unittest.TestCase):
     def test_later_proper_ranks_ahead_of_the_first_copy(self):

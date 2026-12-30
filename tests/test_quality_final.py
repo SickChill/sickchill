@@ -150,6 +150,7 @@ class PostProcessorFinalQualityTests(conftest.SickChillTestDBCase):
         tagged = self._processor(proper=True)
         tagged.release_name = "Show.S01E01.PROPER.1080p.HDTV.x264-OTHER"
         self.assertTrue(tagged._is_priority(episode, Quality.FULLHDTV))
+        self.assertFalse(tagged._is_priority(episode, Quality.HDTV))
 
     def test_higher_allowed_is_not_priority_when_preferred_is_empty(self):
         show = SimpleNamespace(quality=Quality.combineQualities([Quality.HDWEBDL, Quality.FULLHDWEBDL], []))
@@ -176,6 +177,10 @@ class PostProcessorFinalQualityTests(conftest.SickChillTestDBCase):
         self.assertFalse(helpers.proper_matches_prior_release(proper, "", prior_group="OTHER", quality=Quality.FULLHDTV, prior_quality=Quality.FULLHDTV))
         self.assertFalse(helpers.proper_matches_prior_release(proper, "", quality=Quality.FULLHDTV, prior_quality=Quality.FULLHDTV))
         self.assertFalse(helpers.proper_matches_prior_release(proper.replace("1080p", "720p"), prior))
+        pending_upgrade = "The.Institute.2025.S02E04.1080p.HEVC.x265-OTHER"
+        pending_proper = "The.Institute.2025.S02E04.PROPER.1080p.HEVC.x265-OTHER"
+        self.assertTrue(helpers.proper_matches_prior_release(pending_proper, pending_upgrade, prior_group="MeGusta"))
+        self.assertFalse(helpers.proper_matches_prior_release(proper, pending_upgrade, prior_group="MeGusta"))
 
     def test_preferred_upgrade_from_allowed_stays_priority_when_snatched(self):
         show = SimpleNamespace(quality=Quality.combineQualities([Quality.HDTV], [Quality.FULLHDTV]))
@@ -492,6 +497,42 @@ class ProperReplacementTests(conftest.SickChillTestDBCase):
         self.assertTrue(processed, reason)
         self.assertTrue(remaining)
         self.assertEqual(existing_bytes, b"same-bytes")
+
+    def test_lower_quality_proper_does_not_replace_final_quality(self):
+        import os
+        import tempfile
+
+        show, episode = self._prepare(9515, DOWNLOADED)
+        incoming_name = self.proper.replace("1080p", "720p")
+        with tempfile.TemporaryDirectory() as folder:
+            show_dir = os.path.join(folder, show.name)
+            incoming_dir = os.path.join(folder, show.name + " incoming")
+            os.makedirs(show_dir)
+            os.makedirs(incoming_dir)
+            show.location = show_dir
+            show.save_to_db()
+            existing = os.path.join(show_dir, self.prior + ".mkv")
+            incoming = os.path.join(incoming_dir, incoming_name + ".mkv")
+            with open(existing, "wb") as handle:
+                handle.write(b"final-1080p-bytes")
+            with open(incoming, "wb") as handle:
+                handle.write(b"proper-720p")
+            episode.location = existing
+            episode.save_to_db()
+
+            def load_episode(episode_object, season, episode_number, allow_indexer=True, db_row=None):
+                episode_object.load_from_db(season, episode_number, row=db_row)
+
+            with patch("sickchill.tv.TVEpisode.specify_episode", load_episode):
+                show.flush_episodes()
+                processor = PostProcessor(incoming, release_name=incoming_name, process_method="move")
+                processed = processor.process()
+            self.assertFalse(processed)
+            self.assertIn("final", (processor.failure_reason or "").lower())
+            self.assertTrue(os.path.isfile(existing))
+            self.assertTrue(os.path.isfile(incoming))
+            with open(existing, "rb") as handle:
+                self.assertEqual(handle.read(), b"final-1080p-bytes")
 
 
 class ProperNamingVariantTests(unittest.TestCase):
