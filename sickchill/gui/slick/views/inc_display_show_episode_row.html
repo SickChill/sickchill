@@ -140,7 +140,7 @@
     <td class="col-status">{{ out("displayShow.html", "renderStatusPill(epResult['cur_status'])", [], False) }}</td>
     {% endif %}
     <td class="col-search">
-        {% if py("displayShow.html", "int(epResult[\"season\"]) != 0") %}{% if py("displayShow.html", "(int(epResult[\"status\"]) in Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST + Quality.DOWNLOADED ) and settings.USE_FAILED_DOWNLOADS") %} <a
+        {% if py("displayShow.html", "(int(epResult[\"status\"]) in Quality.SNATCHED + Quality.SNATCHED_PROPER + Quality.SNATCHED_BEST + Quality.DOWNLOADED ) and settings.USE_FAILED_DOWNLOADS") %} <a
             id="{{ out("displayShow.html", "str(show.indexerid)", [], False) }}x{{ out("displayShow.html", "epResult['ep_str']", [], False) }}"
             class="epRetry"
             href="retryEpisode?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}"
@@ -159,7 +159,7 @@
         {% endif %} <a class="manual-snatch-show-release" href="manual_search_show_releases?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}">
             <span class="displayshow-icon-plus" title="Manual Snatch"></span>
         </a>
-        {% endif %}{% if py("displayShow.html", "int(epResult[\"status\"]) not in Quality.SNATCHED + Quality.SNATCHED_PROPER and settings.USE_SUBTITLES and show.subtitles and epResult[\"location\"] and subtitles.needs_subtitles(epResult['subtitles'])") %}{% if py("displayShow.html", "int(epResult[\"season\"]) != 0 or settings.SUBTITLES_INCLUDE_SPECIALS") %} <a class="epSubtitlesSearch" href="searchEpisodeSubtitles?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}">
+        {% if py("displayShow.html", "int(epResult[\"status\"]) not in Quality.SNATCHED + Quality.SNATCHED_PROPER and settings.USE_SUBTITLES and show.subtitles and epResult[\"location\"] and subtitles.needs_subtitles(epResult['subtitles'])") %}{% if py("displayShow.html", "int(epResult[\"season\"]) != 0 or settings.SUBTITLES_INCLUDE_SPECIALS") %} <a class="epSubtitlesSearch" href="searchEpisodeSubtitles?show={{ out("displayShow.html", "show.indexerid", [], False) }}&amp;season={{ out("displayShow.html", "epResult[\"season\"]", [], False) }}&amp;episode={{ out("displayShow.html", "epResult[\"episode\"]", [], False) }}">
             <span class="displayshow-icon-sub" title="Search Subtitles"></span>
         </a>
         {% endif %}{% endif %} </td>

@@ -564,9 +564,10 @@ class Home(WebRoot):
         if not show_obj:
             return None, _("Invalid show parameters")
 
-        if absolute:
+        if absolute not in (None, ""):
             episode_object = show_obj.get_episode(absolute_number=absolute)
-        elif season and episode:
+        elif season not in (None, "") and episode not in (None, ""):
+            # Season 0 is Specials; treat 0 as a real season/episode value.
             episode_object = show_obj.get_episode(season, episode)
         else:
             return None, _("Invalid parameters")

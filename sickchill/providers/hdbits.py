@@ -106,11 +106,15 @@ class Provider(TorrentProvider):
         }
 
         if episode is not None:
-            if show.air_by_date:
+            try:
+                is_special = int(episode.season) == 0
+            except (TypeError, ValueError, AttributeError):
+                is_special = False
+            if not is_special and show.air_by_date:
                 post_data["tvdb"] = {"id": show.indexerid, "episode": str(episode.airdate).replace("-", "|")}
-            elif show.sports:
+            elif not is_special and show.sports:
                 post_data["tvdb"] = {"id": show.indexerid, "episode": episode.airdate.strftime("%b")}
-            elif uses_absolute_numbering(show):
+            elif not is_special and uses_absolute_numbering(show):
                 post_data["tvdb"] = {"id": show.indexerid, "episode": "{0:d}".format(int(episode.scene_absolute_number))}
             else:
                 post_data["tvdb"] = {"id": show.indexerid, "season": episode.scene_season, "episode": episode.scene_episode}
