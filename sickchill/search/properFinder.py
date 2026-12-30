@@ -196,9 +196,7 @@ class ProperFinder(object):
                 logger.debug(_("Ignoring {name} because it's for a full season rather than specific episode").format(name=proper.name))
                 continue
 
-            logger.debug(
-                _("Successful match! Result {name} matched to show {show_name}").format(name=parse_result.original_name, show_name=parse_result.show.name)
-            )
+            logger.debug(_("Result {name} matched to {show_name}").format(name=parse_result.original_name, show_name=parse_result.show.name))
 
             # set the indexerid in the db to the show's indexerid
             proper.indexerid = parse_result.show.indexerid
@@ -231,7 +229,7 @@ class ProperFinder(object):
                 if best_result:
                     break
             if not best_result:
-                logger.debug(_("Proper {name} were rejected by our release filters").format(name=proper.name))
+                logger.debug(_("Proper {name} was rejected by release filters").format(name=proper.name))
                 continue
 
             # only get anime proper if it has release group and version
@@ -303,10 +301,10 @@ class ProperFinder(object):
                 matched_history = {key: value for key, value in matched_history.items() if key[1] in status_episodes}
                 best_result.history_resources = matched_history
                 if len(matched_history) < 2:
-                    logger.debug(_("Ignoring season pack {name} because fewer than two history releases share its remainder").format(name=best_result.name))
+                    logger.debug(_("Ignoring season pack {name} as fewer than two history releases share its remainder").format(name=best_result.name))
                     continue
             elif not matched_history:
-                logger.debug(_("Ignoring {name} because it does not match the original history release").format(name=best_result.name))
+                logger.debug(_("Ignoring {name} as it does not match the original history release").format(name=best_result.name))
                 continue
 
             if best_result.indexerid == -1:

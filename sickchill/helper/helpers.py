@@ -1694,7 +1694,7 @@ def getURL(
             response.raise_for_status()
         elif raise_status and response_type not in ("response", None):
             # Do not treat a redirect payload as successful text/json/content (e.g. Jackett with allow_redirects=False).
-            logger.debug(_("Ignoring redirect response for {url} because redirects are disabled").format(url=url))
+            logger.debug(_("Ignoring redirect response for {url} as redirects are disabled").format(url=url))
             return ""
     except Exception as error:
         handle_requests_exception(error)

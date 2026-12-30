@@ -135,11 +135,11 @@ def _nzb_payload(result: "SearchResult"):
             return None, False
         rate_limited = getattr(provider, "is_rate_limited", None)
         if callable(rate_limited) and rate_limited() is True:
-            logger.warning(_("Could not download {name} because {provider} is rate limited").format(provider=getattr(provider, "name", ""), name=result.name))
+            logger.warning(_("Could not download {name} as {provider} is rate limited").format(provider=getattr(provider, "name", ""), name=result.name))
             return None, False
         downloaded, dead = _downloaded_body(provider.get_url(result.url, returns="response", raise_status=False))
     else:
-        logger.warning(_("Cannot send {name} because it is not an NZB").format(name=result.name))
+        logger.warning(_("Cannot send {name} as it is not an NZB").format(name=result.name))
         return None, False
 
     if downloaded is None:
