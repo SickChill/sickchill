@@ -28,10 +28,19 @@ from sickchill.show.show_name_helpers import all_possible_show_names
 if TYPE_CHECKING:
     from sickchill.tv import TVEpisode
 
+
 # Pause after HTTP 429, then skip further requests for this provider until cooldown elapses.
 _RATE_LIMIT_SLEEP_DEFAULT = 30
 _RATE_LIMIT_SLEEP_MIN = 15
 _RATE_LIMIT_COOLDOWN = 300
+
+
+def _episode_is_special(episode) -> bool:
+    """Season 0 is Specials. Integer 0 is valid, so do not use truthiness checks."""
+    try:
+        return int(getattr(episode, "season", None)) == 0
+    except (TypeError, ValueError):
+        return False
 
 
 def _retry_after_seconds(value, default: int = _RATE_LIMIT_SLEEP_DEFAULT) -> int:
@@ -265,7 +274,10 @@ class GenericProvider(object):
             actual_episodes = []
             actual_season = -1
 
-            if not (show_object.air_by_date or show_object.sports):
+            date_show = bool(show_object.air_by_date or show_object.sports)
+            searching_specials = search_mode == "episode" and bool(episodes) and all(_episode_is_special(ep) for ep in episodes)
+            parsed_special = parse_result.season_number == 0 and bool(parse_result.episode_numbers)
+            if not date_show or (searching_specials and parsed_special):
                 if search_mode == "season":
                     if parse_result.episode_numbers:
                         logger.debug(f"This is supposed to be a season pack search but the result {title} is not a valid season pack, skipping it")
@@ -509,18 +521,20 @@ class GenericProvider(object):
             return []
 
         search_string = {"Episode": set()}
+        is_special = _episode_is_special(episode)
 
         for show_name in all_possible_show_names(episode.show, season=episode.scene_season):
             episode_string = show_name + " "
             episode_string_fallback = None
 
-            if episode.show.air_by_date:
+            # Specials are season 0 and search as S00Exx, including air-by-date and absolute-numbered shows.
+            if not is_special and episode.show.air_by_date:
                 episode_string += str(episode.airdate).replace("-", " ")
-            elif episode.show.sports:
+            elif not is_special and episode.show.sports:
                 episode_string += str(episode.airdate).replace("-", " ")
                 episode_string += ("|", " ")[len(self.proper_strings) > 1]
                 episode_string += episode.airdate.strftime("%b")
-            elif uses_absolute_numbering(episode.show):
+            elif not is_special and uses_absolute_numbering(episode.show):
                 episode_string_fallback = episode_string + "{0:02d}".format(int(episode.scene_absolute_number))
                 episode_string += "{0:03d}".format(int(episode.scene_absolute_number))
             else:

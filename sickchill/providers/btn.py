@@ -210,7 +210,12 @@ class Provider(TorrentProvider):
         search_params = {"category": "Episode"}
 
         # episode
-        if self.show.air_by_date or self.show.sports:
+        # Specials search as S00Exx even when the show is air-by-date or sports.
+        try:
+            is_special = int(episode.season) == 0
+        except (TypeError, ValueError, AttributeError):
+            is_special = False
+        if not is_special and (self.show.air_by_date or self.show.sports):
             date_str = str(episode.airdate)
 
             # BTN uses dots in dates, we just search for the date since that
