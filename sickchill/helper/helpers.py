@@ -909,28 +909,108 @@ def release_names_are_identical(left, right):
     return bool(left) and bool(right) and normalized_release_tokens(left) == normalized_release_tokens(right)
 
 
-def proper_matches_prior_release(proper_name, prior_name, require_episode=True, prior_group="", quality=None, prior_quality=None):
-    """True when a PROPER/REPACK/REAL is the same release as the prior download.
+_CODEC_FAMILY = {
+    "x264": "h264",
+    "h264": "h264",
+    "avc": "h264",
+    "x265": "h265",
+    "h265": "h265",
+    "hevc": "h265",
+    "xvid": "xvid",
+    "divx": "divx",
+    "av1": "av1",
+    "vp9": "vp9",
+}
 
-    With a prior release name, the names must match after PROPER/REPACK/REAL tokens
-    are removed. Without a prior name, the fallback is same quality plus the same
-    release group when that group is known. If the group is also unknown, same
-    quality is enough.
+
+def _known_quality(value):
+    return value not in (None, Quality.UNKNOWN)
+
+
+def _release_codec_families(name):
+    """Normalized codec families found in a release name."""
+    base = _proper_release_base(name)
+    families = set()
+    for token in _release_tokens(base):
+        family = _CODEC_FAMILY.get(token.lower().replace(".", ""))
+        if family:
+            families.add(family)
+    if families:
+        return families
+    try:
+        guessed = guessit(base, {"type": "episode"}).get("video_codec")
+    except Exception:
+        guessed = None
+    text = Quality._guess_text(guessed).lower().replace(".", "").replace(" ", "") if guessed else ""
+    for key, family in _CODEC_FAMILY.items():
+        if key in text:
+            families.add(family)
+    return families
+
+
+def _same_release_codec(proper_name, prior_name):
+    """True when both names carry the same codec, or neither name names a codec."""
+    proper_codecs = _release_codec_families(proper_name)
+    prior_codecs = _release_codec_families(prior_name)
+    if not proper_codecs and not prior_codecs:
+        return True
+    return bool(proper_codecs) and proper_codecs == prior_codecs
+
+
+def _release_identity_matches(proper_name, prior_name, require_episode=True, anime=False):
+    """True when the proper is the same show, and the same episode when required."""
+    prior = split_release_fingerprint(prior_name, anime=anime)
+    candidate = split_release_fingerprint(proper_name, anime=anime)
+    if prior is None or candidate is None or candidate.title != prior.title:
+        return False
+    if prior.season is not None and candidate.season != prior.season:
+        return False
+    if require_episode:
+        if prior.episode is not None and candidate.episode != prior.episode:
+            return False
+        if prior.episode is None and prior.episode_tag and candidate.episode_tag != prior.episode_tag:
+            return False
+    return True
+
+
+def proper_matches_prior_release(proper_name, prior_name, require_episode=True, prior_group="", quality=None, prior_quality=None, anime=False):
+    """True when a PROPER/REPACK/REAL is from the same group, quality, and codec as the prior download.
+
+    The prior group comes from ``prior_group`` or from ``prior_name``. If neither
+    identifies a group, the proper is rejected. There is no quality-only fallback.
     """
     if not release_name_has_proper_token(proper_name):
         return False
-    if quality not in (None, Quality.UNKNOWN) and prior_quality not in (None, Quality.UNKNOWN) and int(quality) != int(prior_quality):
+    if prior_name and release_names_are_identical(proper_name, prior_name):
         return False
+
+    known_group = str(prior_group or "").strip() or (_release_group_from_name(prior_name) if prior_name else "")
+    if not known_group:
+        return False
+    candidate_group = _release_group_from_name(proper_name)
+    if not candidate_group or candidate_group.lower() != known_group.lower():
+        return False
+
+    candidate_quality = Quality.nameQuality(_proper_release_base(proper_name), anime=anime)
+    if not _known_quality(candidate_quality) and _known_quality(quality):
+        candidate_quality = quality
     if prior_name:
-        if release_names_are_identical(proper_name, prior_name):
+        previous_quality = Quality.nameQuality(_proper_release_base(prior_name), anime=anime)
+        if not _known_quality(previous_quality) and _known_quality(prior_quality):
+            previous_quality = prior_quality
+    elif _known_quality(prior_quality):
+        previous_quality = prior_quality
+    else:
+        previous_quality = None
+    if _known_quality(candidate_quality) and _known_quality(previous_quality) and int(candidate_quality) != int(previous_quality):
+        return False
+
+    if prior_name:
+        if not _same_release_codec(proper_name, prior_name):
             return False
-        return normalized_release_tokens(proper_name, drop_proper=True, require_episode=require_episode) == normalized_release_tokens(
-            prior_name, drop_proper=True, require_episode=require_episode
-        )
-    if prior_group:
-        candidate_group = _release_group_from_name(proper_name)
-        return bool(candidate_group) and candidate_group.lower() == str(prior_group).lower()
-    return quality not in (None, Quality.UNKNOWN) and prior_quality not in (None, Quality.UNKNOWN)
+        if not _release_identity_matches(proper_name, prior_name, require_episode=require_episode, anime=anime):
+            return False
+    return True
 
 
 def _release_group_from_name(name):
@@ -947,30 +1027,6 @@ def _release_group_from_name(name):
     if "-" in base:
         return base.rsplit("-", 1)[-1].strip()
     return ""
-
-
-def release_matches_fingerprint(title, fingerprint, require_episode=True, anime=False):
-    """True when title is a proper of the same show/episode, Quality, and remainder."""
-    if not title or fingerprint is None:
-        return False
-    candidate = split_release_fingerprint(title, anime=anime)
-    if candidate is None or not candidate.is_proper or candidate.title != fingerprint.title:
-        return False
-    if fingerprint.quality not in (None, Quality.UNKNOWN) and candidate.quality != fingerprint.quality:
-        return False
-    title_tokens = {token.lower() for token in _release_tokens(title)}
-    if fingerprint.quality_token and fingerprint.quality_token.lower() not in title_tokens:
-        return False
-    if any(token not in title_tokens for token in fingerprint.remainder):
-        return False
-    if fingerprint.season is not None and candidate.season != fingerprint.season:
-        return False
-    if require_episode:
-        if fingerprint.episode is not None and candidate.episode != fingerprint.episode:
-            return False
-        if fingerprint.episode is None and fingerprint.episode_tag and candidate.episode_tag != fingerprint.episode_tag:
-            return False
-    return True
 
 
 def create_https_certificates(ssl_cert, ssl_key):

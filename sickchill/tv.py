@@ -32,6 +32,7 @@ from sickchill.common import (
     NAMING_SEPARATED_REPEAT,
     SKIPPED,
     SNATCHED,
+    SNATCHED_BEST,
     SNATCHED_PROPER,
     UNAIRED,
     UNKNOWN,
@@ -1833,7 +1834,7 @@ class TVShow(object):
         prior_name = (rows[0]["release_name"] if rows else "") or ""
         prior_group = (rows[0]["release_group"] if rows else "") or ""
         ep_status, _quality = Quality.splitCompositeStatus(int(rows[0]["status"])) if rows else (None, None)
-        pending_snatch = ep_status in (SNATCHED, SNATCHED_PROPER) or ep_status == 12
+        pending_snatch = ep_status in (SNATCHED, SNATCHED_PROPER, SNATCHED_BEST)
         if pending_snatch or not prior_name:
             actions = ",".join(str(action) for action in Quality.SNATCHED + Quality.SNATCHED_BEST + Quality.SNATCHED_PROPER + Quality.DOWNLOADED)
             history = main_db_con.select(
@@ -1850,7 +1851,14 @@ class TVShow(object):
         )
         if any(helpers.release_names_are_identical(row["resource"], release_name) for row in history_rows or []):
             return False
-        return helpers.proper_matches_prior_release(release_name, prior_name, prior_group=prior_group, quality=quality, prior_quality=quality)
+        return helpers.proper_matches_prior_release(
+            release_name,
+            prior_name,
+            prior_group=prior_group,
+            quality=quality,
+            prior_quality=quality,
+            anime=bool(getattr(self, "is_anime", False) or getattr(self, "anime", False)),
+        )
 
     def get_overview(self, episode_status, backlog=False):
         """

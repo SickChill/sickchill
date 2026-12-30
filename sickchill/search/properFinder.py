@@ -368,10 +368,16 @@ class ProperFinder(object):
                     history_age,
                 )
 
+            anime = bool(getattr(getattr(proper, "show", None), "is_anime", False))
             if not latest_resources:
                 prior_name, prior_group = self._episode_release_info(proper.indexerid, proper.season, proper.episode)
                 if not is_season_pack and helpers.proper_matches_prior_release(
-                    proper.name, prior_name, prior_group=prior_group, quality=proper.quality, prior_quality=proper.quality
+                    proper.name,
+                    prior_name,
+                    prior_group=prior_group,
+                    quality=proper.quality,
+                    prior_quality=proper.quality,
+                    anime=anime,
                 ):
                     latest_resources = {(proper.season, proper.episode): prior_name}
                 else:
@@ -390,9 +396,16 @@ class ProperFinder(object):
 
             episode_objects = []
             for (season, episode), resource in latest_resources.items():
-                prior_name = resource or self._episode_release_name(proper.indexerid, season, episode)
+                stored_name, prior_group = self._episode_release_info(proper.indexerid, season, episode)
+                prior_name = resource or stored_name
                 if not helpers.proper_matches_prior_release(
-                    proper.name, prior_name, require_episode=not is_season_pack, quality=proper.quality, prior_quality=proper.quality
+                    proper.name,
+                    prior_name,
+                    require_episode=not is_season_pack,
+                    prior_group=prior_group,
+                    quality=proper.quality,
+                    prior_quality=proper.quality,
+                    anime=anime,
                 ):
                     continue
                 episode_object = proper.show.get_episode(season, episode)
@@ -470,10 +483,18 @@ class ProperFinder(object):
                 since,
             )
         matched = {}
+        anime = bool(getattr(getattr(proper, "show", None), "is_anime", False))
         for key, resource in latest.items():
-            prior_name = resource or self._episode_release_name(proper.indexerid, key[0], key[1])
+            stored_name, prior_group = self._episode_release_info(proper.indexerid, key[0], key[1])
+            prior_name = resource or stored_name
             if helpers.proper_matches_prior_release(
-                proper.name, prior_name, require_episode=not is_season_pack, quality=proper.quality, prior_quality=proper.quality
+                proper.name,
+                prior_name,
+                require_episode=not is_season_pack,
+                prior_group=prior_group,
+                quality=proper.quality,
+                prior_quality=proper.quality,
+                anime=anime,
             ):
                 matched[key] = prior_name
         if not matched and not latest and not is_season_pack:
@@ -484,6 +505,7 @@ class ProperFinder(object):
                 prior_group=prior_group,
                 quality=proper.quality,
                 prior_quality=proper.quality,
+                anime=anime,
             ):
                 matched[(proper.season, proper.episode)] = prior_name or proper.name
         return matched

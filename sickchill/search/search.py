@@ -211,67 +211,8 @@ def pick_best_result(results, show):
     :param show: Shows we check for
     :return: best result object
     """
-    results = results if isinstance(results, list) else [results]
-
-    logger.debug(f"Picking the best result out of {[x.name for x in results]}")
-
-    picked_result = None
-
-    # order the list so that preferred releases are at the top
-    results.sort(key=lambda ep: show_name_helpers.has_preferred_words(ep.name, ep.show), reverse=True)
-
-    # find the best result for the current episode
-    for result in results:
-        if show and result.show is not show:
-            continue
-
-        # build the black And white list
-        if show.is_anime and not show.release_groups.is_valid(result):
-            continue
-
-        logger.debug(f"Quality of {result.name} is {Quality.qualityStrings[result.quality]}")
-
-        allowed_qualities, preferred_qualities = Quality.splitQuality(show.quality)
-
-        if result.quality not in allowed_qualities + preferred_qualities:
-            logger.debug(f"{result.name} is a quality we know we don't want, rejecting it")
-            continue
-
-        if not show_name_helpers.filter_bad_releases(result.name, parse=False, show=show):
-            continue
-
-        if _download_link_is_dead(result):
-            continue
-
-        if settings.USE_FAILED_DOWNLOADS and History().has_failed(result.name):
-            logger.info(f"{result.name} has previously failed, rejecting it")
-            continue
-
-        # ruff: disable [SIM114]
-        if not picked_result:
-            picked_result = result
-        elif result.quality in preferred_qualities and (picked_result.quality < result.quality or picked_result.quality not in preferred_qualities):
-            picked_result = result
-        elif result.quality in allowed_qualities and picked_result.quality not in preferred_qualities and picked_result.quality < result.quality:
-            picked_result = result
-        elif picked_result.quality == result.quality:
-            if helpers.release_name_has_proper_token(result.name):
-                logger.info(f"Preferring {result.name} (repack/proper/real over nuked)")
-                picked_result = result
-            elif "internal" in picked_result.name.lower() and "internal" not in result.name.lower():
-                logger.info(f"Preferring {result.name} (normal instead of internal)")
-                picked_result = result
-            elif "xvid" in picked_result.name.lower() and "x264" in result.name.lower():
-                logger.info(f"Preferring {result.name} (x264 over xvid)")
-                picked_result = result
-        # ruff: enable [SIM114]
-
-    if picked_result:
-        logger.debug(f"Picked {picked_result.name} as the best")
-    else:
-        logger.debug("No result picked.")
-
-    return picked_result
+    ranked = _ranked_results(results, show)
+    return ranked[0] if ranked else None
 
 
 def _result_show(result):
@@ -596,7 +537,7 @@ def search_for_needed_episodes():
 def _search_results_cover_requested(search_results, episodes, search_mode, show):
     """True when this pass found a selectable season pack, or every requested episode."""
     season_results = search_results.get(SEASON_RESULT) or []
-    has_selectable_pack = bool(season_results) and pick_best_result(season_results, show) is not None
+    has_selectable_pack = bool(_ranked_results(season_results, show))
 
     if search_mode == "season":
         return has_selectable_pack
@@ -606,7 +547,7 @@ def _search_results_cover_requested(search_results, episodes, search_mode, show)
 
     covered_episodes = set()
     for result_key, result_list in search_results.items():
-        selectable = [result for result in result_list or [] if _result_is_acceptable(result, show)]
+        selectable = _ranked_results(result_list or [], show)
         if not selectable:
             continue
         if result_key == MULTI_EP_RESULT:
@@ -712,13 +653,6 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
         best_season_result = None
         if SEASON_RESULT in found_results[curProvider.name]:
             best_season_result = pick_best_result(found_results[curProvider.name][SEASON_RESULT], show)
-
-        highest_quality_overall = 0
-        for cur_episode in found_results[curProvider.name]:
-            for cur_result in found_results[curProvider.name][cur_episode]:
-                if cur_result.quality != Quality.UNKNOWN and cur_result.quality > highest_quality_overall:
-                    highest_quality_overall = cur_result.quality
-        logger.debug(f"The highest quality of any match is {Quality.qualityStrings[highest_quality_overall]}")
 
         # see if every episode is wanted
         if best_season_result:
@@ -864,11 +798,11 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
                 continue
 
             # if all results were rejected move on to the next episode
-            best_result = pick_best_result(found_results[curProvider.name][current_episode], show)
-            if not best_result:
-                continue
             ranked = _ranked_results(found_results[curProvider.name][current_episode], show)
-            best_result.alternatives = [item for item in ranked if item is not best_result]
+            if not ranked:
+                continue
+            best_result = ranked[0]
+            best_result.alternatives = ranked[1:]
 
             # Replace an existing result only when this one covers every episode it has.
             # A better single episode must not drop the other episodes of a multi result.

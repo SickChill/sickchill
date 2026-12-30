@@ -321,81 +321,38 @@ class HelpersMiscTests(unittest.TestCase):
         self.assertEqual(hdtv.quality_token, "")
         self.assertEqual(hdtv.remainder, ("hdtv", "x264", "group"))
 
-    def test_release_matches_fingerprint_quality_and_remainder(self):
+    def test_proper_matches_prior_release_quality_group_and_codec(self):
         original = "President.Curtis.S01E08.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA"
-        fingerprint = helpers.split_release_fingerprint(original)
+        self.assertTrue(helpers.proper_matches_prior_release("President.Curtis.S01E08.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA", original))
+        self.assertTrue(helpers.proper_matches_prior_release("President.Curtis.S01E08.REPACK.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA", original))
+        self.assertFalse(helpers.proper_matches_prior_release("President.Curtis.S01E08.PROPER.720p.10bit.WEBRip.6CH.x265.HEVC-PSA", original))
+        self.assertFalse(helpers.proper_matches_prior_release("President.Curtis.S01E08.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-NTb", original))
+        self.assertFalse(helpers.proper_matches_prior_release("President.Curtis.S01E08.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA", original))
+        self.assertFalse(helpers.proper_matches_prior_release("Saint-Pierre.S01E08.REPACK.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA", original))
+        self.assertFalse(helpers.proper_matches_prior_release("President.Curtis.S01E07.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA", original))
         self.assertTrue(
-            helpers.release_matches_fingerprint(
-                "President.Curtis.S01E08.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA",
-                fingerprint,
-            )
-        )
-        self.assertTrue(
-            helpers.release_matches_fingerprint(
-                "President.Curtis.S01E08.REPACK.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA",
-                fingerprint,
-            )
-        )
-        self.assertFalse(
-            helpers.release_matches_fingerprint(
-                "President.Curtis.S01E08.PROPER.720p.10bit.WEBRip.6CH.x265.HEVC-PSA",
-                fingerprint,
-            )
-        )
-        self.assertFalse(
-            helpers.release_matches_fingerprint(
-                "President.Curtis.S01E08.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-NTb",
-                fingerprint,
-            )
-        )
-        self.assertFalse(
-            helpers.release_matches_fingerprint(
-                "President.Curtis.S01E08.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA",
-                fingerprint,
-            )
-        )
-        self.assertFalse(
-            helpers.release_matches_fingerprint(
-                "Saint-Pierre.S01E08.REPACK.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA",
-                fingerprint,
-            )
-        )
-        self.assertFalse(
-            helpers.release_matches_fingerprint(
-                "President.Curtis.S01E07.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA",
-                fingerprint,
-            )
-        )
-        self.assertTrue(
-            helpers.release_matches_fingerprint(
+            helpers.proper_matches_prior_release(
                 "President.Curtis.S01.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA",
-                fingerprint,
+                original,
                 require_episode=False,
             )
         )
+        self.assertFalse(helpers.proper_matches_prior_release("President.Curtis.S01E08.PROPER.1080p.10bit.WEBRip.6CH.x264-PSA", original))
 
         original_720p = "President.Curtis.S01E08.720p.10bit.WEBRip.6CH.x265.HEVC-PSA"
         fingerprint_720p = helpers.split_release_fingerprint(original_720p)
         self.assertEqual(fingerprint_720p.quality_token.lower(), "720p")
-        self.assertTrue(
-            helpers.release_matches_fingerprint(
-                "President.Curtis.S01E08.PROPER.720p.10bit.WEBRip.6CH.x265.HEVC-PSA",
-                fingerprint_720p,
-            )
-        )
-        self.assertFalse(
-            helpers.release_matches_fingerprint(
-                "President.Curtis.S01E08.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA",
-                fingerprint_720p,
-            )
-        )
+        self.assertTrue(helpers.proper_matches_prior_release("President.Curtis.S01E08.PROPER.720p.10bit.WEBRip.6CH.x265.HEVC-PSA", original_720p))
+        self.assertFalse(helpers.proper_matches_prior_release("President.Curtis.S01E08.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA", original_720p))
 
-    def test_release_matches_fingerprint_uses_anime_quality_path(self):
+    def test_proper_matches_prior_release_uses_anime_quality_path(self):
+        from sickchill.common import Quality
+
         original = "Naruto.S01E01.1080p.WEBRip.x265-SubsPlease"
         proper = "Naruto.S01E01.PROPER.1080p.WEBRip.x265-SubsPlease"
-        fingerprint = helpers.split_release_fingerprint(original, anime=True)
-        self.assertTrue(helpers.release_matches_fingerprint(proper, fingerprint, anime=True))
-        self.assertFalse(helpers.release_matches_fingerprint(proper, fingerprint, anime=False))
+        self.assertTrue(helpers.proper_matches_prior_release(proper, original, anime=True))
+        self.assertEqual(Quality.nameQuality(proper, anime=True), Quality.nameQuality(original, anime=True))
+        self.assertTrue(helpers.proper_matches_prior_release(proper, original, anime=False))
 
     def test_full_sanitize_scene_name(self):
         cases = [

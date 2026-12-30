@@ -256,20 +256,20 @@ class TestTorrentFindPropersCacheFirst(unittest.TestCase):
         provider.cache.list_propers.return_value = [
             _Row(
                 {
-                    "name": "Show.S01E01.PROPER-GRP.720p.HDTV",
+                    "name": "Show.S01E01.PROPER.720p.HDTV-GRP",
                     "url": "http://example/proper-grp",
                     "time": int(time.time()),
                 }
             ),
         ]
         provider.search = mock.Mock(return_value=[])
-        candidates = [_proper_candidate("Show", 1, 1, 1, "Show.S01E01.720p.HDTV")]
+        candidates = [_proper_candidate("Show", 1, 1, 1, "Show.S01E01.720p.HDTV-GRP")]
 
         with mock.patch.object(TorrentProvider, "_recent_proper_candidates", return_value=iter(candidates)):
             results = provider.find_propers(search_date=sc_now())
 
         self.assertEqual(len(results), 1)
-        self.assertEqual(results[0].name, "Show.S01E01.PROPER-GRP.720p.HDTV")
+        self.assertEqual(results[0].name, "Show.S01E01.PROPER.720p.HDTV-GRP")
         self.assertEqual(results[0].url, "http://example/proper-grp")
         self.assertIs(results[0].show, candidates[0][0])
         provider.search.assert_called()
@@ -548,6 +548,30 @@ class TestTorrentFindPropersCacheFirst(unittest.TestCase):
         self.assertIn("President Curtis S01E07 PROPER|REPACK|REAL", queries)
         self.assertIn("President Curtis S01E08 PROPER|REPACK|REAL", queries)
 
+    def test_torrent_provider_uses_the_unified_proper_matcher(self):
+        from sickchill.helper import helpers
+        from sickchill.providers.torrent import TorrentProvider as torrent_provider_module
+        from sickchill.providers.torrent.TorrentProvider import TorrentProvider
+
+        self.assertIs(torrent_provider_module.proper_matches_prior_release, helpers.proper_matches_prior_release)
+        self.assertFalse(hasattr(helpers, "release_matches_fingerprint"))
+
+        provider = TorrentProvider("UnifiedMatcher")
+        provider.cache = mock.Mock()
+        provider.cache.list_propers.return_value = []
+        provider.search = mock.Mock(
+            return_value=[
+                {"title": "Show.S01E01.PROPER.720p.HDTV.x264-GRP", "link": "http://example/same"},
+                {"title": "Show.S01E01.PROPER.720p.HDTV.x264-OTHER", "link": "http://example/other"},
+            ]
+        )
+        candidates = [_proper_candidate("Show", 1, 1, 1, "Show.S01E01.720p.HDTV.x264-GRP")]
+
+        with mock.patch.object(TorrentProvider, "_recent_proper_candidates", return_value=iter(candidates)):
+            results = provider.find_propers(search_date=sc_now())
+
+        self.assertEqual([result.name for result in results], ["Show.S01E01.PROPER.720p.HDTV.x264-GRP"])
+
 
 class TestProperFinderFingerprint(unittest.TestCase):
     def test_fingerprint_matching_history_requires_quality_and_remainder(self):
@@ -561,16 +585,25 @@ class TestProperFinderFingerprint(unittest.TestCase):
         proper.show.is_anime = False
         latest = {(1, 8): "President.Curtis.S01E08.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA"}
 
-        with mock.patch.object(finder, "_latest_history_resources", return_value=latest):
+        with (
+            mock.patch.object(finder, "_latest_history_resources", return_value=latest),
+            mock.patch.object(finder, "_episode_release_info", return_value=("", "PSA")),
+        ):
             matched = finder._fingerprint_matching_history(proper, False, sc_now())
         self.assertEqual(list(matched), [(1, 8)])
 
         proper.name = "President.Curtis.S01E08.PROPER.720p.10bit.WEBRip.6CH.x265.HEVC-PSA"
-        with mock.patch.object(finder, "_latest_history_resources", return_value=latest):
+        with (
+            mock.patch.object(finder, "_latest_history_resources", return_value=latest),
+            mock.patch.object(finder, "_episode_release_info", return_value=("", "PSA")),
+        ):
             self.assertEqual(finder._fingerprint_matching_history(proper, False, sc_now()), {})
 
         proper.name = "President.Curtis.S01E08.PROPER.1080p.10bit.WEBRip.6CH.x265.HEVC-NTb"
-        with mock.patch.object(finder, "_latest_history_resources", return_value=latest):
+        with (
+            mock.patch.object(finder, "_latest_history_resources", return_value=latest),
+            mock.patch.object(finder, "_episode_release_info", return_value=("", "PSA")),
+        ):
             self.assertEqual(finder._fingerprint_matching_history(proper, False, sc_now()), {})
 
     def test_season_pack_matches_shared_remainder_history(self):
@@ -587,7 +620,10 @@ class TestProperFinderFingerprint(unittest.TestCase):
             (1, 8): "President.Curtis.S01E08.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA",
         }
 
-        with mock.patch.object(finder, "_latest_history_resources", return_value=latest):
+        with (
+            mock.patch.object(finder, "_latest_history_resources", return_value=latest),
+            mock.patch.object(finder, "_episode_release_info", return_value=("", "PSA")),
+        ):
             matched = finder._fingerprint_matching_history(proper, True, sc_now())
         self.assertEqual(set(matched), {(1, 7), (1, 8)})
 
@@ -620,6 +656,8 @@ class TestProperFinderFingerprint(unittest.TestCase):
 
         with (
             mock.patch.object(finder, "_latest_history_resources", return_value=latest),
+            mock.patch.object(finder, "_episode_release_info", return_value=("", "PSA")),
+            mock.patch.object(finder, "_all_history_resources", return_value=[]),
             mock.patch("sickchill.search.properFinder.snatch_episode") as snatch,
             mock.patch("sickchill.search.properFinder.time.sleep"),
             mock.patch("sickchill.search.properFinder.cpu_presets", {None: 0}),

@@ -916,10 +916,10 @@ class PostProcessor(object):
 
         # if SC downloaded this on purpose we likely have a priority download
         if self.in_history:
-            # A finished quality stays finished unless this file is a same-quality proper.
+            # A finished quality stays finished unless this file is tagged PROPER/REPACK/REAL.
             if existing_is_final:
-                if self._matching_final_proper(episode_object, new_ep_quality, old_ep_quality):
-                    self._log(_("SC snatched this episode and it is a proper of equal or higher quality so I'm marking it as priority"), logger.DEBUG)
+                if self.is_proper:
+                    self._log(_("SC snatched this episode and it is a proper so I'm marking it as priority"), logger.DEBUG)
                     return True
                 return False
 
@@ -935,7 +935,7 @@ class PostProcessor(object):
             return False
 
         if existing_is_final:
-            if self._matching_final_proper(episode_object, new_ep_quality, old_ep_quality):
+            if self.is_proper:
                 self._log(_("This was manually downloaded but it appears to be a proper so I'm marking it as priority"), logger.DEBUG)
                 return True
             return False
@@ -958,21 +958,6 @@ class PostProcessor(object):
             if name and helpers.release_name_has_proper_token(name):
                 return name
         return self.release_name or self.filename
-
-    def _matching_final_proper(self, episode_object, new_ep_quality, old_ep_quality):
-        """Same-quality PROPER/REPACK/REAL that matches the prior release may replace a final quality."""
-        if not self.is_proper or new_ep_quality != old_ep_quality or new_ep_quality == common.Quality.UNKNOWN:
-            return False
-        proper_name = self._proper_release_name()
-        prior_name = getattr(episode_object, "release_name", "") or ""
-        prior_group = getattr(episode_object, "release_group", "") or ""
-        return helpers.proper_matches_prior_release(
-            proper_name,
-            prior_name,
-            prior_group=prior_group,
-            quality=new_ep_quality,
-            prior_quality=old_ep_quality,
-        )
 
     def process(self):
         """
@@ -1047,13 +1032,12 @@ class PostProcessor(object):
             if existing_file_status != PostProcessor.DOESNT_EXIST:
                 allowed_qualities, preferred_qualities = common.Quality.splitQuality(int(show.quality))
                 final_qualities = preferred_qualities or allowed_qualities
-                same_quality_proper = self._matching_final_proper(episode_object, new_ep_quality, old_ep_quality)
                 # A finished episode is not replaced by a non-priority download, even by a higher Preferred quality.
-                if old_ep_quality in final_qualities and not same_quality_proper:
+                if old_ep_quality in final_qualities and not self.is_proper:
                     return self._fail(_("File exists and the current quality is already final, marking it unsafe to replace"))
 
             if new_ep_quality <= old_ep_quality != common.Quality.UNKNOWN and existing_file_status != PostProcessor.DOESNT_EXIST:
-                if self.is_proper and new_ep_quality == old_ep_quality:
+                if self.is_proper:
                     self._log(_("New file is a proper/repack, marking it safe to replace"))
                 else:
                     allowed_qualities_, preferred_qualities = common.Quality.splitQuality(int(show.quality))

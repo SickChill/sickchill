@@ -80,13 +80,13 @@ class SearchFallbackTests(unittest.TestCase):
             return {}
 
         provider.find_search_results.side_effect = fake_find
-        with patch("sickchill.search.search.pick_best_result", return_value=None):
+        with patch("sickchill.search.search._ranked_results", return_value=[]):
             self.assertEqual(self._run(provider), ["season", "episode"])
 
     def test_season_fallback_off_does_not_switch_when_only_episode_cache_hits(self):
         provider = _provider(search_mode="season", search_fallback=False)
         provider.find_search_results.return_value = {1: [MagicMock(quality=1)]}
-        with patch("sickchill.search.search.pick_best_result", return_value=None):
+        with patch("sickchill.search.search._ranked_results", return_value=[]):
             self.assertEqual(self._run(provider), ["season"])
 
     def test_season_fallback_on_does_not_switch_when_pack_found(self):
@@ -94,7 +94,10 @@ class SearchFallbackTests(unittest.TestCase):
         pack = MagicMock()
         pack.quality = 1
         provider.find_search_results.return_value = {common.SEASON_RESULT: [pack]}
-        with patch("sickchill.search.search.pick_best_result", side_effect=[pack, None]):
+        with (
+            patch("sickchill.search.search._ranked_results", return_value=[pack]),
+            patch("sickchill.search.search.pick_best_result", return_value=None),
+        ):
             self.assertEqual(self._run(provider), ["season"])
 
     def test_season_fallback_on_switches_when_pack_not_selectable(self):
@@ -102,7 +105,7 @@ class SearchFallbackTests(unittest.TestCase):
         pack = MagicMock()
         pack.quality = 1
         provider.find_search_results.return_value = {common.SEASON_RESULT: [pack]}
-        with patch("sickchill.search.search.pick_best_result", return_value=None):
+        with patch("sickchill.search.search._ranked_results", return_value=[]):
             self.assertEqual(self._run(provider), ["season", "episode"])
 
     def test_episode_fallback_on_switches_to_season_when_empty(self):
@@ -118,25 +121,23 @@ class SearchFallbackTests(unittest.TestCase):
     def test_episode_fallback_on_switches_when_only_some_episodes_found(self):
         provider = _provider(search_mode="episode", search_fallback=True)
         provider.find_search_results.return_value = {1: [MagicMock(quality=1)]}
-        with patch("sickchill.search.search.pick_best_result", return_value=None):
+        with patch("sickchill.search.search._ranked_results", return_value=[]):
             self.assertEqual(self._run(provider), ["episode", "season"])
 
     def test_episode_fallback_on_does_not_switch_when_all_episodes_found(self):
         provider = _provider(search_mode="episode", search_fallback=True)
-        provider.find_search_results.return_value = {1: [MagicMock(quality=1)], 2: [MagicMock(quality=1)]}
-        with (
-            patch("sickchill.search.search.pick_best_result", return_value=None),
-            patch("sickchill.search.search._result_is_acceptable", return_value=True),
-        ):
+        first = MagicMock(quality=1)
+        first.episodes = [_episode(1)]
+        second = MagicMock(quality=1)
+        second.episodes = [_episode(2)]
+        provider.find_search_results.return_value = {1: [first], 2: [second]}
+        with patch("sickchill.search.search._ranked_results", side_effect=lambda results, _show: list(results or [])):
             self.assertEqual(self._run(provider), ["episode"])
 
     def test_episode_fallback_on_switches_when_results_are_not_selectable(self):
         provider = _provider(search_mode="episode", search_fallback=True)
         provider.find_search_results.return_value = {1: [MagicMock(quality=1)], 2: [MagicMock(quality=1)]}
-        with (
-            patch("sickchill.search.search.pick_best_result", return_value=None),
-            patch("sickchill.search.search._result_is_acceptable", return_value=False),
-        ):
+        with patch("sickchill.search.search._ranked_results", return_value=[]):
             self.assertEqual(self._run(provider), ["episode", "season"])
 
     def test_episode_fallback_on_manual_does_not_switch_to_season(self):
@@ -708,6 +709,25 @@ class DailyReleaseSubmissionTests(unittest.TestCase):
 
         snatched.assert_not_called()
 
+    def test_backlog_search_tries_the_next_alternative_when_the_first_snatch_fails(self):
+        show = SimpleNamespace(indexerid=9_000_000_001, name="Show", paused=False)
+        episode = SimpleNamespace(status=common.WANTED, season=1, episode=1, show=show)
+        first = SimpleNamespace(name="Show.S01E01.1080p", provider=SimpleNamespace(name="Indexer"), episodes=[episode], url="http://first")
+        second = SimpleNamespace(name="Show.S01E01.720p", provider=SimpleNamespace(name="Indexer"), episodes=[episode], url="http://second")
+        first.alternatives = [second]
+        item = BacklogQueueItem(show, [episode])
+
+        with (
+            patch("sickchill.db.DBConnection", side_effect=RuntimeError("no db")),
+            patch("sickchill.search.search_queue.search.search_providers", return_value=[first]),
+            patch("sickchill.search.search_queue.search.snatch_episode", side_effect=[False, True]) as snatched,
+            patch("sickchill.search.search_queue.settings.CPU_PRESET", "HIGH"),
+            patch("sickchill.search.search_queue.time.sleep"),
+        ):
+            item.run()
+
+        self.assertEqual([call.args[0].url for call in snatched.call_args_list], ["http://first", "http://second"])
+
 
 class ResultRankingTests(unittest.TestCase):
     def test_later_proper_ranks_ahead_of_the_first_copy(self):
@@ -784,6 +804,31 @@ class ResultRankingTests(unittest.TestCase):
         self.assertEqual([item.url for item in ranked], ["http://indexer/good"])
         self.assertEqual(picked.url, "http://indexer/good")
         history.return_value.has_failed.assert_not_called()
+
+    def test_backlog_picks_the_best_of_several_results(self):
+        show = MagicMock()
+        show.is_anime = False
+        show.name = "Show"
+        show.quality = common.Quality.HDTV | common.Quality.FULLHDTV
+        episode = SimpleNamespace(episode=1, season=1, show=show)
+        lower = SimpleNamespace(name="Show.S01E01.720p.HDTV", quality=common.Quality.HDTV, show=show, url="http://indexer/720", episodes=[episode])
+        higher = SimpleNamespace(name="Show.S01E01.1080p.HDTV", quality=common.Quality.FULLHDTV, show=show, url="http://indexer/1080", episodes=[episode])
+        provider = _provider(search_mode="episode", search_fallback=False)
+        provider.find_search_results.return_value = {1: [lower, higher]}
+
+        with (
+            patch("sickchill.providers.sorted_provider_list", return_value=[provider]),
+            patch("sickchill.search.search.show_name_helpers.filter_bad_releases", return_value=True),
+            patch("sickchill.search.search.show_name_helpers.has_preferred_words", return_value=False),
+            patch("sickchill.search.search.settings.USE_FAILED_DOWNLOADS", False),
+            patch("sickchill.search.search.settings.RANDOMIZE_PROVIDERS", False),
+            patch("sickchill.search.search.History") as history,
+        ):
+            history.return_value.is_dead_url.return_value = False
+            found = search_providers(show, [episode], manual=False)
+
+        self.assertEqual([item.url for item in found], ["http://indexer/1080"])
+        self.assertEqual([item.url for item in found[0].alternatives], ["http://indexer/720"])
 
 
 class EpisodeTextTests(unittest.TestCase):

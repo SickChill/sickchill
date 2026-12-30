@@ -147,14 +147,9 @@ class PostProcessorFinalQualityTests(conftest.SickChillTestDBCase):
         episode = self._episode_object(show, DOWNLOADED, Quality.FULLHDTV)
 
         self.assertFalse(self._processor()._is_priority(episode, Quality.FULLHDBLURAY))
-        episode.release_name = "Show.S01E01.1080p.HDTV.x264-GROUP"
-        episode.release_group = "GROUP"
-        matching = self._processor(proper=True)
-        matching.release_name = "Show.S01E01.PROPER.1080p.HDTV.x264-GROUP"
-        self.assertTrue(matching._is_priority(episode, Quality.FULLHDTV))
-        other_group = self._processor(proper=True)
-        other_group.release_name = "Show.S01E01.PROPER.1080p.HDTV.x264-OTHER"
-        self.assertFalse(other_group._is_priority(episode, Quality.FULLHDTV))
+        tagged = self._processor(proper=True)
+        tagged.release_name = "Show.S01E01.PROPER.1080p.HDTV.x264-OTHER"
+        self.assertTrue(tagged._is_priority(episode, Quality.FULLHDTV))
 
     def test_higher_allowed_is_not_priority_when_preferred_is_empty(self):
         show = SimpleNamespace(quality=Quality.combineQualities([Quality.HDWEBDL, Quality.FULLHDWEBDL], []))
@@ -179,6 +174,8 @@ class PostProcessorFinalQualityTests(conftest.SickChillTestDBCase):
         self.assertFalse(helpers.proper_matches_prior_release(proper, proper))
         self.assertTrue(helpers.proper_matches_prior_release(proper, "", prior_group="MeGusta", quality=Quality.FULLHDTV, prior_quality=Quality.FULLHDTV))
         self.assertFalse(helpers.proper_matches_prior_release(proper, "", prior_group="OTHER", quality=Quality.FULLHDTV, prior_quality=Quality.FULLHDTV))
+        self.assertFalse(helpers.proper_matches_prior_release(proper, "", quality=Quality.FULLHDTV, prior_quality=Quality.FULLHDTV))
+        self.assertFalse(helpers.proper_matches_prior_release(proper.replace("1080p", "720p"), prior))
 
     def test_preferred_upgrade_from_allowed_stays_priority_when_snatched(self):
         show = SimpleNamespace(quality=Quality.combineQualities([Quality.HDTV], [Quality.FULLHDTV]))
@@ -243,6 +240,24 @@ class ProperReplacementTests(conftest.SickChillTestDBCase):
         show, _episode_object = self._prepare(9503, DOWNLOADED)
         self.assertEqual(self._found(show, self.proper.replace("MeGusta", "OTHER")), [])
         self.assertEqual(self._found(show, self.proper.replace("HEVC.x265", "H264.x264")), [])
+
+    def test_proper_finder_rejects_unknown_prior_group(self):
+        show, episode = self._prepare(9512, DOWNLOADED)
+        episode.release_name = ""
+        episode.release_group = ""
+        episode.save_to_db()
+        db.DBConnection().action("DELETE FROM history WHERE showid = ?", [show.indexerid])
+        History()._log_history_item(
+            Quality.compositeStatus(DOWNLOADED, Quality.FULLHDTV),
+            show.indexerid,
+            2,
+            4,
+            Quality.FULLHDTV,
+            "",
+            "Fake",
+            -1,
+        )
+        self.assertEqual(self._found(show, self.proper), [])
 
     def test_repack_of_existing_proper_is_accepted(self):
         show, episode = self._prepare(9504, SNATCHED_PROPER)
@@ -420,10 +435,10 @@ class ProperReplacementTests(conftest.SickChillTestDBCase):
         self.assertTrue(processed, reason)
         self.assertIn("PROPER", (release_name or "").upper())
 
-    def test_parent_folder_proper_from_another_group_is_refused(self):
-        processed, reason, _release_name = self._process_folder_proper(9510, "OTHER")
-        self.assertFalse(processed)
-        self.assertIn("final", (reason or "").lower())
+    def test_parent_folder_proper_from_another_group_still_replaces_final_quality(self):
+        processed, reason, release_name = self._process_folder_proper(9510, "OTHER")
+        self.assertTrue(processed, reason)
+        self.assertIn("PROPER", (release_name or "").upper())
 
 
 class ProperNamingVariantTests(unittest.TestCase):

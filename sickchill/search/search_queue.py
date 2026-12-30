@@ -382,12 +382,19 @@ class BacklogQueueItem(generic_queue.QueueItem):
                         if not _result_still_allowed(result, blocked):
                             logger.info(f"Skipping {result.name}: episode status changed before the snatch")
                             continue
-                        # just use the first result for now
-                        logger.info(f"Downloading {result.name} from {result.provider.name}")
-                        search.snatch_episode(result)
+                        candidates = [result] + [item for item in getattr(result, "alternatives", []) or [] if item is not result]
+                        seen_urls = set()
+                        for candidate in candidates:
+                            if candidate.url and candidate.url in seen_urls:
+                                continue
+                            if candidate.url:
+                                seen_urls.add(candidate.url)
+                            logger.info(f"Downloading {candidate.name} from {candidate.provider.name}")
+                            if search.snatch_episode(candidate):
+                                break
 
-                        # give the CPU a break
-                        time.sleep(common.cpu_presets[settings.CPU_PRESET])
+                            # give the CPU a break
+                            time.sleep(common.cpu_presets[settings.CPU_PRESET])
                 else:
                     logger.info(f"No needed episodes found during backlog search for: [{self.show.name}]")
             except Exception:
