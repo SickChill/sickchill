@@ -29,7 +29,7 @@ env:
   DOCKER_CONTAINER_NAME: sickchill_test
   TARGET_PLATFORMS: "linux/amd64,linux/arm64"
   CRYPTOGRAPHY_DONT_BUILD_RUST: 1
-  PYTHON_TEST_VERSION: "3.13"
+  PYTHON_TEST_VERSION: "3.14"
 
 defaults:
   run:
@@ -71,7 +71,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
   Test:
-    name: Test (ubuntu-latest, 3.13, false)
+    name: Test (ubuntu-latest, 3.14, false)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -151,7 +151,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        python-version: ["3.11", "3.12", "3.14"]
+        python-version: ["3.11", "3.13"]
         experimental: [false]
         include:
           - os: windows-latest

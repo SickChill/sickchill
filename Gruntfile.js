@@ -660,11 +660,6 @@ module.exports = function (grunt) {
                     './sickchill/gui/slick/css/vendor.min.css': ['./dist/bower.css'],
                 },
             },
-            core: {
-                files: {
-                    './sickchill/gui/slick/css/core.min.css': ['./dist/core.css'],
-                },
-            },
         },
         exec: {
             // Translations
