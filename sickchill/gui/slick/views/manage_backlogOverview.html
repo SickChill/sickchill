@@ -7,11 +7,15 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmZyb20gc2lja2NoaWxsIGltcG9ydCBzZXR0aW5n
 <div class="row">
     <div class="col-lg-8 col-md-7 col-sm-6 col-xs-12 pull-right">
         <div class="pull-right backlog-header-controls">
+            <span class="backlog-missing-only-status">
+                {{ out("manage_backlogOverview.html", "_('Backlog missing only')", [], False) }}:
+                <a href="{{ out("manage_backlogOverview.html", "scRoot", [], False) }}/config/search/#backlog_missing_only_setting">{{ out("manage_backlogOverview.html", "(_('Off'), _('On'))[bool(settings.BACKLOG_MISSING_ONLY)]", [], False) }}</a>
+            </span>
             <label for="backlogQuality" class="backlog-toggle">
                 <input
                     id="backlogQuality"
                     type="checkbox"
-                    checked
+                    {{ out("manage_backlogOverview.html", "checked(not settings.BACKLOG_MISSING_ONLY)", [], False) }}
                     title="{{ out("manage_backlogOverview.html", "_('Quality')", [], False) }}"
                 >
                 {{ out("manage_backlogOverview.html", "_('Quality')", [], False) }}

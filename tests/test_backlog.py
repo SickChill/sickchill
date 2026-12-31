@@ -38,12 +38,15 @@ class BacklogOverviewCollectTests(conftest.SickChillTestDBCase):
         super().setUp()
         self._old_amount = settings.BACKLOG_QUALITY_SEARCH
         self._old_unit = settings.BACKLOG_QUALITY_SEARCH_UNIT
+        self._old_missing_only = settings.BACKLOG_MISSING_ONLY
         settings.BACKLOG_QUALITY_SEARCH = 0
         settings.BACKLOG_QUALITY_SEARCH_UNIT = "days"
+        settings.BACKLOG_MISSING_ONLY = False
 
     def tearDown(self):
         settings.BACKLOG_QUALITY_SEARCH = self._old_amount
         settings.BACKLOG_QUALITY_SEARCH_UNIT = self._old_unit
+        settings.BACKLOG_MISSING_ONLY = self._old_missing_only
         super().tearDown()
 
     def test_collects_unpaused_wanted_and_quality_episodes(self):
@@ -154,6 +157,27 @@ class BacklogOverviewCollectTests(conftest.SickChillTestDBCase):
 
         self.assertEqual(sum(overview["show_counts"][show.indexerid][Overview.WANTED] for show in shows), 3)
 
+    def test_missing_only_still_lists_downloaded_allowed_quality_as_qual(self):
+        settings.BACKLOG_MISSING_ONLY = True
+        show = _save_show(8107, "Missing Only Show")
+        show.quality = Quality.combineQualities([Quality.HDTV], [Quality.FULLHDTV])
+        show.save_to_db()
+        allowed_status = Quality.compositeStatus(DOWNLOADED, Quality.HDTV)
+        _save_episode(show, 1, 1, "Allowed Quality", allowed_status)
+        _save_episode(show, 1, 2, "Preferred Quality", Quality.compositeStatus(DOWNLOADED, Quality.FULLHDTV))
+
+        overview = collect_backlog_overview([show], db.DBConnection())
+        counts = overview["show_counts"][show.indexerid]
+        categories = overview["show_categories"][show.indexerid]
+
+        self.assertEqual(show.get_overview(allowed_status), Overview.QUAL)
+        self.assertEqual(show.get_overview(allowed_status, backlog=True), Overview.GOOD)
+        self.assertEqual(counts[Overview.QUAL], 1)
+        self.assertEqual(categories["S01E01"], Overview.QUAL)
+        self.assertEqual(categories["S01E02"], Overview.GOOD)
+        self.assertEqual(overview["total_qual"], 1)
+        self.assertEqual([item.indexerid for item in overview["backlog_shows"]], [show.indexerid])
+
 
 class ApiBacklogBatchTests(conftest.SickChillTestDBCase):
     def test_cmd_backlog_groups_wanted_episodes_and_skips_paused_shows(self):
@@ -232,3 +256,17 @@ class QualityBacklogLookbackTests(conftest.SickChillTestDBCase):
         episodes = sorted((episode.season, episode.episode) for season in segments.values() for episode in season)
 
         self.assertEqual(episodes, [(1, 1), (1, 3), (1, 4)])
+
+    def test_missing_only_skips_downloaded_quality_episodes(self):
+        settings.BACKLOG_MISSING_ONLY = True
+        today = sc_today()
+        show = _save_show(8202, "Missing Only Search")
+        show.quality = Quality.combineQualities([Quality.HDTV], [Quality.FULLHDTV])
+        show.save_to_db()
+        _save_episode(show, 1, 1, "Wanted Ep", WANTED, today - datetime.timedelta(days=2))
+        _save_episode(show, 1, 2, "Allowed Quality", Quality.compositeStatus(DOWNLOADED, Quality.HDTV), today - datetime.timedelta(days=2))
+
+        segments = BacklogSearcher._get_segments(show, datetime.date.min)
+        episodes = sorted((episode.season, episode.episode) for season in segments.values() for episode in season)
+
+        self.assertEqual(episodes, [(1, 1)])

@@ -583,8 +583,8 @@ img.show-image, img.movie-image {
     width: 100%;
     height: auto;
     aspect-ratio: 2 / 3;
-    object-fit: cover;
     background-color: #111;
+    object-fit: cover;
 }
 
 .episode-load-status .progress {
@@ -709,8 +709,8 @@ img.show-image, img.movie-image {
 
 .show-network-name {
     display: block;
-    max-width: 100%;
     overflow: hidden;
+    max-width: 100%;
     font-size: 11px;
     line-height: 1.2;
     text-overflow: ellipsis;
@@ -1514,8 +1514,8 @@ td.col-search {
 .displayshow-logo-tmdb {
     width: 16px;
     height: 16px;
-    object-fit: fill;
     margin-top: -1px;
+    object-fit: fill;
     vertical-align: middle;
 }
 
@@ -2235,25 +2235,25 @@ config_notifications.html
 }
 
 #notifier-settings {
-    padding-left: 24px;
     padding-right: 24px;
+    padding-left: 24px;
 }
 
 .notifier-settings-box {
-    box-sizing: border-box;
-    width: 100%;
     overflow: hidden;
+    width: 100%;
+    box-sizing: border-box;
     padding: 10px 12px;
-    margin: 8px 0 16px;
     border: none;
+    margin: 8px 0 16px;
     background: transparent;
-    content-visibility: auto;
     contain-intrinsic-size: 0 640px;
+    content-visibility: auto;
 }
 
 .notifier-settings-box + .notifier-settings-box {
-    border-top: 1px solid #555555;
     padding-top: 20px;
+    border-top: 1px solid #555555;
     margin-top: 20px;
 }
 
@@ -2705,15 +2705,15 @@ pre {
 /* Logs page: keep the indentation of multi-line entries (SQL, tracebacks), which pre-line
    above would collapse, while still wrapping long lines. */
 #log_data {
-    border: 1px solid #CCCCCC;
-    background-color: #F5F5F5;
-    color: #000000;
-    white-space: normal;
     overflow: auto;
     height: calc(100vh - 190px);
     max-height: calc(100vh - 190px);
     padding: 0.5em;
+    border: 1px solid #CCCCCC;
+    background-color: #F5F5F5;
+    color: #000000;
     font-family: monospace;
+    white-space: normal;
 }
 
 #log_data .log-line {
@@ -3417,8 +3417,8 @@ tablesorter.css
 .tablesorter .tablesorter-header {
     padding: 2px 12px 2px 12px;
     background-image: url(data:image/gif;base64,R0lGODlhFQAJAIAAAP///////yH5BAEAAAEALAAAAAAVAAkAAAIXjI+AywnaYnhUMoqt3gZXPmVg94yJVQAAOw==);
-    background-repeat: no-repeat;
     background-position: center right;
+    background-repeat: no-repeat;
     cursor: pointer;
 }
 
@@ -3523,8 +3523,8 @@ thead.tablesorter-stickyHeader {
 /* Home list: Show, Location, and Network share leftover width and wrap as needed. */
 #showListTableShows,
 #showListTableAnime {
-    table-layout: auto;
     width: 100%;
+    table-layout: auto;
 }
 
 #showListTableShows .home-col-date,
@@ -3544,10 +3544,10 @@ thead.tablesorter-stickyHeader {
 #showListTableAnime .home-col-location,
 #showListTableShows .home-col-network,
 #showListTableAnime .home-col-network {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: break-word;
     line-height: 1.25;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    word-break: break-word;
 }
 
 #showListTableShows .home-col-downloads,
@@ -4002,13 +4002,13 @@ input.tablesorter-filter.disabled {
 }
 
 .horizontal-scroll {
+    max-width: 100%;
+    padding-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
     overflow-x: auto;
     overflow-y: visible;
-    max-width: 100%;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 6px;
-    scrollbar-width: auto;
     scrollbar-color: rgba(140, 140, 140, 0.95) rgba(140, 140, 140, 0.28);
+    scrollbar-width: auto;
 }
 
 .horizontal-scroll::-webkit-scrollbar {
@@ -4016,14 +4016,14 @@ input.tablesorter-filter.disabled {
 }
 
 .horizontal-scroll::-webkit-scrollbar-track {
-    background: rgba(140, 140, 140, 0.28);
     border-radius: 9px;
+    background: rgba(140, 140, 140, 0.28);
 }
 
 .horizontal-scroll::-webkit-scrollbar-thumb {
-    background: rgba(140, 140, 140, 0.95);
     border: 2px solid transparent;
     border-radius: 9px;
+    background: rgba(140, 140, 140, 0.95);
     background-clip: padding-box;
 }
 
@@ -4066,19 +4066,24 @@ manage_backlogOverview.html
     font-weight: normal;
 }
 
+.backlog-missing-only-status {
+    margin-right: 12px;
+    font-weight: normal;
+}
+
 .backlog-show-heading {
     overflow: hidden;
 }
 
 .backlog-show-paused .backlog-show-heading {
-    background-color: #E6E0D2;
-    border-left: 4px solid #7A6A4F;
     padding: 4px 8px;
+    border-left: 4px solid #7A6A4F;
+    background-color: #E6E0D2;
 }
 
 .backlog-paused-label {
     margin-left: 8px;
+    color: #7A6A4F;
     font-size: 14px;
     font-weight: bold;
-    color: #7A6A4F;
 }
