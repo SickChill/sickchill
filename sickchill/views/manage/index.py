@@ -19,11 +19,12 @@ def show_qual_snatched(show):
     return Quality.splitQuality(show.quality)[1]
 
 
-def collect_backlog_overview(shows, connection, backlog_missing_only=False):
+def collect_backlog_overview(shows, connection):
     """Collect wanted and quality-backlog episodes for the overview, including paused shows.
 
     Header totals count unpaused shows only. The page toggles decide whether quality
-    rows and paused shows are visible.
+    rows and paused shows are visible. Downloaded episodes below final quality stay
+    QUAL so the viewer can still show upgradeable episodes when missing-only is on.
     """
     show_counts = {}
     show_categories = {}
@@ -56,7 +57,7 @@ def collect_backlog_overview(shows, connection, backlog_missing_only=False):
         sql_results = rows_by_show.get(current_show.indexerid, [])
 
         for result in sql_results:
-            cur_ep_cat = current_show.get_overview(result["status"], backlog=backlog_missing_only)
+            cur_ep_cat = current_show.get_overview(result["status"])
             if cur_ep_cat in (Overview.QUAL, Overview.SNATCHED, Overview.SNATCHED_PROPER, Overview.SNATCHED_BEST) and not quality_airdate_allowed(
                 result["airdate"]
             ):
@@ -478,7 +479,7 @@ class Manage(Home, WebRoot):
         """
 
         t = PageTemplate(rh=self, filename="manage_backlogOverview.html")
-        overview = collect_backlog_overview(settings.show_list, db.DBConnection(), settings.BACKLOG_MISSING_ONLY)
+        overview = collect_backlog_overview(settings.show_list, db.DBConnection())
         return t.render(
             show_counts=overview["show_counts"],
             show_categories=overview["show_categories"],
