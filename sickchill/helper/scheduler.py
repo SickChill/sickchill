@@ -1,6 +1,5 @@
 import datetime
 import threading
-import time
 import traceback
 
 from sickchill import logger
@@ -122,9 +121,11 @@ class Scheduler(threading.Thread):
         """
         Runs the thread
         """
-        try:
-            while not self.stop.is_set():
-                if self.enable:
+        while not self.stop.is_set():
+            if self.enable:
+                # One failed run must not end the thread. lastRun is set before the action runs,
+                # so a failed scheduled run waits for its next cycle.
+                try:
                     current_time = sc_now()
                     should_run = False
                     # Is self.force enable
@@ -149,13 +150,14 @@ class Scheduler(threading.Thread):
                         if not self.silent:
                             logger.debug("Starting new thread: " + self.name)
                         self.action.run(self.force)
+                except Exception as error:
+                    logger.error(f"Exception generated in thread {self.name}: {error}")
+                    logger.debug(traceback.format_exc())
+                finally:
+                    # Also after a failure, so a failed forced run isn't repeated every second.
+                    self.force = False
 
-                    if self.force:
-                        self.force = False
-
-                time.sleep(1)
-            # exiting thread
-            self.stop.clear()
-        except Exception as error:
-            logger.exception(f"Exception generated in thread {self.name}: {error}")
-            logger.debug(repr(traceback.format_exc()))
+            # Returns at once when stop is set, so the thread ends without waiting out the pause.
+            self.stop.wait(1)
+        # exiting thread
+        self.stop.clear()
