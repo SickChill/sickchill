@@ -449,11 +449,76 @@ class SickChill:
                         logger.info("Restarting SickChill with {options}".format(options=popen_list))
                         # shutdown the logger to make sure it's released the logfile BEFORE it restarts SC.
                         logger.shutdown()
-                        subprocess.Popen(popen_list, cwd=os.getcwd(), start_new_session=True)
+                        if self._should_exec_restart():
+                            self._exec_restart(popen_list)
+                        else:
+                            subprocess.Popen(popen_list, cwd=os.getcwd(), start_new_session=True)
 
         # Make sure the logger has stopped, just in case
         logger.shutdown()
         os._exit(0)
+
+    def _should_exec_restart(self):
+        """True when this process must replace itself instead of spawning a child.
+
+        Docker (and tini) treat the container as dead when PID 1 or tini's direct
+        child exits, so a Popen-then-exit restart would take the container down.
+        """
+        from sickchill.helper.helpers import is_docker
+
+        return bool(is_docker() or os.getpid() == 1)
+
+    def _prepare_for_exec_restart(self):
+        """Release the listen socket, database handles, and leftover inheritable fds."""
+        web_server = self.web_server
+        server = getattr(web_server, "server", None) if web_server else None
+        if server is not None:
+            closer = getattr(server, "server_close", None)
+            if callable(closer):
+                try:
+                    closer()
+                except Exception:
+                    pass
+
+        try:
+            db.close_all_database_connections()
+        except Exception:
+            pass
+
+        fd_dir = "/proc/self/fd"
+        if os.path.isdir(fd_dir):
+            for name in os.listdir(fd_dir):
+                try:
+                    fd = int(name)
+                except ValueError:
+                    continue
+                if fd < 3:
+                    continue
+                try:
+                    os.set_inheritable(fd, False)
+                except OSError:
+                    pass
+
+        sys.stdout.flush()
+        sys.stderr.flush()
+
+    def _exec_restart(self, command):
+        """Replace this process with a new SickChill using the Popen argument list."""
+        self._prepare_for_exec_restart()
+        try:
+            os.execv(sys.executable, command)
+        except Exception as error:
+            message = "Failed to restart SickChill in place: {error}".format(error=error)
+            try:
+                logger.error(message)
+            except Exception:
+                pass
+            sys.stderr.write(message + "\n")
+            os._exit(1)
+            return
+
+        # execv only returns on failure in mocked tests; a real success never gets here.
+        os._exit(1)
 
     def force_update(self):
         """

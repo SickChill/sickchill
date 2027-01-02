@@ -84,24 +84,40 @@ def _restore_restart_settings(started, no_restart, fullname, args):
     settings.MY_ARGS = args
 
 
+def _restart_app():
+    from SickChill import SickChill
+
+    app = SickChill.__new__(SickChill)
+    app.web_server = Mock()
+    app.web_server.is_alive.return_value = False
+    app.web_server.server = None
+    return app
+
+
+def _expected_restart_command():
+    command = [sys.executable, settings.MY_FULLNAME]
+    command += settings.MY_ARGS
+    if "--nolaunch" not in command:
+        command += ["--nolaunch"]
+    return command
+
+
+@patch("SickChill.os.getpid", return_value=42)
+@patch("sickchill.helper.helpers.is_docker", return_value=False)
 @patch("SickChill.os._exit")
 @patch("SickChill.subprocess.Popen")
 @patch("SickChill.remove_pid_file")
 @patch("SickChill.logger")
 @patch("sickchill.start.save_all")
 @patch("sickchill.start.halt")
-def test_restart_spawns_after_web_server_stops(halt, save_all, logger, remove_pid_file, popen, exit_fn):
-    from SickChill import SickChill
-
+def test_restart_spawns_after_web_server_stops(halt, save_all, logger, remove_pid_file, popen, exit_fn, is_docker, getpid):
     saved = (settings.started, settings.NO_RESTART, settings.MY_FULLNAME, settings.MY_ARGS)
     settings.started = {"0": True}
     settings.NO_RESTART = False
     settings.MY_FULLNAME = "/opt/sickchill/SickChill.py"
     settings.MY_ARGS = ["--datadir=/data"]
     try:
-        app = SickChill.__new__(SickChill)
-        app.web_server = Mock()
-        app.web_server.is_alive.return_value = False
+        app = _restart_app()
 
         app.shutdown(Events.SystemEvent.RESTART)
 
@@ -118,27 +134,28 @@ def test_restart_spawns_after_web_server_stops(halt, save_all, logger, remove_pi
         exit_fn.assert_called_once_with(0)
         logger.shutdown.assert_called()
         remove_pid_file.assert_called_once_with()
+        is_docker.assert_called()
+        getpid.assert_called()
     finally:
         _restore_restart_settings(*saved)
 
 
+@patch("SickChill.os.getpid", return_value=42)
+@patch("sickchill.helper.helpers.is_docker", return_value=False)
 @patch("SickChill.os._exit")
 @patch("SickChill.subprocess.Popen")
 @patch("SickChill.remove_pid_file")
 @patch("SickChill.logger")
 @patch("sickchill.start.save_all")
 @patch("sickchill.start.halt")
-def test_restart_does_not_spawn_if_web_server_still_running(halt, save_all, logger, remove_pid_file, popen, exit_fn):
-    from SickChill import SickChill
-
+def test_restart_does_not_spawn_if_web_server_still_running(halt, save_all, logger, remove_pid_file, popen, exit_fn, is_docker, getpid):
     saved = (settings.started, settings.NO_RESTART, settings.MY_FULLNAME, settings.MY_ARGS)
     settings.started = {"0": True}
     settings.NO_RESTART = False
     settings.MY_FULLNAME = "/opt/sickchill/SickChill.py"
     settings.MY_ARGS = []
     try:
-        app = SickChill.__new__(SickChill)
-        app.web_server = Mock()
+        app = _restart_app()
         app.web_server.is_alive.return_value = True
 
         app.shutdown(Events.SystemEvent.RESTART)
@@ -149,5 +166,130 @@ def test_restart_does_not_spawn_if_web_server_still_running(halt, save_all, logg
         remove_pid_file.assert_called_once_with()
         save_all.assert_called_once_with()
         halt.assert_called_once_with()
+    finally:
+        _restore_restart_settings(*saved)
+
+
+@patch("SickChill.os.getpid", return_value=42)
+@patch("sickchill.helper.helpers.is_docker", return_value=True)
+@patch("SickChill.os.execv")
+@patch("SickChill.os._exit")
+@patch("SickChill.subprocess.Popen")
+@patch("SickChill.remove_pid_file")
+@patch("SickChill.logger")
+@patch("sickchill.start.save_all")
+@patch("sickchill.start.halt")
+@patch("SickChill.db.close_all_database_connections")
+def test_restart_execs_in_place_in_docker(close_db, halt, save_all, logger, remove_pid_file, popen, exit_fn, execv, is_docker, getpid):
+    saved = (settings.started, settings.NO_RESTART, settings.MY_FULLNAME, settings.MY_ARGS)
+    settings.started = {"0": True}
+    settings.NO_RESTART = False
+    settings.MY_FULLNAME = "/opt/sickchill/SickChill.py"
+    settings.MY_ARGS = ["--datadir=/data"]
+    try:
+        app = _restart_app()
+        listen_server = Mock()
+        app.web_server.server = listen_server
+
+        app.shutdown(Events.SystemEvent.RESTART)
+
+        popen.assert_not_called()
+        execv.assert_called_once_with(sys.executable, _expected_restart_command())
+        listen_server.server_close.assert_called_once_with()
+        close_db.assert_called_once_with()
+        logger.shutdown.assert_called()
+        halt.assert_called_once_with()
+        save_all.assert_called_once_with()
+        remove_pid_file.assert_called_once_with()
+        is_docker.assert_called()
+        # Mocked execv returns, so the process falls back to a non-zero exit.
+        exit_fn.assert_any_call(1)
+    finally:
+        _restore_restart_settings(*saved)
+
+
+@patch("SickChill.os.getpid", return_value=1)
+@patch("sickchill.helper.helpers.is_docker", return_value=False)
+@patch("SickChill.os.execv")
+@patch("SickChill.os._exit")
+@patch("SickChill.subprocess.Popen")
+@patch("SickChill.remove_pid_file")
+@patch("SickChill.logger")
+@patch("sickchill.start.save_all")
+@patch("sickchill.start.halt")
+@patch("SickChill.db.close_all_database_connections")
+def test_restart_execs_in_place_when_pid_is_one(close_db, halt, save_all, logger, remove_pid_file, popen, exit_fn, execv, is_docker, getpid):
+    saved = (settings.started, settings.NO_RESTART, settings.MY_FULLNAME, settings.MY_ARGS)
+    settings.started = {"0": True}
+    settings.NO_RESTART = False
+    settings.MY_FULLNAME = "/opt/sickchill/SickChill.py"
+    settings.MY_ARGS = ["--nolaunch", "--port=8081"]
+    try:
+        app = _restart_app()
+
+        app.shutdown(Events.SystemEvent.RESTART)
+
+        popen.assert_not_called()
+        execv.assert_called_once_with(sys.executable, _expected_restart_command())
+        assert execv.call_args[0][1].count("--nolaunch") == 1
+        close_db.assert_called_once_with()
+        exit_fn.assert_any_call(1)
+    finally:
+        _restore_restart_settings(*saved)
+
+
+@patch("SickChill.os.getpid", return_value=42)
+@patch("sickchill.helper.helpers.is_docker", return_value=True)
+@patch("SickChill.os.execv", side_effect=OSError("exec failed"))
+@patch("SickChill.os._exit")
+@patch("SickChill.subprocess.Popen")
+@patch("SickChill.remove_pid_file")
+@patch("SickChill.logger")
+@patch("sickchill.start.save_all")
+@patch("sickchill.start.halt")
+@patch("SickChill.db.close_all_database_connections")
+def test_restart_exec_failure_exits_nonzero(close_db, halt, save_all, logger, remove_pid_file, popen, exit_fn, execv, is_docker, getpid):
+    saved = (settings.started, settings.NO_RESTART, settings.MY_FULLNAME, settings.MY_ARGS)
+    settings.started = {"0": True}
+    settings.NO_RESTART = False
+    settings.MY_FULLNAME = "/opt/sickchill/SickChill.py"
+    settings.MY_ARGS = []
+    try:
+        app = _restart_app()
+
+        app.shutdown(Events.SystemEvent.RESTART)
+
+        popen.assert_not_called()
+        execv.assert_called_once()
+        logger.error.assert_called()
+        exit_fn.assert_any_call(1)
+        close_db.assert_called_once_with()
+    finally:
+        _restore_restart_settings(*saved)
+
+
+@patch("SickChill.os.getpid", return_value=1)
+@patch("sickchill.helper.helpers.is_docker", return_value=True)
+@patch("SickChill.os.execv")
+@patch("SickChill.os._exit")
+@patch("SickChill.subprocess.Popen")
+@patch("SickChill.remove_pid_file")
+@patch("SickChill.logger")
+@patch("sickchill.start.save_all")
+@patch("sickchill.start.halt")
+def test_restart_honors_no_restart_in_docker(halt, save_all, logger, remove_pid_file, popen, exit_fn, execv, is_docker, getpid):
+    saved = (settings.started, settings.NO_RESTART, settings.MY_FULLNAME, settings.MY_ARGS)
+    settings.started = {"0": True}
+    settings.NO_RESTART = True
+    settings.MY_FULLNAME = "/opt/sickchill/SickChill.py"
+    settings.MY_ARGS = []
+    try:
+        app = _restart_app()
+
+        app.shutdown(Events.SystemEvent.RESTART)
+
+        popen.assert_not_called()
+        execv.assert_not_called()
+        exit_fn.assert_called_once_with(0)
     finally:
         _restore_restart_settings(*saved)

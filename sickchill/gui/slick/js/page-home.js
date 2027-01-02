@@ -1044,40 +1044,111 @@ window.SICKCHILL.home = {
         });
     },
     restart() {
-        let currentPid = scPID;
-        let checkIsAlive = setTimeout(() => {
-            setInterval(() => {
-                $.post(scRoot + '/home/is-alive/', data => {
-                    if (data === undefined || data.msg !== currentPid) {
-                        $('#restart_message').show();
-                        $('#shut_down_loading').hide();
-                        $('#shut_down_success').show();
-                    }
+        const originalPid = String(scPID);
+        const restartTimeoutMs = 180_000;
+        let sawServerDown = false;
+        let pollTimer = null;
+        let failTimer = null;
+        let refreshTimer = null;
+        let finished = false;
 
-                    if (data === undefined || data.msg === 'nope' || data.msg === currentPid) {
+        const stopTimer = (timer, clear) => {
+            if (timer !== null) {
+                clear(timer);
+            }
+
+            return null;
+        };
+
+        const stopPolling = () => {
+            pollTimer = stopTimer(pollTimer, clearInterval);
+            failTimer = stopTimer(failTimer, clearTimeout);
+            refreshTimer = stopTimer(refreshTimer, clearInterval);
+        };
+
+        const markShutDown = () => {
+            $('#restart_message').show();
+            $('#shut_down_loading').hide();
+            $('#shut_down_success').show();
+        };
+
+        const showRestartFailed = () => {
+            if (finished) {
+                return;
+            }
+
+            finished = true;
+            stopPolling();
+            $('#restart_loading').hide();
+            $('#restart_failure').show();
+            $('#restart_fail_message').show();
+        };
+
+        const homePageUrl = () => scRoot + '/home/';
+
+        const startRefreshPoll = () => {
+            refreshTimer = setInterval(() => {
+                $.post(scRoot + '/home/is-alive/', () => {
+                    if (refreshTimer === null) {
                         return;
                     }
 
-                    clearInterval(checkIsAlive);
-                    $('#restart_loading').hide();
-                    $('#restart_success').show();
-                    $('#refresh_message').show();
-                    scPID = data.msg;
-                    currentPid = data.msg;
-                    checkIsAlive = setInterval(() => {
-                        $.post(scRoot + '/home/is-alive/', () => { // eslint-disable-line max-nested-callbacks
-                            clearInterval(checkIsAlive);
-                            setTimeout(() => { // eslint-disable-line max-nested-callbacks
-                                window.location = scRoot + '/' + scDefaultPage + '/';
-                            }, 3000);
-                        }, 'jsonp');
-                    }, 1000);
-                }, 'jsonp').fail(() => {
-                    $('#restart_message').show();
-                    $('#shut_down_loading').hide();
-                    $('#shut_down_success').show();
-                });
+                    refreshTimer = stopTimer(refreshTimer, clearInterval);
+                    setTimeout(() => {
+                        window.location.replace(homePageUrl());
+                    }, 3000);
+                }, 'jsonp');
             }, 1000);
+        };
+
+        const markRestarted = () => {
+            if (finished) {
+                return;
+            }
+
+            finished = true;
+            pollTimer = stopTimer(pollTimer, clearInterval);
+            failTimer = stopTimer(failTimer, clearTimeout);
+            markShutDown();
+            $('#restart_loading').hide();
+            $('#restart_success').show();
+            $('#refresh_message').show();
+            startRefreshPoll();
+        };
+
+        const handleAliveResponse = data => {
+            if (finished) {
+                return;
+            }
+
+            const message = data === undefined ? undefined : data.msg;
+            if (message === undefined || message === 'nope') {
+                sawServerDown = true;
+                markShutDown();
+                return;
+            }
+
+            const pid = String(message);
+            if (pid !== originalPid || sawServerDown) {
+                markRestarted();
+            }
+        };
+
+        const pollIsAlive = () => {
+            $.post(scRoot + '/home/is-alive/', handleAliveResponse, 'jsonp').fail(() => {
+                if (finished) {
+                    return;
+                }
+
+                sawServerDown = true;
+                markShutDown();
+            });
+        };
+
+        failTimer = setTimeout(showRestartFailed, restartTimeoutMs);
+        setTimeout(() => {
+            pollIsAlive();
+            pollTimer = setInterval(pollIsAlive, 1000);
         }, 5000);
     },
 };
