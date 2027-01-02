@@ -35,8 +35,9 @@ def collect_backlog_overview(shows, connection):
     for chunk in db.iter_bind_chunks(show_ids):
         placeholders = ",".join(["?"] * len(chunk))
         for row in connection.select(
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
             "SELECT showid, status, season, episode, name, airdate FROM tv_episodes WHERE tv_episodes.season IS NOT NULL "
-            f"AND tv_episodes.showid IN ({placeholders}) ORDER BY tv_episodes.showid, tv_episodes.season DESC, tv_episodes.episode DESC",
+            f"AND tv_episodes.episode IS NOT NULL AND tv_episodes.showid IN ({placeholders}) ORDER BY tv_episodes.showid, tv_episodes.season DESC, tv_episodes.episode DESC",
             chunk,
         ):
             rows_by_show.setdefault(row["showid"], []).append(row)
@@ -226,8 +227,9 @@ class Manage(Home, WebRoot):
 
         main_db_con = db.DBConnection()
         status_results = main_db_con.select(
+            # Rows without an episode number are invalid; the startup sanity check reports them.
             "SELECT show_name, tv_shows.indexer_id AS indexer_id FROM tv_episodes, tv_shows WHERE tv_episodes.status IN ({0}) AND season != 0 AND "
-            "tv_episodes.showid = tv_shows.indexer_id ORDER BY show_name".format(",".join(["?"] * len(status_list))),
+            "tv_episodes.episode IS NOT NULL AND tv_episodes.showid = tv_shows.indexer_id ORDER BY show_name".format(",".join(["?"] * len(status_list))),
             status_list,
         )
 
@@ -383,7 +385,8 @@ class Manage(Home, WebRoot):
             "SELECT show_name, tv_shows.indexer_id as indexer_id, tv_episodes.subtitles subtitles "
             + "FROM tv_episodes, tv_shows "
             + "WHERE tv_shows.subtitles = 1 AND (tv_episodes.status LIKE '%4' OR tv_episodes.status LIKE '%6') AND tv_episodes.season != 0 "
-            + "AND tv_episodes.location != '' AND tv_episodes.showid = tv_shows.indexer_id ORDER BY show_name"
+            # Rows without an episode number are invalid; the startup sanity check reports them.
+            + "AND tv_episodes.episode IS NOT NULL AND tv_episodes.location != '' AND tv_episodes.showid = tv_shows.indexer_id ORDER BY show_name"
         )
 
         ep_counts = {}

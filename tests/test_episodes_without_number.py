@@ -6,9 +6,10 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, PropertyMock, patch
 
 from sickchill import db, settings
-from sickchill.common import DOWNLOADED, SEASON_RESULT, SKIPPED, UNAIRED, WANTED, HD1080p, Quality
+from sickchill.common import DOWNLOADED, SEASON_RESULT, SKIPPED, UNAIRED, WANTED, HD1080p, Overview, Quality
 from sickchill.databases import main
 from sickchill.helper.network_timezones import sc_today
+from sickchill.process.failedProcessor import FailedProcessor
 from sickchill.search.dailysearcher import DailySearcher
 from sickchill.search.search import search_providers
 from sickchill.show.ComingEpisodes import ComingEpisodes
@@ -16,7 +17,7 @@ from sickchill.show.subtitles import SubtitlesFinder
 from sickchill.tv import TVEpisode, TVShow
 from sickchill.views.api.webapi import CMDShowSeasonList, CMDShowSeasons
 from sickchill.views.home import Home, _partition_formatted_episodes, display_show_episode_query, split_display_episode_batch
-from sickchill.views.manage.index import Manage
+from sickchill.views.manage.index import Manage, collect_backlog_overview
 from tests import conftest
 from tests.test_search import _hydrate_episode_from_db_row, _provider
 
@@ -391,6 +392,91 @@ class PagesSkipRowsWithoutNumberTests(EpisodesWithoutNumberTestCase):
             rows = ComingEpisodes.get_coming_episodes(ComingEpisodes.categories, "date", False)
 
         self.assertEqual([(row["season"], row["episode"]) for row in rows], [(1, 1)])
+
+
+class ManageCountsSkipRowsWithoutNumberTests(EpisodesWithoutNumberTestCase):
+    """Each page's count must match the episode list it expands to, which already skips the broken row."""
+
+    @staticmethod
+    def _render_kwargs(page, **query):
+        handler = MagicMock()
+        handler.get_query_argument.side_effect = lambda name, default=None: query.get(name, default)
+        with patch("sickchill.views.manage.index.PageTemplate") as template:
+            page(handler)
+        return template.return_value.render.call_args.kwargs
+
+    def test_episode_overview_count_skips_the_broken_row(self):
+        show = _save_show()
+        _save_episode(show, 1, 1)
+        _insert_row_without_number(status=WANTED)
+
+        rendered = self._render_kwargs(Manage.episodeStatuses, whichStatus=str(WANTED))
+
+        # The count covers every show in the shared test database; only this show's count matters.
+        self.assertEqual(rendered["ep_counts"].get(SHOW_ID), 1)
+
+    def test_missed_subtitles_count_skips_the_broken_row(self):
+        show = _save_show()
+        show.subtitles = 1
+        show.save_to_db()
+        _save_episode(show, 1, 1, status=Quality.compositeStatus(DOWNLOADED, Quality.HDTV), location=GOOD_LOCATION)
+        _insert_row_without_number()
+
+        rendered = self._render_kwargs(Manage.subtitleMissed, whichSubs="eng")
+
+        self.assertEqual(rendered["ep_counts"].get(SHOW_ID), 1)
+
+    def test_backlog_overview_count_skips_the_broken_row(self):
+        show = _save_show()
+        _save_episode(show, 1, 1)
+        _insert_row_without_number(status=WANTED)
+
+        overview = collect_backlog_overview([show], db.DBConnection())
+
+        self.assertEqual(overview["show_counts"][SHOW_ID][Overview.WANTED], 1)
+        self.assertEqual(list(overview["show_categories"][SHOW_ID]), ["S01E01"])
+        self.assertEqual(overview["total_wanted"], 1)
+
+
+class FailedProcessorSkipsMissingEpisodeTests(EpisodesWithoutNumberTestCase):
+    RELEASE = "Dusk.Beyond.the.End.of.the.World.E01.1080p.WEB-GROUP"
+
+    def _process(self, show, season, episodes):
+        parsed = SimpleNamespace(
+            show=show, series_name=SHOW_NAME, season_number=season, episode_numbers=episodes, extra_info="", release_group="GROUP", air_date=None
+        )
+        with (
+            patch("sickchill.process.failedProcessor.show_name_helpers.determine_release_name", return_value=self.RELEASE),
+            patch("sickchill.process.failedProcessor.NameParser") as parser,
+            patch("sickchill.process.failedProcessor.settings.searchQueueScheduler") as scheduler,
+            patch("sickchill.process.failedProcessor.logger") as log,
+        ):
+            parser.return_value.parse.return_value = parsed
+            processor = FailedProcessor("/downloads/failed", self.RELEASE)
+            result = processor.process()
+        return result, scheduler.action.add_item, log, processor
+
+    def test_release_without_a_season_queues_nothing_and_warns(self):
+        show = _save_show()
+
+        result, add_item, log, processor = self._process(show, None, [1])
+
+        self.assertTrue(result)
+        add_item.assert_not_called()
+        warnings = [call.args[1] for call in log.log.call_args_list if call.args[0] == log.WARNING]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn(SHOW_NAME, warnings[0])
+        self.assertIn("no season number", processor.log)
+
+    def test_found_episode_is_still_queued(self):
+        show = _save_show()
+        episode = _save_episode(show, 1, 1)
+
+        result, add_item, _log, _processor = self._process(show, 1, [1])
+
+        self.assertTrue(result)
+        add_item.assert_called_once()
+        self.assertEqual([item.episode for item in add_item.call_args.args[0].segment], [episode.episode])
 
 
 class AbsoluteNumberLookupSkipsRowsWithoutNumberTests(EpisodesWithoutNumberTestCase):
