@@ -442,9 +442,9 @@ class Manage(Home, WebRoot):
             if "all" in to_download[cur_indexer_id]:
                 main_db_con = db.DBConnection()
                 all_eps_results = main_db_con.select(
-                    "SELECT season, episode FROM tv_episodes WHERE (status LIKE '%4' OR status LIKE '%6') {0} AND showid = ? AND location != ''".format(
-                        ("AND season != 0 ", "")[settings.SUBTITLES_INCLUDE_SPECIALS]
-                    ),
+                    # Rows without a season or episode number are invalid; the startup sanity check reports them.
+                    "SELECT season, episode FROM tv_episodes WHERE (status LIKE '%4' OR status LIKE '%6') {0} AND showid = ? AND location != '' "
+                    "AND season IS NOT NULL AND episode IS NOT NULL".format(("AND season != 0 ", "")[settings.SUBTITLES_INCLUDE_SPECIALS]),
                     [cur_indexer_id],
                 )
                 to_download[cur_indexer_id] = [str(x["season"]) + "x" + str(x["episode"]) for x in all_eps_results]
@@ -453,7 +453,9 @@ class Manage(Home, WebRoot):
                 season, episode = epResult.split("x")
 
                 show = Show.find(settings.show_list, int(cur_indexer_id))
-                show.get_episode(season, episode).download_subtitles()
+                episode_object = show.get_episode(season, episode)
+                if episode_object:
+                    episode_object.download_subtitles()
 
         return self.redirect("/manage/subtitleMissed/")
 

@@ -666,7 +666,8 @@ def search_providers(show, episodes, manual=False, downCurQuality=False):
             if searched_seasons:
                 placeholders = ",".join(["?"] * len(searched_seasons))
                 pair_rows = main_db_con.select(
-                    f"SELECT season, episode, status FROM tv_episodes WHERE showid = ? AND season IN ({placeholders})",
+                    # Rows without an episode number are invalid; the startup sanity check reports them.
+                    f"SELECT season, episode, status FROM tv_episodes WHERE showid = ? AND season IN ({placeholders}) AND episode IS NOT NULL",
                     [show.indexerid, *list(searched_seasons)],
                 )
             else:

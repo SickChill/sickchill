@@ -781,7 +781,8 @@ class TVShow(object):
 
         try:
             main_db_con = db.DBConnection()
-            sql = "SELECT * FROM tv_episodes JOIN tv_shows WHERE showid = indexer_id and showid = ?"
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
+            sql = "SELECT * FROM tv_episodes JOIN tv_shows WHERE showid = indexer_id and showid = ? AND season IS NOT NULL AND episode IS NOT NULL"
             sql_results = main_db_con.select(sql, [self.indexerid])
         except OperationalError as error:
             logger.error(f"Could not load episodes from the DB. Error: {error}")
@@ -846,7 +847,8 @@ class TVShow(object):
         preload_ok = True
         try:
             for row in db.DBConnection().select(
-                "SELECT season, episode, episode_id, subtitles FROM tv_episodes WHERE showid = ?",
+                # Rows without a season or episode number are invalid; the startup sanity check reports them.
+                "SELECT season, episode, episode_id, subtitles FROM tv_episodes WHERE showid = ? AND season IS NOT NULL AND episode IS NOT NULL",
                 [self.indexerid],
             ):
                 existing_rows[(int(row["season"]), int(row["episode"]))] = row
@@ -1476,7 +1478,11 @@ class TVShow(object):
         logger.debug(f"{self.indexerid}: Loading all episodes with a location from the database")
 
         main_db_con = db.DBConnection()
-        sql_results = main_db_con.select("SELECT season, episode, location FROM tv_episodes WHERE showid = ? AND location != ''", [self.indexerid])
+        # Rows without a season or episode number are invalid; the startup sanity check reports them.
+        sql_results = main_db_con.select(
+            "SELECT season, episode, location FROM tv_episodes WHERE showid = ? AND location != '' AND season IS NOT NULL AND episode IS NOT NULL",
+            [self.indexerid],
+        )
 
         sql_l = []
         for result in sql_results:
