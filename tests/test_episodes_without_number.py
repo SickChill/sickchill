@@ -1,6 +1,7 @@
 """Episode rows need a season and an episode number: never create one without, skip and report existing ones."""
 
 import json
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, PropertyMock, patch
 
@@ -14,7 +15,7 @@ from sickchill.show.ComingEpisodes import ComingEpisodes
 from sickchill.show.subtitles import SubtitlesFinder
 from sickchill.tv import TVEpisode, TVShow
 from sickchill.views.api.webapi import CMDShowSeasonList, CMDShowSeasons
-from sickchill.views.home import Home, _partition_formatted_episodes, display_show_episode_query
+from sickchill.views.home import Home, _partition_formatted_episodes, display_show_episode_query, split_display_episode_batch
 from sickchill.views.manage.index import Manage
 from tests import conftest
 from tests.test_search import _hydrate_episode_from_db_row, _provider
@@ -33,11 +34,11 @@ def _save_show():
     return show
 
 
-def _save_episode(show, season, episode, status=WANTED, location=None):
+def _save_episode(show, season, episode, status=WANTED, location=None, airdate=None):
     episode_object = show.get_episode(season, episode)
     episode_object.name = f"Episode {episode}"
     episode_object.status = status
-    episode_object.airdate = sc_today()
+    episode_object.airdate = airdate or sc_today()
     if location:
         episode_object.location = location
     episode_object.save_to_db()
@@ -322,6 +323,16 @@ class PagesSkipRowsWithoutNumberTests(EpisodesWithoutNumberTestCase):
         continued, fresh = _partition_formatted_episodes(rows, rows[:1])
         self.assertEqual(len(continued) + len(fresh), 2)
 
+    def test_later_show_page_batch_after_the_last_episode_is_empty(self):
+        show = self._show_with_broken_row()
+        rows = display_show_episode_query(show)
+
+        # A later batch request (displayShowEpisodes) resumes after the last episode the client rendered.
+        # NULL sorts last in "episode DESC", so without the filter the broken row is this batch's window.
+        continued, fresh, consumed = split_display_episode_batch(rows, 2, 100, continue_season="1", after=(1, 1))
+
+        self.assertEqual((continued, fresh, consumed), ([], [], 0))
+
     def test_manage_missed_subtitles_list_skips_the_broken_row(self):
         self._show_with_broken_row()
 
@@ -342,6 +353,8 @@ class PagesSkipRowsWithoutNumberTests(EpisodesWithoutNumberTestCase):
     def test_api_seasons_skip_the_broken_rows(self):
         self._show_with_broken_row()
         _insert_row_without_number(season=None, episode=5)
+        # Season 2 has only a row without an episode number, so no command may report it.
+        _insert_row_without_number(season=2)
 
         all_seasons = CMDShowSeasons((), {"indexerid": str(SHOW_ID)}).run()
         one_season = CMDShowSeasons((), {"indexerid": str(SHOW_ID), "season": "1"}).run()
@@ -357,6 +370,20 @@ class PagesSkipRowsWithoutNumberTests(EpisodesWithoutNumberTestCase):
         show.airs = "Monday 8:00 PM"
         show.save_to_db()
         _save_episode(show, 1, 1)
+        _insert_row_without_number(status=WANTED, airdate=sc_today().toordinal(), location="")
+        settings.show_list = [show]
+
+        with patch("sickchill.show.ComingEpisodes.settings.COMING_EPS_MISSED_RANGE", 7):
+            rows = ComingEpisodes.get_coming_episodes(ComingEpisodes.categories, "date", False)
+
+        self.assertEqual([(row["season"], row["episode"]) for row in rows], [(1, 1)])
+
+    def test_schedule_window_ignores_a_broken_row_airing_today(self):
+        show = _save_show()
+        show.network = "Network"
+        show.airs = "Monday 8:00 PM"
+        show.save_to_db()
+        _save_episode(show, 1, 1, status=UNAIRED, airdate=sc_today() + timedelta(days=20))
         _insert_row_without_number(status=WANTED, airdate=sc_today().toordinal(), location="")
         settings.show_list = [show]
 

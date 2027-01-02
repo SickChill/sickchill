@@ -2358,13 +2358,14 @@ class CMDShowSeasonList(ApiCall):
 
         main_db_con = db.DBConnection(row_type="dict")
         if self.sort == "asc":
-            # Rows without a season number are invalid; the startup sanity check reports them.
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
+            # Filter both, so a season holding only such rows matches what show.seasons returns.
             sql_results = main_db_con.select(
-                "SELECT DISTINCT season FROM tv_episodes WHERE showid = ? AND season IS NOT NULL ORDER BY season", [self.indexerid]
+                "SELECT DISTINCT season FROM tv_episodes WHERE showid = ? AND season IS NOT NULL AND episode IS NOT NULL ORDER BY season", [self.indexerid]
             )
         else:
             sql_results = main_db_con.select(
-                "SELECT DISTINCT season FROM tv_episodes WHERE showid = ? AND season IS NOT NULL ORDER BY season DESC", [self.indexerid]
+                "SELECT DISTINCT season FROM tv_episodes WHERE showid = ? AND season IS NOT NULL AND episode IS NOT NULL ORDER BY season DESC", [self.indexerid]
             )
         season_list = []  # a list with all season numbers
         for row in sql_results:
