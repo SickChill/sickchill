@@ -1,15 +1,20 @@
 """Episode rows need a season and an episode number: never create one without, skip and report existing ones."""
 
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, PropertyMock, patch
 
 from sickchill import db, settings
-from sickchill.common import DOWNLOADED, SEASON_RESULT, UNAIRED, WANTED, HD1080p, Quality
+from sickchill.common import DOWNLOADED, SEASON_RESULT, SKIPPED, UNAIRED, WANTED, HD1080p, Quality
 from sickchill.databases import main
 from sickchill.helper.network_timezones import sc_today
 from sickchill.search.dailysearcher import DailySearcher
 from sickchill.search.search import search_providers
+from sickchill.show.ComingEpisodes import ComingEpisodes
+from sickchill.show.subtitles import SubtitlesFinder
 from sickchill.tv import TVEpisode, TVShow
+from sickchill.views.api.webapi import CMDShowSeasonList, CMDShowSeasons
+from sickchill.views.home import Home, _partition_formatted_episodes, display_show_episode_query
 from sickchill.views.manage.index import Manage
 from tests import conftest
 from tests.test_search import _hydrate_episode_from_db_row, _provider
@@ -17,6 +22,7 @@ from tests.test_search import _hydrate_episode_from_db_row, _provider
 SHOW_ID = 465214
 SHOW_NAME = "Dusk Beyond the End of the World"
 BAD_LOCATION = "/anime/Dusk Beyond the End of the World/Season 01/Dusk Beyond the End of the World - S01E -.mkv"
+GOOD_LOCATION = BAD_LOCATION.replace("S01E -", "S01E01")
 
 
 def _save_show():
@@ -38,14 +44,17 @@ def _save_episode(show, season, episode, status=WANTED, location=None):
     return episode_object
 
 
-def _insert_row_without_number(season=1, location=BAD_LOCATION, status=1604, airdate=1):
+def _insert_row_without_number(season=1, location=BAD_LOCATION, status=1604, airdate=1, episode=None, absolute_number=0):
     """Write the broken row the way it was found in a real database (by default)."""
     connection = db.DBConnection()
     connection.action(
-        "INSERT INTO tv_episodes (showid, indexerid, indexer, name, season, episode, airdate, status, location) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [SHOW_ID, 0, "1", "", season, None, airdate, status, location],
+        "INSERT INTO tv_episodes (showid, indexerid, indexer, name, season, episode, airdate, status, location, subtitles, "
+        "subtitles_searchcount, subtitles_lastsearch, absolute_number) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [SHOW_ID, 0, "1", "", season, episode, airdate, status, location, "", 0, "0001-01-01 00:00:00", absolute_number],
     )
-    return connection.select("SELECT episode_id FROM tv_episodes WHERE showid = ? AND episode IS NULL", [SHOW_ID])[0]["episode_id"]
+    return connection.select(
+        "SELECT episode_id FROM tv_episodes WHERE showid = ? AND (season IS NULL OR episode IS NULL) ORDER BY episode_id DESC LIMIT 1", [SHOW_ID]
+    )[0]["episode_id"]
 
 
 def _rows_without_number():
@@ -223,3 +232,152 @@ class SubtitleDownloadSkipsRowsWithoutNumberTests(EpisodesWithoutNumberTestCase)
             Manage.downloadSubtitleMissed(handler)
 
         download.assert_called_once_with()
+
+    def test_subtitle_finder_skips_the_broken_row_without_an_error(self):
+        show = _save_show()
+        show.subtitles = 1
+        show.save_to_db()
+        _save_episode(show, 1, 1, status=Quality.compositeStatus(DOWNLOADED, Quality.HDTV), location=GOOD_LOCATION)
+        _insert_row_without_number()
+        settings.show_list = [show]
+
+        with (
+            patch("sickchill.show.subtitles.settings.USE_SUBTITLES", True),
+            patch("sickchill.show.subtitles.settings.SUBTITLES_INCLUDE_SPECIALS", False),
+            patch("sickchill.show.subtitles.enabled_service_list", return_value=["service"]),
+            patch("sickchill.show.subtitles.wanted_languages", side_effect=lambda sql_like=None: "%eng%" if sql_like else ["eng"]),
+            patch("sickchill.show.subtitles.needs_subtitles", return_value=True),
+            patch("sickchill.show.subtitles.os.path.isfile", return_value=True),
+            patch("sickchill.show.subtitles.logger") as log,
+            patch.object(TVEpisode, "download_subtitles", return_value=[]) as download,
+        ):
+            SubtitlesFinder().run(force=True)
+
+        download.assert_called_once_with()
+        log.error.assert_not_called()
+
+
+class StatusAndRenameSkipRowsWithoutNumberTests(EpisodesWithoutNumberTestCase):
+    def test_set_status_skips_the_broken_row_and_saves_the_rest(self):
+        show = _save_show()
+        _save_episode(show, 1, 1)
+        _insert_row_without_number(status=WANTED)
+        settings.show_list = [show]
+        handler = MagicMock()
+        handler.to_change_show = str(SHOW_ID)
+        handler.to_change_eps = ["1x1", "1xNone"]
+        handler.get_body_argument.return_value = str(SKIPPED)
+
+        with patch("sickchill.views.home.settings.USE_TRAKT", False):
+            Home.setStatus(handler, direct=True)
+
+        handler._genericMessage.assert_not_called()
+        saved = db.DBConnection().select("SELECT status FROM tv_episodes WHERE showid = ? AND season = 1 AND episode = 1", [SHOW_ID])
+        self.assertEqual(int(saved[0]["status"]), SKIPPED)
+
+    def test_manage_change_all_statuses_skips_the_broken_row(self):
+        show = _save_show()
+        _save_episode(show, 1, 1)
+        _insert_row_without_number(status=WANTED)
+        settings.show_list = [show]
+        handler = MagicMock()
+        handler.request.body_arguments = {f"{SHOW_ID}-all": [b"on"]}
+        handler.get_body_argument.side_effect = lambda name, default=None: {"oldStatus": str(WANTED), "newStatus": str(SKIPPED)}.get(name, "on")
+
+        Manage.changeEpisodeStatuses(handler)
+
+        self.assertEqual(handler.to_change_eps, ["1x1"])
+
+    def test_rename_ignores_a_related_row_without_a_season(self):
+        show = _save_show()
+        show._location = conftest.SHOW_DIR
+        _save_episode(show, 1, 1, location=GOOD_LOCATION)
+        _insert_row_without_number(season=None, episode=2, location=GOOD_LOCATION)
+        settings.show_list = [show]
+        handler = MagicMock()
+        handler.get_body_argument.side_effect = lambda name, default=None: {"show": str(SHOW_ID), "eps": "1x1"}.get(name, default)
+
+        with patch.object(TVEpisode, "rename", autospec=True) as rename:
+            Home.doRename(handler)
+
+        rename.assert_called_once()
+        self.assertEqual(rename.call_args.args[0].related_episodes, [])
+
+
+class PagesSkipRowsWithoutNumberTests(EpisodesWithoutNumberTestCase):
+    def _show_with_broken_row(self, **row):
+        show = _save_show()
+        _save_episode(show, 1, 1, status=Quality.compositeStatus(DOWNLOADED, Quality.HDTV), location=GOOD_LOCATION)
+        _save_episode(show, 1, 2, status=Quality.compositeStatus(DOWNLOADED, Quality.HDTV), location=GOOD_LOCATION.replace("E01", "E02"))
+        _insert_row_without_number(**row)
+        settings.show_list = [show]
+        return show
+
+    def test_show_page_query_and_batch_loader_skip_the_broken_row(self):
+        show = self._show_with_broken_row()
+
+        rows = display_show_episode_query(show)
+
+        self.assertEqual([(row["season"], row["episode"]) for row in rows], [(1, 2), (1, 1)])
+        continued, fresh = _partition_formatted_episodes(rows, rows[:1])
+        self.assertEqual(len(continued) + len(fresh), 2)
+
+    def test_manage_missed_subtitles_list_skips_the_broken_row(self):
+        self._show_with_broken_row()
+
+        with patch("sickchill.views.manage.index.settings.SUBTITLES_INCLUDE_SPECIALS", False):
+            result = json.loads(Manage.showSubtitleMissed(SHOW_ID, "eng"))
+
+        self.assertEqual(sorted(result["1"]), ["1", "2"])
+
+    def test_manage_episode_status_list_skips_the_broken_row(self):
+        show = _save_show()
+        _save_episode(show, 1, 1)
+        _insert_row_without_number(status=WANTED)
+
+        result = json.loads(Manage.showEpisodeStatuses(SHOW_ID, str(WANTED)))
+
+        self.assertEqual(list(result["1"]), ["1"])
+
+    def test_api_seasons_skip_the_broken_rows(self):
+        self._show_with_broken_row()
+        _insert_row_without_number(season=None, episode=5)
+
+        all_seasons = CMDShowSeasons((), {"indexerid": str(SHOW_ID)}).run()
+        one_season = CMDShowSeasons((), {"indexerid": str(SHOW_ID), "season": "1"}).run()
+        season_list = CMDShowSeasonList((), {"indexerid": str(SHOW_ID)}).run()
+
+        self.assertEqual(sorted(all_seasons["data"][1]), [1, 2])
+        self.assertEqual(sorted(one_season["data"]), [1, 2])
+        self.assertEqual(season_list["data"], [1])
+
+    def test_schedule_skips_the_broken_row(self):
+        show = _save_show()
+        show.network = "Network"
+        show.airs = "Monday 8:00 PM"
+        show.save_to_db()
+        _save_episode(show, 1, 1)
+        _insert_row_without_number(status=WANTED, airdate=sc_today().toordinal(), location="")
+        settings.show_list = [show]
+
+        with patch("sickchill.show.ComingEpisodes.settings.COMING_EPS_MISSED_RANGE", 7):
+            rows = ComingEpisodes.get_coming_episodes(ComingEpisodes.categories, "date", False)
+
+        self.assertEqual([(row["season"], row["episode"]) for row in rows], [(1, 1)])
+
+
+class AbsoluteNumberLookupSkipsRowsWithoutNumberTests(EpisodesWithoutNumberTestCase):
+    def test_absolute_number_finds_the_valid_episode(self):
+        show = _save_show()
+        show.anime = 1
+        show.save_to_db()
+        episode = show.get_episode(1, 1)
+        episode.absolute_number = 1
+        episode.save_to_db()
+        _insert_row_without_number(absolute_number=1)
+        show.flush_episodes()
+
+        found = show.get_episode(absolute_number=1)
+
+        self.assertIsNotNone(found)
+        self.assertEqual((found.season, found.episode), (1, 1))

@@ -101,6 +101,8 @@ class ComingEpisodes(object):
                 "JOIN tv_shows s ON s.indexer_id = e.showid "
                 "WHERE airdate <= ? "
                 "AND airdate >= ? "
+                # Rows without a season or episode number are invalid; the startup sanity check reports them.
+                "AND e.season IS NOT NULL AND e.episode IS NOT NULL "
                 "AND e.status IN (" + ",".join(["?"] * len(status_list)) + ")",
                 [global_upper, recently] + status_list,
             )

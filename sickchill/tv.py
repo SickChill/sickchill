@@ -572,7 +572,8 @@ class TVShow(object):
         # if we get an anime get the real season and episode
         if self.is_anime and absolute_number and not season and not episode:
             main_db_con = db.DBConnection()
-            sql = "SELECT season, episode FROM tv_episodes WHERE showid = ? AND absolute_number = ? AND season != 0"
+            # Rows without an episode number are invalid; the startup sanity check reports them.
+            sql = "SELECT season, episode FROM tv_episodes WHERE showid = ? AND absolute_number = ? AND season != 0 AND episode IS NOT NULL"
             sql_results = main_db_con.select(sql, [self.indexerid, absolute_number])
 
             if len(sql_results) == 1:

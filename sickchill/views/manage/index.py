@@ -173,7 +173,10 @@ class Manage(Home, WebRoot):
 
         main_db_con = db.DBConnection()
         cur_show_results = main_db_con.select(
-            "SELECT season, episode, name FROM tv_episodes WHERE showid = ? AND season != 0 AND status IN ({0})".format(",".join(["?"] * len(status_list))),
+            # Rows without an episode number are invalid; the startup sanity check reports them.
+            "SELECT season, episode, name FROM tv_episodes WHERE showid = ? AND season != 0 AND episode IS NOT NULL AND status IN ({0})".format(
+                ",".join(["?"] * len(status_list))
+            ),
             [int(indexer_id)] + status_list,
         )
 
@@ -295,7 +298,10 @@ class Manage(Home, WebRoot):
             # get a list of all the eps we want to change if they just said "all"
             if "all" in to_change[cur_indexer_id]:
                 all_eps_results = main_db_con.select(
-                    "SELECT season, episode FROM tv_episodes WHERE status IN ({0}) AND season != 0 AND showid = ?".format(",".join(["?"] * len(status_list))),
+                    # Rows without an episode number are invalid; the startup sanity check reports them.
+                    "SELECT season, episode FROM tv_episodes WHERE status IN ({0}) AND season != 0 AND episode IS NOT NULL AND showid = ?".format(
+                        ",".join(["?"] * len(status_list))
+                    ),
                     status_list + [cur_indexer_id],
                 )
                 all_eps = [str(x["season"]) + "x" + str(x["episode"]) for x in all_eps_results]
@@ -321,8 +327,9 @@ class Manage(Home, WebRoot):
         """
         main_db_con = db.DBConnection()
         cur_show_results = main_db_con.select(
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
             "SELECT season, episode, name, subtitles FROM tv_episodes WHERE showid = ? {0} AND (status LIKE '%4' OR status LIKE '%6') and "
-            "location != ''".format(("AND season != 0 ", "")[settings.SUBTITLES_INCLUDE_SPECIALS]),
+            "location != '' AND season IS NOT NULL AND episode IS NOT NULL".format(("AND season != 0 ", "")[settings.SUBTITLES_INCLUDE_SPECIALS]),
             [int(indexer_id)],
         )
         result = {}

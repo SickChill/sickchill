@@ -2358,9 +2358,14 @@ class CMDShowSeasonList(ApiCall):
 
         main_db_con = db.DBConnection(row_type="dict")
         if self.sort == "asc":
-            sql_results = main_db_con.select("SELECT DISTINCT season FROM tv_episodes WHERE showid = ? ORDER BY season", [self.indexerid])
+            # Rows without a season number are invalid; the startup sanity check reports them.
+            sql_results = main_db_con.select(
+                "SELECT DISTINCT season FROM tv_episodes WHERE showid = ? AND season IS NOT NULL ORDER BY season", [self.indexerid]
+            )
         else:
-            sql_results = main_db_con.select("SELECT DISTINCT season FROM tv_episodes WHERE showid = ? ORDER BY season DESC", [self.indexerid])
+            sql_results = main_db_con.select(
+                "SELECT DISTINCT season FROM tv_episodes WHERE showid = ? AND season IS NOT NULL ORDER BY season DESC", [self.indexerid]
+            )
         season_list = []  # a list with all season numbers
         for row in sql_results:
             season_list.append(int(row["season"]))
@@ -2395,7 +2400,9 @@ class CMDShowSeasons(ApiCall):
 
         if self.season is None:
             sql_results = main_db_con.select(
-                "SELECT name, episode, airdate, status, release_name, season, location, file_size, subtitles FROM tv_episodes WHERE showid = ?",
+                # Rows without a season or episode number are invalid; the startup sanity check reports them.
+                "SELECT name, episode, airdate, status, release_name, season, location, file_size, subtitles FROM tv_episodes WHERE showid = ? "
+                "AND season IS NOT NULL AND episode IS NOT NULL",
                 [self.indexerid],
             )
             seasons = {}
@@ -2418,7 +2425,9 @@ class CMDShowSeasons(ApiCall):
 
         else:
             sql_results = main_db_con.select(
-                "SELECT name, episode, airdate, status, location, file_size, release_name, subtitles FROM tv_episodes WHERE showid = ? AND season = ?",
+                # Rows without an episode number are invalid; the startup sanity check reports them.
+                "SELECT name, episode, airdate, status, location, file_size, release_name, subtitles FROM tv_episodes WHERE showid = ? AND season = ? "
+                "AND episode IS NOT NULL",
                 [self.indexerid, self.season],
             )
             if not sql_results:
