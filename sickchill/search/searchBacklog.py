@@ -104,6 +104,8 @@ class BacklogSearcher(object):
             logger.info(f"Running limited backlog on missed episodes {settings.BACKLOG_DAYS} day(s) and older only")
             fromDate = sc_today() - datetime.timedelta(days=settings.BACKLOG_DAYS)
 
+        skipped_shows = 0
+
         # go through non air-by-date shows and see if they need any episodes
         for curShow in show_list:
             if curShow.paused:
@@ -115,6 +117,7 @@ class BacklogSearcher(object):
             except Exception as error:
                 logger.error(f"Backlog search skipped {curShow.name}: {error}")
                 logger.debug(traceback.format_exc())
+                skipped_shows += 1
                 continue
 
             for season, segment in segments.items():
@@ -128,8 +131,12 @@ class BacklogSearcher(object):
 
         # don't consider this an actual backlog search if we only did recent eps
         # or if we only did certain shows
+        # or if a show was skipped, so the next pass searches its full range again
         if fromDate == datetime.date.min and not which_shows:
-            self.set_lastBacklog(curDate)
+            if skipped_shows:
+                logger.info(f"Not recording this as a full backlog search because {skipped_shows} show(s) were skipped")
+            else:
+                self.set_lastBacklog(curDate)
 
         self.amActive = False
         self._reset_pi()
