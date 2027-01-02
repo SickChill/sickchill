@@ -209,7 +209,9 @@ $(document).ready(() => {
             rootDirString: $('#rootDirText').val(),
         });
     });
-    $('#rootDirs').click(refreshRootDirectories);
+    // Use change, not click: mobile browsers open a native picker for the list and
+    // fire only change when an option is chosen. Keyboard selection also fires change.
+    $('#rootDirs').on('change', refreshRootDirectories);
 
     // Set up buttons on page load
     syncOptionIDs();
