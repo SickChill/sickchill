@@ -513,7 +513,8 @@ class TVShow(object):
     def get_all_episodes(self, season=None, has_location=False):
         # detect multi-episodes
         params = [self.indexerid]
-        sql_selection = "SELECT season, episode, location FROM tv_episodes WHERE showid = ?"
+        # Rows without a season or episode number are invalid; the startup sanity check reports them.
+        sql_selection = "SELECT season, episode, location FROM tv_episodes WHERE showid = ? AND season IS NOT NULL AND episode IS NOT NULL"
 
         if season is not None:
             sql_selection += " AND season = ?"
@@ -585,6 +586,11 @@ class TVShow(object):
             else:
                 logger.debug(f"No entries for absolute number: {absolute_number} in show: {self.name} found.")
                 return None
+
+        # Every episode has a season and an episode number (specials are season 0). Never create one without.
+        if season is None or episode is None:
+            logger.debug(f"Not creating an episode without a season or episode number for {self.name}: season={season}, episode={episode}")
+            return None
 
         if season not in self.episodes:
             self.episodes[season] = {}
@@ -1661,7 +1667,8 @@ class TVShow(object):
         """Return ``{(season, episode): row}`` for this show, including joined tv_shows columns."""
         main_db_con = db.DBConnection()
         rows = main_db_con.select(
-            "SELECT * FROM tv_episodes JOIN tv_shows WHERE showid = indexer_id and showid = ?",
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
+            "SELECT * FROM tv_episodes JOIN tv_shows WHERE showid = indexer_id and showid = ? AND season IS NOT NULL AND episode IS NOT NULL",
             [self.indexerid],
         )
         return {(int(row["season"]), int(row["episode"])): row for row in rows}

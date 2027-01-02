@@ -785,7 +785,7 @@ class PostProcessor(object):
                     raise EpisodeNotFoundException()
             except EpisodeNotFoundException as error:
                 parsed = ", ".join(episode_num(season, ep) or str(ep) for ep in episodes)
-                missing = episode_num(season, cur_episode) or f"S{season:02d}E{cur_episode:02d}"
+                missing = episode_num(season, cur_episode) or f"season {season} episode {cur_episode}"
                 detail = _("Unable to create episode: {error}").format(error=error)
                 self._log(detail, logger.DEBUG)
                 kind = _("multi-ep file") if len(episodes) > 1 else _("file")
