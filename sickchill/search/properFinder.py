@@ -240,7 +240,8 @@ class ProperFinder(object):
             main_db_con = db.DBConnection()
             if is_season_pack:
                 sql_results = main_db_con.select(
-                    "SELECT episode, status FROM tv_episodes WHERE showid = ? AND season = ?",
+                    # Rows without an episode number are invalid; the startup sanity check reports them.
+                    "SELECT episode, status FROM tv_episodes WHERE showid = ? AND season = ? AND episode IS NOT NULL",
                     [best_result.indexerid, best_result.season],
                 )
                 status_episodes = set()

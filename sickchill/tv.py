@@ -513,7 +513,8 @@ class TVShow(object):
     def get_all_episodes(self, season=None, has_location=False):
         # detect multi-episodes
         params = [self.indexerid]
-        sql_selection = "SELECT season, episode, location FROM tv_episodes WHERE showid = ?"
+        # Rows without a season or episode number are invalid; the startup sanity check reports them.
+        sql_selection = "SELECT season, episode, location FROM tv_episodes WHERE showid = ? AND season IS NOT NULL AND episode IS NOT NULL"
 
         if season is not None:
             sql_selection += " AND season = ?"
@@ -571,7 +572,8 @@ class TVShow(object):
         # if we get an anime get the real season and episode
         if self.is_anime and absolute_number and not season and not episode:
             main_db_con = db.DBConnection()
-            sql = "SELECT season, episode FROM tv_episodes WHERE showid = ? AND absolute_number = ? AND season != 0"
+            # Rows without an episode number are invalid; the startup sanity check reports them.
+            sql = "SELECT season, episode FROM tv_episodes WHERE showid = ? AND absolute_number = ? AND season != 0 AND episode IS NOT NULL"
             sql_results = main_db_con.select(sql, [self.indexerid, absolute_number])
 
             if len(sql_results) == 1:
@@ -585,6 +587,11 @@ class TVShow(object):
             else:
                 logger.debug(f"No entries for absolute number: {absolute_number} in show: {self.name} found.")
                 return None
+
+        # Every episode has a season and an episode number (specials are season 0). Never create one without.
+        if season is None or episode is None:
+            logger.debug(f"Not creating an episode without a season or episode number for {self.name}: season={season}, episode={episode}")
+            return None
 
         if season not in self.episodes:
             self.episodes[season] = {}
@@ -775,7 +782,8 @@ class TVShow(object):
 
         try:
             main_db_con = db.DBConnection()
-            sql = "SELECT * FROM tv_episodes JOIN tv_shows WHERE showid = indexer_id and showid = ?"
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
+            sql = "SELECT * FROM tv_episodes JOIN tv_shows WHERE showid = indexer_id and showid = ? AND season IS NOT NULL AND episode IS NOT NULL"
             sql_results = main_db_con.select(sql, [self.indexerid])
         except OperationalError as error:
             logger.error(f"Could not load episodes from the DB. Error: {error}")
@@ -840,7 +848,8 @@ class TVShow(object):
         preload_ok = True
         try:
             for row in db.DBConnection().select(
-                "SELECT season, episode, episode_id, subtitles FROM tv_episodes WHERE showid = ?",
+                # Rows without a season or episode number are invalid; the startup sanity check reports them.
+                "SELECT season, episode, episode_id, subtitles FROM tv_episodes WHERE showid = ? AND season IS NOT NULL AND episode IS NOT NULL",
                 [self.indexerid],
             ):
                 existing_rows[(int(row["season"]), int(row["episode"]))] = row
@@ -1470,7 +1479,11 @@ class TVShow(object):
         logger.debug(f"{self.indexerid}: Loading all episodes with a location from the database")
 
         main_db_con = db.DBConnection()
-        sql_results = main_db_con.select("SELECT season, episode, location FROM tv_episodes WHERE showid = ? AND location != ''", [self.indexerid])
+        # Rows without a season or episode number are invalid; the startup sanity check reports them.
+        sql_results = main_db_con.select(
+            "SELECT season, episode, location FROM tv_episodes WHERE showid = ? AND location != '' AND season IS NOT NULL AND episode IS NOT NULL",
+            [self.indexerid],
+        )
 
         sql_l = []
         for result in sql_results:
@@ -1661,7 +1674,8 @@ class TVShow(object):
         """Return ``{(season, episode): row}`` for this show, including joined tv_shows columns."""
         main_db_con = db.DBConnection()
         rows = main_db_con.select(
-            "SELECT * FROM tv_episodes JOIN tv_shows WHERE showid = indexer_id and showid = ?",
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
+            "SELECT * FROM tv_episodes JOIN tv_shows WHERE showid = indexer_id and showid = ? AND season IS NOT NULL AND episode IS NOT NULL",
             [self.indexerid],
         )
         return {(int(row["season"]), int(row["episode"])): row for row in rows}

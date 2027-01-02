@@ -44,7 +44,10 @@ class DailySearcher(object):
 
         main_db_con = db.DBConnection()
         sql_results = main_db_con.select(
-            "SELECT showid, airdate, season, episode FROM tv_episodes WHERE status = ? AND (airdate <= ? and airdate > 1)", [common.UNAIRED, curDate]
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
+            "SELECT showid, airdate, season, episode FROM tv_episodes WHERE status = ? AND (airdate <= ? and airdate > 1) "
+            "AND season IS NOT NULL AND episode IS NOT NULL",
+            [common.UNAIRED, curDate],
         )
 
         sql_l = []
@@ -73,6 +76,8 @@ class DailySearcher(object):
                     continue
 
             ep = show.get_episode(sqlEp["season"], sqlEp["episode"])
+            if not ep:
+                continue
             with ep.lock:
                 prefix = _("New episode {episode_string} airs today,").format(episode_string=ep.pretty_name)
                 if ep.status != common.UNAIRED:

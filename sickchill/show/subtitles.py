@@ -465,6 +465,8 @@ class SubtitlesFinder(object):
             "SELECT s.show_name, e.showid, e.season, e.episode, e.status, e.subtitles, e.subtitles_searchcount AS searchcount, e.subtitles_lastsearch AS lastsearch, e.location, (? - e.airdate) as age FROM tv_episodes AS e INNER JOIN tv_shows AS s ON (e.showid = s.indexer_id) "
             "WHERE s.subtitles = 1 AND e.subtitles NOT LIKE ? "
             + ("AND e.season != 0 ", "")[settings.SUBTITLES_INCLUDE_SPECIALS]
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
+            + "AND e.season IS NOT NULL AND e.episode IS NOT NULL "
             + "AND e.location != '' AND e.status IN ({}) ORDER BY age ASC".format(",".join(["?"] * len(Quality.DOWNLOADED))),
             [sc_now().toordinal(), wanted_languages(True), *Quality.DOWNLOADED],
         )
@@ -517,7 +519,7 @@ class SubtitlesFinder(object):
                     continue
 
                 episode_object = show_object.get_episode(ep_season, ep_episode)
-                if isinstance(episode_object, str):
+                if not episode_object or isinstance(episode_object, str):
                     logger.debug(f"{ep_show_name} {ep_string} not found in the database")
                     continue
 
