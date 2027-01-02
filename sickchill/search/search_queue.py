@@ -226,7 +226,8 @@ class DailySearchQueueItem(generic_queue.QueueItem):
 
                     # give the CPU a break
                     time.sleep(common.cpu_presets[settings.CPU_PRESET])
-        except Exception:
+        except Exception as error:
+            logger.error(f"Daily search failed: {error}")
             logger.debug(traceback.format_exc())
 
         if self.success is None:
@@ -251,7 +252,8 @@ class ProperSearchQueueItem(generic_queue.QueueItem):
             finder = settings.properFinderScheduler.action
             finder.run_search(force=self.force)
             self.success = True
-        except Exception:
+        except Exception as error:
+            logger.error(f"Proper search failed: {error}")
             logger.debug(traceback.format_exc())
             self.success = False
         super().finish()
@@ -299,7 +301,8 @@ class ManualSearchQueueItem(generic_queue.QueueItem):
 
                 logger.info(f"Unable to find a download for: [{self.segment.pretty_name}]")
 
-        except Exception:
+        except Exception as error:
+            logger.error(f"Manual search failed for [{self.show.name}]: {error}")
             logger.debug(traceback.format_exc())
 
         # ## Keep a list with the 100 last executed searches
@@ -430,7 +433,8 @@ class BacklogQueueItem(generic_queue.QueueItem):
                             break
                 else:
                     logger.info(f"No needed episodes found during backlog search for: [{self.show.name}]")
-            except Exception:
+            except Exception as error:
+                logger.error(f"Backlog search failed for [{self.show.name}]: {error}")
                 logger.debug(traceback.format_exc())
 
         super().finish()
@@ -462,7 +466,8 @@ class MovieQueueItem(generic_queue.QueueItem):
 
                         # give the CPU a break
                         time.sleep(common.cpu_presets[settings.CPU_PRESET])
-            except Exception:
+            except Exception as error:
+                logger.error(f"Backlog search failed for [{self.movie.name}]: {error}")
                 logger.debug(traceback.format_exc())
 
         super().finish()
@@ -518,7 +523,8 @@ class FailedQueueItem(generic_queue.QueueItem):
             else:
                 pass
                 # logger.info(f"No valid episode found to retry for: [{self.segment.pretty_name}]")
-        except Exception:
+        except Exception as error:
+            logger.error(f"Retry search failed for [{self.show.name}]: {error}")
             logger.debug(traceback.format_exc())
 
         # ## Keep a list with the 100 last executed searches
