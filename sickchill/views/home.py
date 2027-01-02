@@ -493,7 +493,8 @@ def display_show_episode_query(show_obj):
     min_season = (1, 0)[settings.DISPLAY_SHOW_SPECIALS]
     main_db_con = db.DBConnection()
     return main_db_con.select(
-        "SELECT * FROM tv_episodes WHERE showid = ? AND season >= ? ORDER BY season DESC, episode DESC",
+        # Rows without an episode number are invalid; the startup sanity check reports them.
+        "SELECT * FROM tv_episodes WHERE showid = ? AND season >= ? AND episode IS NOT NULL ORDER BY season DESC, episode DESC",
         [show_obj.indexerid, min_season],
     )
 
@@ -2286,7 +2287,9 @@ class Home(WebRoot):
                 episode_object = show_obj.get_episode(ep_info[0], ep_info[1])
 
                 if not episode_object:
-                    return self._genericMessage(_("Error"), _("Episode couldn't be retrieved"))
+                    # Skip this one episode. Returning here would drop every other change in the batch.
+                    logger.warning(f"Unable to set status of {show_obj.name} episode {cur_ep}: episode couldn't be retrieved, skipping")
+                    continue
 
                 if int(status) in [WANTED, FAILED]:
                     # figure out what episodes are wanted so we can backlog them
@@ -2444,7 +2447,9 @@ class Home(WebRoot):
                 logger.warning(f"Unable to find an episode for {show}: {cur_ep} , skipping")
                 continue
             related_eps_result = main_db_con.select(
-                "SELECT season, episode FROM tv_episodes WHERE location = ? AND episode != ?", [ep_result[0]["location"], ep_info[1]]
+                # Rows without a season number are invalid; the startup sanity check reports them.
+                "SELECT season, episode FROM tv_episodes WHERE location = ? AND episode != ? AND season IS NOT NULL",
+                [ep_result[0]["location"], ep_info[1]],
             )
 
             root_ep_obj = show_obj.get_episode(ep_info[0], ep_info[1])
@@ -2452,7 +2457,7 @@ class Home(WebRoot):
 
             for cur_related_ep in related_eps_result:
                 related_ep_obj = show_obj.get_episode(cur_related_ep["season"], cur_related_ep["episode"])
-                if related_ep_obj not in root_ep_obj.related_episodes:
+                if related_ep_obj and related_ep_obj not in root_ep_obj.related_episodes:
                     root_ep_obj.related_episodes.append(related_ep_obj)
 
             root_ep_obj.rename()

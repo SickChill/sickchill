@@ -57,6 +57,15 @@ class FailedProcessor(object):
 
         for episode in parsed.episode_numbers:
             segment = parsed.show.get_episode(parsed.season_number, episode)
+            if not segment:
+                # get_episode returns None without a season or episode number; a retry needs a real episode.
+                self._log(
+                    _("Warning: the release has no season number, so episode {episode} of {show} can't be found and won't be retried").format(
+                        episode=episode, show=parsed.show.name
+                    ),
+                    logger.WARNING,
+                )
+                continue
 
             cur_failed_queue_item = search_queue.FailedQueueItem(parsed.show, [segment])
             settings.searchQueueScheduler.action.add_item(cur_failed_queue_item)

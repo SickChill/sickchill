@@ -35,8 +35,9 @@ def collect_backlog_overview(shows, connection):
     for chunk in db.iter_bind_chunks(show_ids):
         placeholders = ",".join(["?"] * len(chunk))
         for row in connection.select(
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
             "SELECT showid, status, season, episode, name, airdate FROM tv_episodes WHERE tv_episodes.season IS NOT NULL "
-            f"AND tv_episodes.showid IN ({placeholders}) ORDER BY tv_episodes.showid, tv_episodes.season DESC, tv_episodes.episode DESC",
+            f"AND tv_episodes.episode IS NOT NULL AND tv_episodes.showid IN ({placeholders}) ORDER BY tv_episodes.showid, tv_episodes.season DESC, tv_episodes.episode DESC",
             chunk,
         ):
             rows_by_show.setdefault(row["showid"], []).append(row)
@@ -173,7 +174,10 @@ class Manage(Home, WebRoot):
 
         main_db_con = db.DBConnection()
         cur_show_results = main_db_con.select(
-            "SELECT season, episode, name FROM tv_episodes WHERE showid = ? AND season != 0 AND status IN ({0})".format(",".join(["?"] * len(status_list))),
+            # Rows without an episode number are invalid; the startup sanity check reports them.
+            "SELECT season, episode, name FROM tv_episodes WHERE showid = ? AND season != 0 AND episode IS NOT NULL AND status IN ({0})".format(
+                ",".join(["?"] * len(status_list))
+            ),
             [int(indexer_id)] + status_list,
         )
 
@@ -223,8 +227,9 @@ class Manage(Home, WebRoot):
 
         main_db_con = db.DBConnection()
         status_results = main_db_con.select(
+            # Rows without an episode number are invalid; the startup sanity check reports them.
             "SELECT show_name, tv_shows.indexer_id AS indexer_id FROM tv_episodes, tv_shows WHERE tv_episodes.status IN ({0}) AND season != 0 AND "
-            "tv_episodes.showid = tv_shows.indexer_id ORDER BY show_name".format(",".join(["?"] * len(status_list))),
+            "tv_episodes.episode IS NOT NULL AND tv_episodes.showid = tv_shows.indexer_id ORDER BY show_name".format(",".join(["?"] * len(status_list))),
             status_list,
         )
 
@@ -295,7 +300,10 @@ class Manage(Home, WebRoot):
             # get a list of all the eps we want to change if they just said "all"
             if "all" in to_change[cur_indexer_id]:
                 all_eps_results = main_db_con.select(
-                    "SELECT season, episode FROM tv_episodes WHERE status IN ({0}) AND season != 0 AND showid = ?".format(",".join(["?"] * len(status_list))),
+                    # Rows without an episode number are invalid; the startup sanity check reports them.
+                    "SELECT season, episode FROM tv_episodes WHERE status IN ({0}) AND season != 0 AND episode IS NOT NULL AND showid = ?".format(
+                        ",".join(["?"] * len(status_list))
+                    ),
                     status_list + [cur_indexer_id],
                 )
                 all_eps = [str(x["season"]) + "x" + str(x["episode"]) for x in all_eps_results]
@@ -321,8 +329,9 @@ class Manage(Home, WebRoot):
         """
         main_db_con = db.DBConnection()
         cur_show_results = main_db_con.select(
+            # Rows without a season or episode number are invalid; the startup sanity check reports them.
             "SELECT season, episode, name, subtitles FROM tv_episodes WHERE showid = ? {0} AND (status LIKE '%4' OR status LIKE '%6') and "
-            "location != ''".format(("AND season != 0 ", "")[settings.SUBTITLES_INCLUDE_SPECIALS]),
+            "location != '' AND season IS NOT NULL AND episode IS NOT NULL".format(("AND season != 0 ", "")[settings.SUBTITLES_INCLUDE_SPECIALS]),
             [int(indexer_id)],
         )
         result = {}
@@ -376,7 +385,8 @@ class Manage(Home, WebRoot):
             "SELECT show_name, tv_shows.indexer_id as indexer_id, tv_episodes.subtitles subtitles "
             + "FROM tv_episodes, tv_shows "
             + "WHERE tv_shows.subtitles = 1 AND (tv_episodes.status LIKE '%4' OR tv_episodes.status LIKE '%6') AND tv_episodes.season != 0 "
-            + "AND tv_episodes.location != '' AND tv_episodes.showid = tv_shows.indexer_id ORDER BY show_name"
+            # Rows without an episode number are invalid; the startup sanity check reports them.
+            + "AND tv_episodes.episode IS NOT NULL AND tv_episodes.location != '' AND tv_episodes.showid = tv_shows.indexer_id ORDER BY show_name"
         )
 
         ep_counts = {}
@@ -442,9 +452,9 @@ class Manage(Home, WebRoot):
             if "all" in to_download[cur_indexer_id]:
                 main_db_con = db.DBConnection()
                 all_eps_results = main_db_con.select(
-                    "SELECT season, episode FROM tv_episodes WHERE (status LIKE '%4' OR status LIKE '%6') {0} AND showid = ? AND location != ''".format(
-                        ("AND season != 0 ", "")[settings.SUBTITLES_INCLUDE_SPECIALS]
-                    ),
+                    # Rows without a season or episode number are invalid; the startup sanity check reports them.
+                    "SELECT season, episode FROM tv_episodes WHERE (status LIKE '%4' OR status LIKE '%6') {0} AND showid = ? AND location != '' "
+                    "AND season IS NOT NULL AND episode IS NOT NULL".format(("AND season != 0 ", "")[settings.SUBTITLES_INCLUDE_SPECIALS]),
                     [cur_indexer_id],
                 )
                 to_download[cur_indexer_id] = [str(x["season"]) + "x" + str(x["episode"]) for x in all_eps_results]
@@ -453,7 +463,9 @@ class Manage(Home, WebRoot):
                 season, episode = epResult.split("x")
 
                 show = Show.find(settings.show_list, int(cur_indexer_id))
-                show.get_episode(season, episode).download_subtitles()
+                episode_object = show.get_episode(season, episode)
+                if episode_object:
+                    episode_object.download_subtitles()
 
         return self.redirect("/manage/subtitleMissed/")
 

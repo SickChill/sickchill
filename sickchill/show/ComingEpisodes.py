@@ -79,7 +79,10 @@ class ComingEpisodes(object):
 
         next_airdates = {}
         for row in db.select(
-            "SELECT showid, MIN(airdate) AS airdate FROM tv_episodes WHERE airdate >= ? AND status IN (?, ?) GROUP BY showid",
+            # Rows without a season or episode number are invalid, and the main query below skips them.
+            # Skip them here too, or such a row can shrink a show's window and hide its real next episode.
+            "SELECT showid, MIN(airdate) AS airdate FROM tv_episodes WHERE airdate >= ? AND status IN (?, ?) "
+            "AND season IS NOT NULL AND episode IS NOT NULL GROUP BY showid",
             [today, UNAIRED, WANTED],
         ):
             next_airdates[row["showid"]] = row["airdate"]
@@ -101,6 +104,8 @@ class ComingEpisodes(object):
                 "JOIN tv_shows s ON s.indexer_id = e.showid "
                 "WHERE airdate <= ? "
                 "AND airdate >= ? "
+                # Rows without a season or episode number are invalid; the startup sanity check reports them.
+                "AND e.season IS NOT NULL AND e.episode IS NOT NULL "
                 "AND e.status IN (" + ",".join(["?"] * len(status_list)) + ")",
                 [global_upper, recently] + status_list,
             )

@@ -22,6 +22,7 @@ class MainSanityCheck(db.DBSanityCheck):
         self.fix_duplicate_shows()
         self.fix_duplicate_episodes()
         self.fix_orphan_episodes()
+        self.check_episodes_without_number()
         # This is setting future skipped episodes to unaired, lets keep them skipped so people can pre-skip episodes.
         # Also, this potentially sets skipped episodes back to unaired if the airdate was temporarily incorrectly set by thetvdb
         # Then when the airdate is fixed, it is reset to wanted, even if a file exists, causing a re-download to occur.
@@ -132,6 +133,30 @@ class MainSanityCheck(db.DBSanityCheck):
             )
             logger.info(_("Deleting orphan episode with episode_id: {current_episode_id}".format(current_episode_id=current_episode_id)))
             self.connection.action("DELETE FROM tv_episodes WHERE episode_id = ? AND showid IS NULL", [current_episode_id])
+
+    def check_episodes_without_number(self):
+        # Every episode has a season and an episode number (specials are season 0). A row without one cannot be
+        # searched, shown or renamed, and is skipped everywhere. Report it only: the row may still link a real file.
+        sql_results = self.connection.select(
+            "SELECT e.episode_id, e.showid, e.season, e.episode, e.location, s.show_name FROM tv_episodes e "
+            "LEFT JOIN tv_shows s ON s.indexer_id = e.showid WHERE e.season IS NULL OR e.episode IS NULL"
+        )
+
+        for row in sql_results:
+            logger.warning(
+                _(
+                    "Episode row {episode_id} for {show_name} (showid {showid}) has no season or episode number "
+                    "(season={season}, episode={episode}) and is ignored. File: {location}. "
+                    "Delete the row or give it the correct numbers."
+                ).format(
+                    episode_id=row["episode_id"],
+                    show_name=row["show_name"] or "an unknown show",
+                    showid=row["showid"],
+                    season=row["season"],
+                    episode=row["episode"],
+                    location=row["location"] or "none",
+                )
+            )
 
     def fix_missing_table_indexes(self):
         if not self.connection.select("PRAGMA index_info('idx_indexer_id')"):
