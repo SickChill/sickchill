@@ -100,6 +100,8 @@ eyJtb2R1bGUiOiAiXG5pbXBvcnQgZGF0ZXRpbWVcbmltcG9ydCByZVxuZnJvbSB0aW1lIGltcG9ydCB0
         <meta content="{{ out("layouts/main.html", "static_url('images/ico/mstile-144x144.png')", [], False) }}" name="msapplication-TileImage">
         <meta content="{{ out("layouts/main.html", "static_url('images/ico/browserconfig.xml')", [], False) }}" name="msapplication-config">
         <meta data-content="{{ out("layouts/main.html", "settings.WEB_ROOT", [], False) }}" data-var="scRoot">
+        <meta data-content="{{ out("layouts/main.html", "process_id", [], False) }}" data-var="scPID">
+        <meta data-content="{{ out("layouts/main.html", "sc_default_page", [], False) }}" data-var="scDefaultPage">
         <meta data-content="{{ out("layouts/main.html", "('', '-dark')[settings.THEME_NAME == 'dark']", [], False) }}" data-var="themeSpinner">
         <meta data-content="{{ out("layouts/main.html", "settings.ANON_REDIRECT", [], False) }}" data-var="anonURL">
         <meta data-content="{{ out("layouts/main.html", "settings.ANIME_SPLIT_HOME", [], False) }}" data-var="settings.ANIME_SPLIT_HOME">

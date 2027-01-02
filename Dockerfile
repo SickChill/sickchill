@@ -41,7 +41,7 @@ RUN mkdir -m 777 -p /sickchill "$POETRY_CACHE_DIR"
 RUN sed -i "s/Components: main/Components: main contrib non-free/" /etc/apt/sources.list.d/debian.sources
 # pymediainfo vendors libmediainfo; keep unrar for rarfile post-processing and curl for HEALTHCHECK.
 RUN apt-get update -qq && apt-get upgrade -yqq && \
- apt-get install -yqq curl libxml2 libxslt1.1 libffi8 libssl3 unrar && \
+ apt-get install -yqq curl libxml2 libxslt1.1 libffi8 libssl3 tini unrar && \
  apt-get clean -yqq && \
  rm -rf /var/lib/apt/lists/*
 
@@ -162,6 +162,7 @@ WORKDIR /data
 # Operator drop-in plugins: /data/plugins (host: $DATA_DIR/plugins or settings.PLUGIN_DIR)
 VOLUME /data /downloads /tv
 
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["sickchill", "--nolaunch", "--datadir", "/data", "--port", "8081"]
 EXPOSE 8081
 
