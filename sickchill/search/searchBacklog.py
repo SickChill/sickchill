@@ -1,5 +1,6 @@
 import datetime
 import threading
+import traceback
 
 from dateutil.relativedelta import relativedelta
 
@@ -108,7 +109,13 @@ class BacklogSearcher(object):
             if curShow.paused:
                 continue
 
-            segments = self._get_segments(curShow, fromDate)
+            # One show's bad data must not stop the backlog for every show after it.
+            try:
+                segments = self._get_segments(curShow, fromDate)
+            except Exception as error:
+                logger.error(f"Backlog search skipped {curShow.name}: {error}")
+                logger.debug(traceback.format_exc())
+                continue
 
             for season, segment in segments.items():
                 self.currentSearchInfo = {"title": f"{curShow.name} Season {season}"}

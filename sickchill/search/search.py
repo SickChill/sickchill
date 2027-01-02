@@ -472,8 +472,14 @@ def search_for_needed_episodes():
     episodes = []
 
     for curShow in show_list:
-        if not curShow.paused:
+        if curShow.paused:
+            continue
+        # One show's bad data must not stop the daily search for every other show.
+        try:
             episodes.extend(wanted_episodes(curShow, from_date))
+        except Exception as error:
+            logger.error(f"Daily search skipped {curShow.name}: {error}")
+            logger.debug(traceback.format_exc())
 
     providers = [x for x in sickchill.providers.sorted_provider_list(settings.RANDOMIZE_PROVIDERS) if x.is_active and x.enable_daily and x.can_daily]
 
